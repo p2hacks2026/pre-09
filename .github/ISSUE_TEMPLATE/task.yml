@@ -1,0 +1,43 @@
+name: タスク（設計・環境構築）
+description: 機能ではない作業（技術選定、設計、環境構築など）
+title: "[task] "
+labels: ["task"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 種類
+      options:
+        - setup（環境構築）
+        - design（設計・画面の流れ）
+        - docs（ドキュメント）
+        - その他
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: 概要
+      placeholder: 画面の流れとフェーズの順番を決める
+    validations:
+      required: true
+  - type: textarea
+    id: todo
+    attributes:
+      label: やること
+      value: |
+        - [ ] 
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 完了条件
+      placeholder: 画面遷移図がREADMEに貼られていて、全員が合意している
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: メモ・参考

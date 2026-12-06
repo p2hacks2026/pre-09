@@ -1,0 +1,37 @@
+name: バグ報告
+description: 動きがおかしいところを報告する
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 何が起きたか
+      placeholder: ひっくり返し演出のあと、結果画面に進まない
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順
+      value: |
+        1. 
+        2. 
+        3. 
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 本来どうなるべきか
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 環境
+      placeholder: iPhone / Safari、Windows / Chrome など
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: スクショ・ログ

@@ -1,0 +1,50 @@
+name: 機能追加
+description: 新しい機能を作る
+title: "[feat] "
+labels: ["feat"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: 概要
+      description: 何を作るか、1〜2行で
+      placeholder: QRコードを読みとって部屋に参加できるようにする
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: 目的
+      description: なぜ必要か（企画シートのどこに対応するか）
+      placeholder: 「使う場面」のグループワークで、すぐ全員が参加できるようにするため
+  - type: textarea
+    id: todo
+    attributes:
+      label: やること
+      value: |
+        - [ ] 
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 完了条件
+      description: これができたらクローズ、という状態
+      placeholder: スマホでQRを読みとると、同じ部屋に入れる
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 優先度
+      options:
+        - MVP（必ず作る）
+        - Stretch（余裕があれば）
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: メモ・参考
+      description: 画面イメージ、関連issue（#番号）など
