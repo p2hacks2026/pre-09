@@ -153,7 +153,15 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 
 - **TODO になっている仕様は勝手に決めない。** 実装中に必要になったら、止めて質問する。先に進める必要があるときは、仮の値を定数にまとめ、仮であることを PR の説明に書く。
 - チームは日本語で作業する。Issue・PR の説明・README は日本語で書く。
-- 作業は GitHub Issue で管理する。ブランチ名は `feat/<Issue番号>-<短い説明>`（例: `feat/5-edit-issue-templates`）とし、PR を通して `main` に入れる。`main` に直接 push しない。
+- 作業は GitHub Issue で管理する。ブランチ名は `<接頭辞>/<Issue番号>-<短い説明>`（例: `feat/5-edit-issue-templates`）とし、PR を通して `main` に入れる。`main` に直接 push しない。
+- ブランチの接頭辞は、変更の内容に合わせて選ぶ。どれにも当てはまらないときは `chore/` にする。
+  - `feat/`: 機能の追加・変更
+  - `fix/`: バグ修正
+  - `docs/`: 文書だけの変更（`CLAUDE.md`、`README.md`、`docs/` など）
+  - `refactor/`: 動きを変えないコードの整理
+  - `test/`: テストの追加・修正
+  - `ci/`: GitHub Actions など CI の設定
+  - `chore/`: 上のどれにも当てはまらない変更（依存の更新、設定ファイル、テンプレートなど）
 - PR は `.github/pull_request_template.md` に沿って書く: 概要 / 関連Issue（`closes #N`）/ 変更内容 / レビューしてほしいところ。
 - Issue テンプレートは `.github/ISSUE_TEMPLATE/` にある。
   - `feature.md`（ラベル `feat`）: 概要、制作範囲のチェックリスト、完了の条件、備考（全体の計画・親 Issue・依存）。
