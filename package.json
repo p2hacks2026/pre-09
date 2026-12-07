@@ -1,0 +1,10 @@
+{
+  "name": "pre-09",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "dev:web": "pnpm --filter @repo/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

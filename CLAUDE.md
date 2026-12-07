@@ -3,7 +3,7 @@
 このファイルは、このリポジトリで作業する Claude Code（claude.ai/code）向けのガイドです。
 
 P2HACKS ハッカソン用のチームリポジトリ（GitHub org: `p2hacks2026`）。プロダクト名は未定。
-アプリのコードはまだない。コードを追加したら、下の「コマンド」と「ディレクトリ構成」を埋めること。
+pnpm ワークスペースのモノレポ。構成やコマンドを変えたら、下の「コマンド」と「ディレクトリ構成」も更新すること。
 
 ## このドキュメントの使い方
 
@@ -146,11 +146,29 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 
 環境構築の手順は [docs/setup.md](docs/setup.md) にある。コマンドが決まったら、そちらも更新する。
 
-<!-- TODO: コードを追加したら、開発サーバー・ビルド・リント・テスト・デプロイのコマンドを書く -->
+コマンドはリポジトリのルートで実行する。
+
+- `pnpm install`: 依存パッケージを入れる
+- `pnpm dev:web`: フロントエンド（Vite）の開発サーバーを起動する
+- `pnpm typecheck`: 全パッケージの型チェック（`tsc --noEmit`）
+- `pnpm build`: 全パッケージをビルドする（いまは `apps/web` だけ）
+- 特定のパッケージだけで実行するときは `pnpm --filter <パッケージ名> <コマンド>`（例: `pnpm --filter @repo/web add react-router`）
+
+<!-- TODO: Worker の開発サーバーとデプロイ（Issue #12）、リント・フォーマット（Issue #21）、テストのコマンドが決まったら書く -->
 
 ### ディレクトリ構成
 
-<!-- TODO: コードを追加したら書く（例: apps/web, apps/worker, packages/shared） -->
+```
+apps/
+  web/        フロントエンド（Vite + React）。パッケージ名 @repo/web
+  worker/     サーバー（Cloudflare Workers）。パッケージ名 @repo/worker
+packages/
+  shared/     フロントとサーバーで共通の Zod スキーマと型。パッケージ名 @repo/shared
+tsconfig.base.json   各パッケージの tsconfig.json が継承する共通の設定
+```
+
+- `packages/shared` はビルドせず、TypeScript のソース（`src/index.ts`）をそのまま export している。使う側は `import { ... } from "@repo/shared"` で読み込む。
+- パッケージ間の依存は `"@repo/shared": "workspace:*"` のように書く。
 
 ### 作業のルール
 
