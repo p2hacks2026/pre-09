@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // 仮の名前。デプロイすると https://<name>.<アカウントのサブドメイン>.workers.dev になる。
+  "name": "pre-09",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": {
+    "enabled": true
+  },
+  // apps/web のビルド結果を、同じ Worker から配信する（Workers Static Assets）。
+  // /api/* だけ Worker のコードで処理し、それ以外は静的ファイルを返す。
+  // 見つからないパス（/r/:code など）は index.html を返す（SPA）。
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // 写真の保存先。bucket_name は仮。デプロイの前に Cloudflare 上でこの名前のバケットを作る。
+  // ローカルの開発サーバーでは、バケットを作らなくても手元で再現される。
+  "r2_buckets": [
+    {
+      "binding": "PHOTOS",
+      "bucket_name": "pre-09-photos"
+    }
+  ]
+}

@@ -152,18 +152,22 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 
 - `pnpm install`: 依存パッケージを入れる
 - `pnpm dev:web`: フロントエンド（Vite）の開発サーバーを起動する
-- `pnpm typecheck`: 全パッケージの型チェック（`tsc --noEmit`）
+- `pnpm dev:worker`: `apps/web` をビルドしてから、Worker（Wrangler）の開発サーバーを起動する（`http://127.0.0.1:8787`）。画面と `/api/*` を同じオリジンで確かめられる。R2 などの binding は手元で再現されるので、Cloudflare へのログインは要らない
+- `pnpm typecheck`: 全パッケージの型チェック（`tsc --noEmit`）。Worker は先に `wrangler types` で `worker-configuration.d.ts`（`Env` などの型）を作り直す
 - `pnpm build`: 全パッケージをビルドする（いまは `apps/web` だけ）
+- `pnpm deploy`: `apps/web` をビルドしてから、Cloudflare にデプロイする。Cloudflare へのログイン（`pnpm --filter @repo/worker exec wrangler login`）と、R2 バケットの作成が先に要る
 - 特定のパッケージだけで実行するときは `pnpm --filter <パッケージ名> <コマンド>`（例: `pnpm --filter @repo/web add react-router`）
+- `apps/worker/wrangler.jsonc` を変えたら、`pnpm typecheck`（または `pnpm --filter @repo/worker types`）で型を作り直す
 
-<!-- TODO: Worker の開発サーバーとデプロイ（Issue #12）、リント・フォーマット（Issue #21）、テストのコマンドが決まったら書く -->
+<!-- TODO: リント・フォーマット（Issue #21）、テストのコマンドが決まったら書く -->
 
 ### ディレクトリ構成
 
 ```
 apps/
   web/        フロントエンド（Vite + React）。パッケージ名 @repo/web
-  worker/     サーバー（Cloudflare Workers）。パッケージ名 @repo/worker
+  worker/     サーバー（Cloudflare Workers + Hono）。パッケージ名 @repo/worker
+              wrangler.jsonc に Worker の設定（静的アセット、R2 などの binding）を書く
 packages/
   shared/     フロントとサーバーで共通の Zod スキーマと型。パッケージ名 @repo/shared
 tsconfig.base.json   各パッケージの tsconfig.json が継承する共通の設定
@@ -171,6 +175,7 @@ tsconfig.base.json   各パッケージの tsconfig.json が継承する共通�
 
 - `packages/shared` はビルドせず、TypeScript のソース（`src/index.ts`）をそのまま export している。使う側は `import { ... } from "@repo/shared"` で読み込む。
 - パッケージ間の依存は `"@repo/shared": "workspace:*"` のように書く。
+- Worker は `/api/*` だけを処理する。それ以外のパスは `apps/web/dist` の静的ファイルを返し、見つからなければ `index.html` を返す（SPA）。
 
 ### 作業のルール
 

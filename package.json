@@ -4,7 +4,9 @@
   "packageManager": "pnpm@10.34.9",
   "scripts": {
     "dev:web": "pnpm --filter @repo/web dev",
+    "dev:worker": "pnpm --filter @repo/web build && pnpm --filter @repo/worker dev",
     "build": "pnpm -r build",
+    "deploy": "pnpm --filter @repo/web build && pnpm --filter @repo/worker deploy",
     "typecheck": "pnpm -r typecheck"
   }
 }

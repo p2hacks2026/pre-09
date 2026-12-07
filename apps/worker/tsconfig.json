@@ -1,7 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2022", "WebWorker"]
+    "lib": ["ES2022"],
+    // Env（binding）と Workers の実行環境の型。`pnpm --filter @repo/worker types` で作り直す。
+    "types": ["./worker-configuration.d.ts"]
   },
   "include": ["src"]
 }

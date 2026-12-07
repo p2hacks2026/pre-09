@@ -1,3 +1,9 @@
 packages:
   - apps/*
   - packages/*
+
+# pnpm 10 は依存パッケージのインストール時スクリプトを既定で止める。
+# Wrangler が使う workerd と esbuild だけ、実行を許す。
+onlyBuiltDependencies:
+  - esbuild
+  - workerd

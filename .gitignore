@@ -384,3 +384,10 @@ crashlytics-build.properties
 /[Aa]ssets/[Ss]treamingAssets/aa/*
 
 # End of https://www.toptal.com/developers/gitignore/api/python,unity,node
+
+# Cloudflare Workers（Wrangler）
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+# `wrangler types` で作る型。`pnpm typecheck` のたびに作り直す
+worker-configuration.d.ts
