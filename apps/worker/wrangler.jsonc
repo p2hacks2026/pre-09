@@ -16,6 +16,18 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  // 部屋（1 部屋 = 1 Durable Object）と、使用中のルーム ID の台帳（アプリ全体で 1 つ）。
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "Room" },
+      { "name": "ROOM_REGISTRY", "class_name": "RoomRegistry" }
+    ]
+  },
+  // Durable Object のクラスを足したり消したりしたら、ここに新しい tag を足す（今ある tag は書き換えない）。
+  // SQLite ストレージを使うクラスは new_sqlite_classes に書く。
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room", "RoomRegistry"] }
+  ],
   // 写真の保存先。Cloudflare 上のバケットは作成済み（公開設定なし）。
   // ローカルの開発サーバーでは、バケットは手元で再現される。
   "r2_buckets": [

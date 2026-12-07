@@ -185,6 +185,20 @@ biome.json           リント・フォーマット（Biome）の設定
 - `packages/shared` はビルドせず、TypeScript のソース（`src/index.ts`）をそのまま export している。使う側は `import { ... } from "@repo/shared"` で読み込む。
 - パッケージ間の依存は `"@repo/shared": "workspace:*"` のように書く。
 - Worker は `/api/*` だけを処理する。それ以外のパスは `apps/web/dist` の静的ファイルを返し、見つからなければ `index.html` を返す（SPA）。
+- `apps/worker/src/` の主なファイル:
+  - `index.ts`: Hono のルート（`/api/*`）
+  - `room.ts`: 部屋の Durable Object（`Room`）。WebSocket を Hibernation API で受け付ける
+  - `roomRegistry.ts`: 使用中のルーム ID の台帳の Durable Object（`RoomRegistry`、アプリ全体で 1 つ）。ルーム ID ごとに、部屋の Durable Object の ID（`newUniqueId` で毎回作る）を持つ
+  - `roomConfig.ts`: 部屋の仮の設定（ルーム ID を予約しておく時間など）
+
+API（いまあるもの）:
+
+| メソッドとパス | 内容 |
+| --- | --- |
+| `GET /api/health` | 動作確認用 |
+| `POST /api/rooms` | 部屋を作る。`{ roomId }`（6 桁）を返す |
+| `GET /api/rooms/:roomId` | 部屋があるか確かめる。なければ 404 |
+| `GET /api/rooms/:roomId/ws` | 部屋の WebSocket につなぐ。メッセージは `packages/shared` の `ClientMessageSchema` / `ServerMessageSchema` |
 
 ### 作業のルール
 
