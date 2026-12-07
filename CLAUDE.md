@@ -118,6 +118,7 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 - 開発・デプロイ: Wrangler
 - フロントエンド: Vite + React（TypeScript）
 - フロントエンドの配信: Workers Static Assets。Vite でビルドした静的ファイルを、API・WebSocket と同じ Worker から同じオリジンで配信する。
+- Node.js: 22.12 以上なら動く（Wrangler と Vite の条件）。開発と CI でそろえる版はルートの `.node-version`（いまは 24）。`engines` などで強制はしない（ほかのプロジェクトで別の版を使っている人の、OS 全体の Node.js を入れ替えさせないため）。
 - パッケージマネージャ: pnpm（ワークスペースでモノレポにする）。バージョンは一旦 10 系に固定する。ルートの `package.json` の `packageManager` に pnpm 10 系の具体的なバージョンを書き、チーム全員が同じバージョンを使うようにする。
 
 ### 部屋の設計（決定）
