@@ -27,3 +27,6 @@ coverage/
 .DS_Store
 Thumbs.db
 .idea/
+
+# `wrangler types` で作る Worker の型。`pnpm typecheck` のたびに作り直す
+worker-configuration.d.ts
