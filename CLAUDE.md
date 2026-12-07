@@ -112,7 +112,7 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 - 開発・デプロイ: Wrangler
 - フロントエンド: Vite + React（TypeScript）
 - フロントエンドの配信: Workers Static Assets。Vite でビルドした静的ファイルを、API・WebSocket と同じ Worker から同じオリジンで配信する。
-- パッケージマネージャ: pnpm（ワークスペースでモノレポにする）
+- パッケージマネージャ: pnpm（ワークスペースでモノレポにする）。バージョンは一旦 10 系に固定する。ルートの `package.json` の `packageManager` に pnpm 10 系の具体的なバージョンを書き、チーム全員が同じバージョンを使うようにする。
 
 ### 部屋の設計（決定）
 
