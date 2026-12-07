@@ -155,7 +155,8 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 - `pnpm dev:worker`: `apps/web` をビルドしてから、Worker（Wrangler）の開発サーバーを起動する（`http://127.0.0.1:8787`）。画面と `/api/*` を同じオリジンで確かめられる。R2 などの binding は手元で再現されるので、Cloudflare へのログインは要らない
 - `pnpm typecheck`: 全パッケージの型チェック（`tsc --noEmit`）。Worker は先に `wrangler types` で `worker-configuration.d.ts`（`Env` などの型）を作り直す
 - `pnpm build`: 全パッケージをビルドする（いまは `apps/web` だけ）
-- `pnpm deploy`: `apps/web` をビルドしてから、Cloudflare にデプロイする。Cloudflare へのログイン（`pnpm --filter @repo/worker exec wrangler login`）と、R2 バケットの作成が先に要る
+- `pnpm deploy:worker`: `apps/web` をビルドしてから、手元から Cloudflare にデプロイする（https://mikata.hiraganas.workers.dev）。デプロイできるアカウントにログイン（`pnpm --filter @repo/worker exec wrangler login`）している人だけが実行できる。GitHub への push やマージでは自動でデプロイされない
+  - `pnpm deploy` は pnpm に元からあるコマンドで、別の動きをするので使わない
 - 特定のパッケージだけで実行するときは `pnpm --filter <パッケージ名> <コマンド>`（例: `pnpm --filter @repo/web add react-router`）
 - `apps/worker/wrangler.jsonc` を変えたら、`pnpm typecheck`（または `pnpm --filter @repo/worker types`）で型を作り直す
 

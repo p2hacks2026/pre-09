@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // 仮の名前。デプロイすると https://<name>.<アカウントのサブドメイン>.workers.dev になる。
-  "name": "pre-09",
+  // デプロイすると https://<name>.<アカウントのサブドメイン>.workers.dev になる（https://mikata.hiraganas.workers.dev）。
+  "name": "mikata",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "observability": {
