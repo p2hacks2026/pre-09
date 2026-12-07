@@ -154,9 +154,15 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 - `pnpm dev:web`: フロントエンド（Vite）の開発サーバーを起動する
 - `pnpm typecheck`: 全パッケージの型チェック（`tsc --noEmit`）
 - `pnpm build`: 全パッケージをビルドする（いまは `apps/web` だけ）
+- `pnpm lint`: リポジトリ全体のリント・フォーマット・import の並びを確かめる（Biome。ファイルは書き換えない）
+- `pnpm format`: Biome でフォーマットし、安全に直せるリントと import の並びも直す（ファイルを書き換える）
 - 特定のパッケージだけで実行するときは `pnpm --filter <パッケージ名> <コマンド>`（例: `pnpm --filter @repo/web add react-router`）
 
-<!-- TODO: Worker の開発サーバーとデプロイ（Issue #12）、リント・フォーマット（Issue #21）、テストのコマンドが決まったら書く -->
+リント・フォーマットは Biome で行う。設定はルートの `biome.json`。Markdown（`CLAUDE.md` や `docs/` など）は対象外にしている。
+
+PR と `main` への push のたびに、GitHub Actions（`.github/workflows/ci.yml`）が型チェックと Biome のチェック（`biome ci`）を実行する。PR を出す前に `pnpm typecheck` と `pnpm lint` を通しておく。
+
+<!-- TODO: Worker の開発サーバーとデプロイ（Issue #12）、テストのコマンドが決まったら書く -->
 
 ### ディレクトリ構成
 
@@ -167,6 +173,8 @@ apps/
 packages/
   shared/     フロントとサーバーで共通の Zod スキーマと型。パッケージ名 @repo/shared
 tsconfig.base.json   各パッケージの tsconfig.json が継承する共通の設定
+biome.json           リント・フォーマット（Biome）の設定
+.github/workflows/   GitHub Actions（CI）の設定
 ```
 
 - `packages/shared` はビルドせず、TypeScript のソース（`src/index.ts`）をそのまま export している。使う側は `import { ... } from "@repo/shared"` で読み込む。
