@@ -2,7 +2,7 @@
 
 このファイルは、このリポジトリで作業する Claude Code（claude.ai/code）向けのガイドです。
 
-P2HACKS ハッカソン用のチームリポジトリ（GitHub org: `p2hacks2026`）。プロダクト名は未定。
+P2HACKS ハッカソン用のチームリポジトリ（GitHub org: `p2hacks2026`）。プロダクト名は仮で「ミカタ」（Worker 名・R2 バケット名などにも `mikata` を使っている）。
 pnpm ワークスペースのモノレポ。構成やコマンドを変えたら、下の「コマンド」と「ディレクトリ構成」も更新すること。
 
 ## このドキュメントの使い方
@@ -48,9 +48,10 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 - QR コード、部屋ごとの URL、招待リンクは作らない。
 - **（仮・未確定）ゲームが始まったら（`lobby` が終わったら）、新しい人はその部屋に入れない。** 遊んでいる途中の部屋に、あとから人が混ざらないようにするため。チームで確定するまでの仮の決め事で、変わる可能性がある。
 
-<!-- TODO: 決めたら書く
-- PC から写真を出す方法（カメラがないので、ファイルを選ぶ？）
--->
+写真の出し方（決定）:
+
+- スマホでは、撮影するかアルバムから選ぶ。PC では、ファイルを選ぶ（Issue #23 で実装済み）。
+- PC 向けに、クリップボードの画像を貼り付けて使う機能をあとで実装する（MVP が動いてから）。
 
 ### 必ず作る機能（MVP）
 
@@ -117,6 +118,7 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 - 開発・デプロイ: Wrangler
 - フロントエンド: Vite + React（TypeScript）
 - フロントエンドの配信: Workers Static Assets。Vite でビルドした静的ファイルを、API・WebSocket と同じ Worker から同じオリジンで配信する。
+- Node.js: 22.12 以上なら動く（Wrangler と Vite の条件）。開発と CI でそろえる版はルートの `.node-version`（いまは 24）。`engines` などで強制はしない（ほかのプロジェクトで別の版を使っている人の、OS 全体の Node.js を入れ替えさせないため）。
 - パッケージマネージャ: pnpm（ワークスペースでモノレポにする）。バージョンは一旦 10 系に固定する。ルートの `package.json` の `packageManager` に pnpm 10 系の具体的なバージョンを書き、チーム全員が同じバージョンを使うようにする。
 
 ### 部屋の設計（決定）
@@ -151,20 +153,27 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 コマンドはリポジトリのルートで実行する。
 
 - `pnpm install`: 依存パッケージを入れる
-- `pnpm dev:web`: フロントエンド（Vite）の開発サーバーを起動する
+- `pnpm dev`: フロントエンド（Vite、`http://localhost:5173`）と Worker（Wrangler、`http://127.0.0.1:8787`）の開発サーバーを同時に起動する。ふだんはこれを使い、`http://localhost:5173` を開く。Vite が `/api`（WebSocket も含む）を Worker に中継するので、画面の変更はすぐ反映され、API も使える
+- `pnpm dev:web`: フロントエンド（Vite）の開発サーバーだけを起動する。`/api` は使えない
 - `pnpm dev:worker`: `apps/web` をビルドしてから、Worker（Wrangler）の開発サーバーを起動する（`http://127.0.0.1:8787`）。画面と `/api/*` を同じオリジンで確かめられる。R2 などの binding は手元で再現されるので、Cloudflare へのログインは要らない
 - `pnpm typecheck`: 全パッケージの型チェック（`tsc --noEmit`）。Worker は先に `wrangler types` で `worker-configuration.d.ts`（`Env` などの型）を作り直す
 - `pnpm build`: 全パッケージをビルドする（いまは `apps/web` だけ）
 - `pnpm lint`: リポジトリ全体のリント・フォーマット・import の並びを確かめる（Biome。ファイルは書き換えない）
 - `pnpm format`: Biome でフォーマットし、安全に直せるリントと import の並びも直す（ファイルを書き換える）
-- `pnpm deploy:worker`: `apps/web` をビルドしてから、手元から Cloudflare にデプロイする（https://mikata.hiraganas.workers.dev）。デプロイできるアカウントにログイン（`pnpm --filter @repo/worker exec wrangler login`）している人だけが実行できる。GitHub への push やマージでは自動でデプロイされない
+- `pnpm deploy:worker`: `apps/web` をビルドしてから、Cloudflare にデプロイする（https://mikata.hiraganas.workers.dev）。ふだんは使わない（下の「デプロイ」を参照）
   - `pnpm deploy` は pnpm に元からあるコマンドで、別の動きをするので使わない
 - 特定のパッケージだけで実行するときは `pnpm --filter <パッケージ名> <コマンド>`（例: `pnpm --filter @repo/web add react-router`）
 - `apps/worker/wrangler.jsonc` を変えたら、`pnpm typecheck`（または `pnpm --filter @repo/worker types`）で型を作り直す
 
 リント・フォーマットは Biome で行う。設定はルートの `biome.json`。Markdown（`CLAUDE.md` や `docs/` など）は対象外にしている。
 
-PR と `main` への push のたびに、GitHub Actions（`.github/workflows/ci.yml`）が型チェックと Biome のチェック（`biome ci`）を実行する。PR を出す前に `pnpm typecheck` と `pnpm lint` を通しておく。
+PR と `main` への push のたびに、GitHub Actions（`.github/workflows/ci.yml`）が型チェック・Biome のチェック（`biome ci`）・ビルドを実行する。CI（`check`）が通らない PR は `main` にマージできない。PR を出す前に `pnpm typecheck` と `pnpm lint` を通しておく。
+
+デプロイ:
+
+- `main` に入ると、CI が通ったあとで GitHub Actions が自動で Cloudflare にデプロイする（`ci.yml` の `deploy`）。手元からデプロイする必要はない。
+- Cloudflare の API トークンは、GitHub の Environment「production」の Secret（`CLOUDFLARE_API_TOKEN`）に、アカウント ID は Variable（`CLOUDFLARE_ACCOUNT_ID`）に置く。production は `main` からしか使えない。設定の手順は [docs/setup.md](docs/setup.md) の「自動デプロイ」にある。
+- 急ぎで手元からデプロイするときだけ、Cloudflare にログインして `pnpm deploy:worker` を使う。
 
 <!-- TODO: テストのコマンドが決まったら書く -->
 
@@ -201,7 +210,7 @@ biome.json           リント・フォーマット（Biome）の設定
   - `chore/`: 上のどれにも当てはまらない変更（依存の更新、設定ファイル、テンプレートなど）
 - PR は `.github/pull_request_template.md` に沿って書く: 概要 / 関連Issue（`closes #N`）/ 変更内容 / レビューしてほしいところ。
 - Issue テンプレートは `.github/ISSUE_TEMPLATE/` にある。
-  - `feature.md`（ラベル `feat`）: 概要、制作範囲のチェックリスト、完了の条件、備考（全体の計画・親 Issue・依存）。
+  - `feature.md`（ラベルは付けない）: 概要、制作範囲のチェックリスト、完了の条件、備考（全体の計画・親 Issue・依存）。
   - `bug_report.md`（ラベル `bug`）。
 - `README.md` はハッカソン提出用のアピールシートのテンプレート。一般的な開発者向け README に置き換えず、各項目を埋めていく。
 - `.vscode/` はコミットしてよい（`.gitignore` で無視していない）。ただし、チームで共通にする設定（勧める拡張機能、保存時のフォーマットなど）だけを書く。テーマ・フォント・自分の PC のパスなど個人の好みや環境に依存する設定は、VS Code のユーザー設定に書き、`.vscode/` には入れない。

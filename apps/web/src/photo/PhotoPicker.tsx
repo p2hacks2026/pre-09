@@ -64,6 +64,8 @@ export function PhotoPicker({ onChange }: Props) {
   const handleConfirm = async (crop: PercentCrop | null) => {
     if (!pending) return;
     setBusy(true);
+    // 前に失敗したときのエラーが、やり直して成功したあとも残らないように消しておく
+    setError("");
     try {
       const photo = await processPhoto(pending.source.image, crop);
       setCurrent({ source: pending.source, crop, photo });

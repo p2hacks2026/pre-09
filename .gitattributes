@@ -1,0 +1,2 @@
+# 改行コードを LF にそろえる（Windows で core.autocrlf=true でも、作業フォルダのファイルが LF になる）
+* text=auto eol=lf

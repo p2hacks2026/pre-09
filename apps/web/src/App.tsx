@@ -10,7 +10,8 @@ export function App() {
   return (
     <>
       <p>phase: {phase}</p>
-      <PhotoDebug />
+      {/* 開発用の画面は、開発サーバー（pnpm dev:web など）でだけ出す。デプロイした画面には出さない */}
+      {import.meta.env.DEV && <PhotoDebug />}
     </>
   );
 }
