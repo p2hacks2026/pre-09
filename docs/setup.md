@@ -67,8 +67,9 @@ pnpm install
 ## 4. Cloudflare（Wrangler）の準備
 
 - Wrangler は `apps/worker` の依存パッケージとして、手順 3 で入っている。グローバルには入れない。
-- **ローカルの開発サーバーを動かすだけなら、Cloudflare へのログインは要らない。** R2 などの binding は手元で再現される。デプロイしない人は、この手順を飛ばしてよい。
-- デプロイする人だけ、Cloudflare にログインする。ブラウザでの認証が要るので人にやってもらう。どのアカウントを使うかは、先に人に確認する。
+- **ローカルの開発サーバーを動かすだけなら、Cloudflare へのログインは要らない。** R2 などの binding は手元で再現される。
+- デプロイは、`main` に入ったときに GitHub Actions が自動で行う（下の「自動デプロイ」）。ふだんはこの手順を飛ばしてよい。
+- 急ぎで手元からデプロイする人だけ、Cloudflare にログインする。ブラウザでの認証が要るので人にやってもらう。どのアカウントを使うかは、先に人に確認する。
 
 ```sh
 pnpm --filter @repo/worker exec wrangler login
@@ -80,23 +81,16 @@ pnpm --filter @repo/worker exec wrangler login
 
 ## 5. 開発サーバーを起動する
 
-リポジトリのルートで実行する。開発サーバーは 2 種類ある。
-
-フロントエンド（Vite）の開発サーバー。画面を作るときに使う。保存するとすぐ画面に反映される。
+リポジトリのルートで実行する。フロントエンド（Vite）と Worker（Wrangler）の開発サーバーが同時に起動する。
 
 ```sh
-pnpm dev:web
+pnpm dev
 ```
 
-確認: 表示された URL（`http://localhost:5173/` など）をブラウザで開くと、画面が表示される。
+確認: `http://localhost:5173/` をブラウザで開くと画面が表示される。`http://localhost:5173/api/health` を開くと `{"status":"ok",...}` が返る（Vite が Worker に中継している）。
 
-Worker（Wrangler）の開発サーバー。`apps/web` をビルドしてから起動し、画面と API を同じオリジンで返す。
-
-```sh
-pnpm dev:worker
-```
-
-確認: `http://127.0.0.1:8787/api/health` を開くと `{"status":"ok",...}` が返る。`http://127.0.0.1:8787/` を開くと画面が表示される。
+- 起動した直後は、Worker の準備ができる前に `/api` を開くと `http proxy error` が出ることがある。数秒待ってからもう一度開く。
+- 片方だけ起動したいときは `pnpm dev:web`（画面だけ。`/api` は使えない）か `pnpm dev:worker`（ビルドした画面と API を `http://127.0.0.1:8787` で返す）を使う。
 
 - コマンドが変わっていたら、`CLAUDE.md` の「コマンド」と、ルートの `package.json` の `scripts` を見る。それでも分からなければ、止めて質問する。
 
@@ -104,6 +98,19 @@ pnpm dev:worker
 
 - 何をインストール・設定したかを、人に短く報告する。
 - 手順書どおりに進まなかったところがあれば、この手順書の直し方を提案する。
+
+## 自動デプロイ（一度だけ。Cloudflare アカウントの持ち主がやる）
+
+`main` に入ると、GitHub Actions（`.github/workflows/ci.yml` の `deploy`）が Cloudflare にデプロイする。そのために、GitHub に Cloudflare の API トークンを登録しておく。チームの一人が一度やれば、ほかの人は何もしなくてよい。
+
+API トークンの作成と登録は、人にやってもらう（Claude Code はトークンを扱わない）。
+
+1. Cloudflare のダッシュボードで「My Profile > API Tokens > Create Token」を開き、テンプレート「Edit Cloudflare Workers」でトークンを作る。対象のアカウントは、デプロイ先のアカウントだけにする。
+2. GitHub のリポジトリの「Settings > Environments > production」を開き、Environment secrets に `CLOUDFLARE_API_TOKEN` という名前でトークンを登録する。
+3. 同じ画面の Environment variables に `CLOUDFLARE_ACCOUNT_ID` があるか確かめる（なければ、Cloudflare のアカウント ID を登録する）。
+4. production の「Deployment branches」が `main` だけになっているか確かめる。
+
+確認: `main` に PR がマージされたあと、GitHub の「Actions」で `deploy` が成功している。
 
 ## この手順書の更新
 

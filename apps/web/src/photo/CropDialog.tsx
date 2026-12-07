@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ReactCrop, { type PercentCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import { CROP_MIN_SIZE } from "./photoConfig";
@@ -23,6 +23,10 @@ const ARIA_LABELS = {
   wDragHandle: "左の辺",
 };
 
+/** Tab キーでフォーカスが移る要素 */
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 type Props = {
   /** 切り抜く写真の URL */
   src: string;
@@ -44,13 +48,59 @@ export function CropDialog({
   busy,
 }: Props) {
   const [crop, setCrop] = useState<PercentCrop>(initialCrop ?? FULL_CROP);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // 開いたら切り抜き画面にフォーカスを移し、閉じたら元の場所に戻す
+  useEffect(() => {
+    const previous =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    dialogRef.current?.focus();
+    return () => previous?.focus();
+  }, []);
+
+  // Esc で閉じる。Tab でフォーカスが切り抜き画面の外（後ろの画面）に出ないようにする
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      if (e.key === "Escape") {
+        if (!busy) onCancel();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(FOCUSABLE),
+      );
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (!first || !last) {
+        e.preventDefault();
+        return;
+      }
+      const active = document.activeElement;
+      const outside = !dialog.contains(active);
+      if (e.shiftKey && (active === first || outside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || outside)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [busy, onCancel]);
 
   return (
     <div
+      ref={dialogRef}
       className="crop-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby="crop-title"
+      tabIndex={-1}
     >
       <div className="crop-head">
         <div>
