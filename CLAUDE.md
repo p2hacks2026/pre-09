@@ -110,8 +110,9 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 - 写真の保存: R2
 - 型・検証: Zod（`packages/shared` に置き、フロントとサーバーで共通で使う）
 - 開発・デプロイ: Wrangler
-- フロントエンド: <!-- TODO: フレームワークと配信方法（Workers Static Assets など）を決めて書く -->
-- パッケージマネージャ: <!-- TODO: pnpm / npm など -->
+- フロントエンド: Vite + React（TypeScript）
+- フロントエンドの配信: Workers Static Assets。Vite でビルドした静的ファイルを、API・WebSocket と同じ Worker から同じオリジンで配信する。
+- パッケージマネージャ: pnpm（ワークスペースでモノレポにする）
 
 ### 部屋の設計（決定）
 
