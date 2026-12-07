@@ -155,12 +155,18 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 - `pnpm dev:worker`: `apps/web` をビルドしてから、Worker（Wrangler）の開発サーバーを起動する（`http://127.0.0.1:8787`）。画面と `/api/*` を同じオリジンで確かめられる。R2 などの binding は手元で再現されるので、Cloudflare へのログインは要らない
 - `pnpm typecheck`: 全パッケージの型チェック（`tsc --noEmit`）。Worker は先に `wrangler types` で `worker-configuration.d.ts`（`Env` などの型）を作り直す
 - `pnpm build`: 全パッケージをビルドする（いまは `apps/web` だけ）
+- `pnpm lint`: リポジトリ全体のリント・フォーマット・import の並びを確かめる（Biome。ファイルは書き換えない）
+- `pnpm format`: Biome でフォーマットし、安全に直せるリントと import の並びも直す（ファイルを書き換える）
 - `pnpm deploy:worker`: `apps/web` をビルドしてから、手元から Cloudflare にデプロイする（https://mikata.hiraganas.workers.dev）。デプロイできるアカウントにログイン（`pnpm --filter @repo/worker exec wrangler login`）している人だけが実行できる。GitHub への push やマージでは自動でデプロイされない
   - `pnpm deploy` は pnpm に元からあるコマンドで、別の動きをするので使わない
 - 特定のパッケージだけで実行するときは `pnpm --filter <パッケージ名> <コマンド>`（例: `pnpm --filter @repo/web add react-router`）
 - `apps/worker/wrangler.jsonc` を変えたら、`pnpm typecheck`（または `pnpm --filter @repo/worker types`）で型を作り直す
 
-<!-- TODO: リント・フォーマット（Issue #21）、テストのコマンドが決まったら書く -->
+リント・フォーマットは Biome で行う。設定はルートの `biome.json`。Markdown（`CLAUDE.md` や `docs/` など）は対象外にしている。
+
+PR と `main` への push のたびに、GitHub Actions（`.github/workflows/ci.yml`）が型チェックと Biome のチェック（`biome ci`）を実行する。PR を出す前に `pnpm typecheck` と `pnpm lint` を通しておく。
+
+<!-- TODO: テストのコマンドが決まったら書く -->
 
 ### ディレクトリ構成
 
@@ -172,6 +178,8 @@ apps/
 packages/
   shared/     フロントとサーバーで共通の Zod スキーマと型。パッケージ名 @repo/shared
 tsconfig.base.json   各パッケージの tsconfig.json が継承する共通の設定
+biome.json           リント・フォーマット（Biome）の設定
+.github/workflows/   GitHub Actions（CI）の設定
 ```
 
 - `packages/shared` はビルドせず、TypeScript のソース（`src/index.ts`）をそのまま export している。使う側は `import { ... } from "@repo/shared"` で読み込む。
@@ -196,6 +204,7 @@ tsconfig.base.json   各パッケージの tsconfig.json が継承する共通�
   - `feature.md`（ラベル `feat`）: 概要、制作範囲のチェックリスト、完了の条件、備考（全体の計画・親 Issue・依存）。
   - `bug_report.md`（ラベル `bug`）。
 - `README.md` はハッカソン提出用のアピールシートのテンプレート。一般的な開発者向け README に置き換えず、各項目を埋めていく。
+- `.vscode/` はコミットしてよい（`.gitignore` で無視していない）。ただし、チームで共通にする設定（勧める拡張機能、保存時のフォーマットなど）だけを書く。テーマ・フォント・自分の PC のパスなど個人の好みや環境に依存する設定は、VS Code のユーザー設定に書き、`.vscode/` には入れない。
 - ハッカソンなので、MVP が動くことを最優先する。頼まれていない抽象化や将来のための仕組みは足さない。
 
 <!-- TODO: 決めたら書く
