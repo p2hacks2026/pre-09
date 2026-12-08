@@ -38,11 +38,7 @@ export function ExitButton({ onExit }: Props) {
         <span>退出</span>
       </button>
       {/* Esc キーでも閉じる（<dialog> の標準の動き） */}
-      <dialog
-        ref={dialogRef}
-        className="confirm-dialog"
-        aria-labelledby="exit-title"
-      >
+      <dialog ref={dialogRef} className="modal" aria-labelledby="exit-title">
         <h2 id="exit-title" className="confirm-title">
           ルームから退出しますか？
         </h2>

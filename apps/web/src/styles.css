@@ -11,21 +11,8 @@
   --error: #c92a2a;
   --photo-bg: #ebe7df;
   --radius: 14px;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #171614;
-    --surface: #22201d;
-    --ink: #f1eee8;
-    --muted: #a39d92;
-    --line: #3a3631;
-    --accent: #ff7a2e;
-    --accent-soft: #3a2618;
-    --error: #ff8787;
-    --photo-bg: #2c2a26;
-  }
+  /* ライトテーマ基調。OS が暗い色の設定でも、明るい色で出す */
+  color-scheme: light;
 }
 
 *,
@@ -375,99 +362,19 @@ button:focus-visible {
   line-height: 1.1;
 }
 
-/* ボタン 2 つと吹き出し。スマホでは押したボタンのすぐ下に吹き出しを出す */
+/* ボタン 2 つを縦に並べる */
 .top-menu {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
   width: 100%;
-  max-width: 360px;
-  grid-template-areas: "create" "join";
-}
-
-.top-menu.open-create {
-  grid-template-areas: "create" "bubble" "join";
-}
-
-.top-menu.open-join {
-  grid-template-areas: "create" "join" "bubble";
-}
-
-.top-create {
-  grid-area: create;
-}
-
-.top-join {
-  grid-area: join;
+  max-width: 320px;
 }
 
 .top-button {
   width: 100%;
   min-height: 56px;
   font-size: 17px;
-}
-
-.bubble {
-  grid-area: bubble;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 14px;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
-}
-
-/* 吹き出しの三角。スマホでは上（押したボタンの方）を向く */
-.bubble::before {
-  content: "";
-  position: absolute;
-  top: -8px;
-  left: calc(50% - 7px);
-  width: 14px;
-  height: 14px;
-  background: var(--surface);
-  border-left: 1px solid var(--line);
-  border-top: 1px solid var(--line);
-  transform: rotate(45deg);
-}
-
-.bubble-submit {
-  width: 100%;
-}
-
-/* PC の幅では、ボタンを左に寄せ、吹き出しを右に出す */
-@media (min-width: 760px) {
-  .top-menu {
-    max-width: none;
-    width: auto;
-    grid-template-columns: 240px;
-  }
-
-  .top-menu.open-create,
-  .top-menu.open-join {
-    grid-template-columns: 240px 360px;
-    column-gap: 20px;
-    align-items: start;
-  }
-
-  /* 吹き出しは、押したボタンの上の端から下に伸ばす */
-  .top-menu.open-create {
-    grid-template-rows: auto 1fr;
-    grid-template-areas: "create bubble" "join bubble";
-  }
-
-  .top-menu.open-join {
-    grid-template-areas: "create ." "join bubble";
-  }
-
-  /* 三角は左（押したボタンの方）を向き、ボタンの真ん中の高さに置く */
-  .bubble::before {
-    top: 20px;
-    left: -8px;
-    transform: rotate(-45deg);
-  }
 }
 
 .room-id-input[type="text"] {
@@ -653,18 +560,58 @@ button:focus-visible {
   cursor: pointer;
 }
 
-.confirm-dialog {
-  width: min(360px, calc(100vw - 32px));
+/* ポップアップ（作成・参加・退出の確認） */
+.modal {
+  width: min(400px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
   padding: 20px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
 }
 
 /* 後ろを暗くするだけにする（点滅や強い反転はしない） */
-.confirm-dialog::backdrop {
-  background: rgb(0 0 0 / 0.4);
+.modal::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.modal-title {
+  font-size: 17px;
+  margin: 0;
+}
+
+.modal-close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modal-submit {
+  width: 100%;
 }
 
 .confirm-title {

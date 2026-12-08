@@ -3,14 +3,9 @@ import {
   PlayerNameSchema,
   RoomIdSchema,
 } from "@repo/shared";
-import {
-  type FormEvent,
-  type RefObject,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type RefObject, useRef, useState } from "react";
 import { ApiError, createRoom, roomExists } from "../api";
+import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
 import { normalizeRoomIdInput, type Room } from "../room";
 
@@ -18,7 +13,7 @@ type Props = {
   onEnter: (room: Room) => void;
 };
 
-/** 開いている吹き出し */
+/** 開いているポップアップ */
 type Panel = "create" | "join";
 
 const messageOf = (e: unknown) =>
@@ -27,49 +22,49 @@ const messageOf = (e: unknown) =>
     : "うまくいきませんでした。もう一度試してください。";
 
 /**
- * 最初の画面。タイトルの下に「ルームを作成」「ルームに参加」を並べ、押したボタンから吹き出しを出す。
- * PC の幅ではボタンが左に寄り、吹き出しは右に出る。スマホでは押したボタンのすぐ下に出る
+ * 最初の画面。タイトルの下に「ルームを作成」「ルームに参加」を並べ、押すとポップアップで入力してもらう
  */
 export function Top({ onEnter }: Props) {
   const [panel, setPanel] = useState<Panel | null>(null);
-  // 吹き出しを切り替えても、入れた名前は残す
+  // 作成と参加を切り替えても、入れた名前は残す
   const [name, setName] = useState("");
-
-  const toggle = (p: Panel) =>
-    setPanel((current) => (current === p ? null : p));
+  const close = () => setPanel(null);
 
   return (
     <Screen>
       <div className="top">
         {/* あとでロゴにする */}
         <h1 className="brand-title">ミカタ</h1>
-        <div className={`top-menu${panel ? ` open-${panel}` : ""}`}>
+        <div className="top-menu">
           <button
             type="button"
-            className={`btn top-button top-create${panel === "create" ? "" : " ghost"}`}
-            aria-expanded={panel === "create"}
-            aria-controls="top-panel"
-            onClick={() => toggle("create")}
+            className="btn top-button"
+            aria-haspopup="dialog"
+            onClick={() => setPanel("create")}
           >
             ルームを作成
           </button>
           <button
             type="button"
-            className={`btn top-button top-join${panel === "join" ? "" : " ghost"}`}
-            aria-expanded={panel === "join"}
-            aria-controls="top-panel"
-            onClick={() => toggle("join")}
+            className="btn top-button"
+            aria-haspopup="dialog"
+            onClick={() => setPanel("join")}
           >
             ルームに参加
           </button>
-          {panel === "create" && (
-            <CreatePanel name={name} onNameChange={setName} onEnter={onEnter} />
-          )}
-          {panel === "join" && (
-            <JoinPanel name={name} onNameChange={setName} onEnter={onEnter} />
-          )}
         </div>
       </div>
+      <Modal open={panel === "create"} onClose={close} title="ルームを作成">
+        {/* 閉じたら中身を消し、次に開いたときにエラーなどが残らないようにする */}
+        {panel === "create" && (
+          <CreatePanel name={name} onNameChange={setName} onEnter={onEnter} />
+        )}
+      </Modal>
+      <Modal open={panel === "join"} onClose={close} title="ルームに参加">
+        {panel === "join" && (
+          <JoinPanel name={name} onNameChange={setName} onEnter={onEnter} />
+        )}
+      </Modal>
     </Screen>
   );
 }
@@ -80,18 +75,17 @@ type PanelProps = {
   onEnter: (room: Room) => void;
 };
 
-/** 「ルームを作成」の吹き出し: 名前を入れて作成する */
+/** 「ルームを作成」のポップアップの中身: 名前を入れて作成する */
 function CreatePanel({ name, onNameChange, onEnter }: PanelProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const nameRef = useRef<HTMLInputElement>(null);
-  useEffect(() => nameRef.current?.focus(), []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const playerName = PlayerNameSchema.safeParse(name);
     if (!playerName.success) {
-      setError("名前を入れてください。");
+      setError("あなたの名前を入れてください。");
       nameRef.current?.focus();
       return;
     }
@@ -110,12 +104,7 @@ function CreatePanel({ name, onNameChange, onEnter }: PanelProps) {
   };
 
   return (
-    <form
-      id="top-panel"
-      className="bubble"
-      aria-label="ルームを作成"
-      onSubmit={submit}
-    >
+    <form className="modal-form" onSubmit={submit}>
       <NameField
         inputRef={nameRef}
         value={name}
@@ -129,14 +118,14 @@ function CreatePanel({ name, onNameChange, onEnter }: PanelProps) {
           {error}
         </p>
       )}
-      <button type="submit" className="btn bubble-submit" disabled={busy}>
+      <button type="submit" className="btn modal-submit" disabled={busy}>
         作成
       </button>
     </form>
   );
 }
 
-/** 「ルームに参加」の吹き出し: ルーム ID と名前を入れて参加する */
+/** 「ルームに参加」のポップアップの中身: ルーム ID と名前を入れて参加する */
 function JoinPanel({ name, onNameChange, onEnter }: PanelProps) {
   // 日本語入力の変換中に書き換えると入力が壊れるので、変換中は入力をそのまま持ち、変換が終わってから数字だけにする
   const [input, setInput] = useState("");
@@ -145,7 +134,6 @@ function JoinPanel({ name, onNameChange, onEnter }: PanelProps) {
   const [error, setError] = useState("");
   const roomIdRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  useEffect(() => roomIdRef.current?.focus(), []);
 
   const typed = normalizeRoomIdInput(input);
   const roomId = RoomIdSchema.safeParse(typed);
@@ -163,7 +151,7 @@ function JoinPanel({ name, onNameChange, onEnter }: PanelProps) {
     }
     const playerName = PlayerNameSchema.safeParse(name);
     if (!playerName.success) {
-      setError("名前を入れてください。");
+      setError("あなたの名前を入れてください。");
       nameRef.current?.focus();
       return;
     }
@@ -186,12 +174,7 @@ function JoinPanel({ name, onNameChange, onEnter }: PanelProps) {
   };
 
   return (
-    <form
-      id="top-panel"
-      className="bubble"
-      aria-label="ルームに参加"
-      onSubmit={submit}
-    >
+    <form className="modal-form" onSubmit={submit}>
       <div>
         <label htmlFor="room-id" className="field-label">
           ルーム ID
@@ -240,7 +223,7 @@ function JoinPanel({ name, onNameChange, onEnter }: PanelProps) {
       )}
       <button
         type="submit"
-        className="btn bubble-submit"
+        className="btn modal-submit"
         disabled={busy || typed.length < 6 || !!formatError}
       >
         参加
@@ -259,7 +242,7 @@ function NameField({ inputRef, value, onChange }: NameFieldProps) {
   return (
     <div>
       <label htmlFor="player-name" className="field-label">
-        名前
+        あなたの名前
       </label>
       <input
         ref={inputRef}
