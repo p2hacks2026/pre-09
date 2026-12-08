@@ -8,6 +8,13 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./styles.css";
 
+// Windows では Web フォントが画面の画素に合わせて描かれ、ギザギザに見える。
+// styles.css で、Windows のときだけ画面をごくわずかに回して、なめらかに描かせる
+const isWindows = /Windows/i.test(navigator.userAgent);
+if (isWindows) {
+  document.documentElement.dataset.platform = "windows";
+}
+
 const root = document.getElementById("root");
 if (!root) {
   throw new Error("#root が見つかりません");

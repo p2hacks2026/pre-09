@@ -660,6 +660,16 @@ button:focus-visible {
   flex: 1;
 }
 
+/*
+ * Windows で文字をなめらかに描く。Windows では Web フォントが画素に合わせて描かれ、ギザギザに見えるので、
+ * ごくわずかに回して、画素に合わせずに描かせる（main.tsx で data-platform を付ける）。
+ * .app と .modal（ポップアップは .app の外に出る）に transform を足すときは、この行とぶつからないようにする
+ */
+[data-platform="windows"] .app,
+[data-platform="windows"] .modal {
+  transform: rotate(0.03deg);
+}
+
 /* ---- 開発用 ---- */
 
 .dev-bar {
