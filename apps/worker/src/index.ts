@@ -31,7 +31,7 @@ app.post("/api/rooms", async (c) => {
 app.get("/api/rooms/:roomId", async (c) => {
   const roomId = RoomIdSchema.safeParse(c.req.param("roomId"));
   if (!roomId.success) {
-    return c.json(error("ルーム ID は 6 桁の数字です"), 400);
+    return c.json(error("ルーム ID は 0 から始まらない 6 桁の数字です"), 400);
   }
   const objectId = await registry(c.env).find(roomId.data);
   if (!objectId) {
@@ -47,7 +47,7 @@ app.get("/api/rooms/:roomId/ws", async (c) => {
   }
   const roomId = RoomIdSchema.safeParse(c.req.param("roomId"));
   if (!roomId.success) {
-    return c.json(error("ルーム ID は 6 桁の数字です"), 400);
+    return c.json(error("ルーム ID は 0 から始まらない 6 桁の数字です"), 400);
   }
   const objectId = await registry(c.env).find(roomId.data);
   if (!objectId) {

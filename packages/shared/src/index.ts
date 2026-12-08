@@ -11,8 +11,8 @@ export const PhaseSchema = z.enum([
 
 export type Phase = z.infer<typeof PhaseSchema>;
 
-/** ルーム ID。6 桁の数字の文字列（先頭が 0 でもよい。例: "012345"） */
-export const RoomIdSchema = z.string().regex(/^\d{6}$/);
+/** ルーム ID。先頭が 0 でない 6 桁の数字の文字列（100000〜999999。例: "482915"） */
+export const RoomIdSchema = z.string().regex(/^[1-9]\d{5}$/);
 
 export type RoomId = z.infer<typeof RoomIdSchema>;
 

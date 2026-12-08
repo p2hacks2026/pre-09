@@ -2,15 +2,19 @@ import { DurableObject } from "cloudflare:workers";
 import type { RoomId } from "@repo/shared";
 import { ROOM_ID_MAX_ATTEMPTS, ROOM_ID_RESERVATION_MS } from "./roomConfig";
 
-/** 0〜999999 の乱数を、6 桁の文字列にする（先頭が 0 でもよい） */
+/** ルーム ID の範囲。先頭が 0 でない 6 桁（100000〜999999） */
+const ROOM_ID_MIN = 100_000;
+const ROOM_ID_COUNT = 900_000;
+
+/** 100000〜999999 の乱数を、ルーム ID の文字列にする */
 function randomRoomId(): RoomId {
-  // 2^32 を 1,000,000 で割り切れる範囲だけを使い、偏りが出ないようにする
-  const limit = 2 ** 32 - (2 ** 32 % 1_000_000);
+  // 2^32 を ROOM_ID_COUNT で割り切れる範囲だけを使い、偏りが出ないようにする
+  const limit = 2 ** 32 - (2 ** 32 % ROOM_ID_COUNT);
   const buf = new Uint32Array(1);
   for (;;) {
     crypto.getRandomValues(buf);
     const n = buf[0] ?? 0;
-    if (n < limit) return String(n % 1_000_000).padStart(6, "0");
+    if (n < limit) return String(ROOM_ID_MIN + (n % ROOM_ID_COUNT));
   }
 }
 
