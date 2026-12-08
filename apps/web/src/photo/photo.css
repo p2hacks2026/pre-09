@@ -1,4 +1,4 @@
-/* 写真の選択・切り抜き・プレビュー。色や大きさは仮で、#22 の画面の土台ができたらそちらに合わせる */
+/* 写真の選択・切り抜き・プレビュー。色やボタン（.btn）は src/styles.css のものを使う */
 
 .photo-picker,
 .photo-picker *,
@@ -17,7 +17,7 @@
 .photo-frame {
   width: 100%;
   height: 40dvh;
-  background: #ebe7df;
+  background: var(--photo-bg);
   border-radius: 10px;
   display: flex;
   align-items: center;
@@ -35,10 +35,10 @@
 .photo-drop {
   width: 100%;
   height: 40dvh;
-  border: 2px dashed #e4dfd5;
+  border: 2px dashed var(--line);
   border-radius: 10px;
   background: transparent;
-  color: #6b665e;
+  color: var(--muted);
   font: inherit;
   cursor: pointer;
   display: flex;
@@ -59,39 +59,7 @@
 
 .photo-error {
   margin: 0;
-  color: #c92a2a;
-  font-size: 14px;
-}
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  padding: 10px 20px;
-  border: 0;
-  border-radius: 999px;
-  background: #e8590c;
-  color: #fff;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.btn.ghost {
-  background: transparent;
-  color: inherit;
-  border: 1px solid #e4dfd5;
-}
-
-.btn.small {
-  min-height: 36px;
-  padding: 6px 14px;
+  color: var(--error);
   font-size: 14px;
 }
 

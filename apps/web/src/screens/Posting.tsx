@@ -1,0 +1,47 @@
+import { useState } from "react";
+import { Screen } from "../layout/Screen";
+import { PhotoPicker } from "../photo/PhotoPicker";
+import type { ProcessedPhoto } from "../photo/processPhoto";
+
+type Props = {
+  onSubmit: () => void;
+};
+
+/** 投稿（posting）。写真 1 枚と「撮った理由」を出す。サーバーへの送信は #39・#41 で作る */
+export function Posting({ onSubmit }: Props) {
+  const [photo, setPhoto] = useState<ProcessedPhoto | null>(null);
+  const [reason, setReason] = useState("");
+
+  return (
+    <Screen
+      actions={
+        <button
+          type="button"
+          className="btn"
+          onClick={onSubmit}
+          disabled={!photo}
+        >
+          投稿する
+        </button>
+      }
+    >
+      <h1>写真と「撮った理由」を出そう</h1>
+      <PhotoPicker onChange={setPhoto} />
+      <div>
+        <label htmlFor="reason" className="field-label">
+          撮った理由
+        </label>
+        <textarea
+          id="reason"
+          rows={2}
+          placeholder="例: アスファルトのすき間から咲いていて、たくましいと思ったから"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+        <p className="hint">
+          🔒 理由は、ひっくり返しまであなた以外には見えません
+        </p>
+      </div>
+    </Screen>
+  );
+}

@@ -194,6 +194,14 @@ biome.json           リント・フォーマット（Biome）の設定
 - `packages/shared` はビルドせず、TypeScript のソース（`src/index.ts`）をそのまま export している。使う側は `import { ... } from "@repo/shared"` で読み込む。
 - パッケージ間の依存は `"@repo/shared": "workspace:*"` のように書く。
 - Worker は `/api/*` だけを処理する。それ以外のパスは `apps/web/dist` の静的ファイルを返し、見つからなければ `index.html` を返す（SPA）。
+- `apps/web/src/` の主なファイル:
+  - `App.tsx`: いまの部屋とフェーズを持ち、画面を切り替える。URL は変えない（部屋ごとの URL は作らない）
+  - `styles.css`: 全画面で使う見た目（色、ボタン、画面の枠）
+  - `layout/`: ヘッダーと、主なボタンを下に固定する画面の枠（`Screen`）
+  - `screens/`: トップ画面と、フェーズごとの画面
+  - `photo/`: 写真の選択・切り抜き・縮小
+  - `api.ts`: Worker の API を呼ぶ
+  - `dev/`: 開発サーバーでだけ出す、画面を直接切り替える道具
 - `apps/worker/src/` の主なファイル:
   - `index.ts`: Hono のルート（`/api/*`）
   - `room.ts`: 部屋の Durable Object（`Room`）。WebSocket を Hibernation API で受け付ける

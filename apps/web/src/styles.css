@@ -1,0 +1,341 @@
+/* 全画面で使う見た目。フォントや画像は外部の CDN から読み込まない（Discord Activity で使えないため）。 */
+
+:root {
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --ink: #1f1d1a;
+  --muted: #6b665e;
+  --line: #e4dfd5;
+  --accent: #e8590c;
+  --accent-soft: #fff0e6;
+  --error: #c92a2a;
+  --photo-bg: #ebe7df;
+  --radius: 14px;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #171614;
+    --surface: #22201d;
+    --ink: #f1eee8;
+    --muted: #a39d92;
+    --line: #3a3631;
+    --accent: #ff7a2e;
+    --accent-soft: #3a2618;
+    --error: #ff8787;
+    --photo-bg: #2c2a26;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family:
+    system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", Meiryo,
+    sans-serif;
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---- 画面の枠：ヘッダー・中身・下に固定するボタン ---- */
+
+/* 画面の高さちょうどにして、中身（.screen-body）だけをスクロールさせる。
+   dvh はスマホのアドレスバーの出し入れに合わせて変わる高さ。使えないブラウザでは vh にする */
+.app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+}
+
+@supports (height: 100dvh) {
+  .app {
+    height: 100dvh;
+  }
+}
+
+.app-header {
+  flex: none;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 8px 16px 0;
+}
+
+.app-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.logo {
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.room-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+}
+
+.steps li {
+  font-size: 11px;
+  text-align: center;
+  color: var(--muted);
+  border-top: 3px solid var(--line);
+  padding-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.steps li.done {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.steps li.now {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.app-main {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.screen-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 主なボタン（次へ・投稿する など）。画面の下に固定して、常に見えるようにする */
+.screen-actions {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+/* ---- 部品 ---- */
+
+h1 {
+  font-size: 19px;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.lead {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 4px 0 0;
+}
+
+.error {
+  color: var(--error);
+  font-size: 14px;
+  margin: 6px 0 0;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+
+.card-title {
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+
+.field-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+input[type="text"],
+textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 10px 12px;
+}
+
+textarea {
+  resize: none;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn.ghost {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.btn.small {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 14px;
+}
+
+/* 下に固定するボタンは横に並べる。PC の幅では右に寄せる */
+.screen-actions .btn {
+  flex: 1;
+}
+
+@media (min-width: 760px) {
+  .screen-actions {
+    border-top: 0;
+    justify-content: flex-end;
+  }
+
+  .screen-actions .btn {
+    flex: none;
+    min-width: 200px;
+  }
+}
+
+/* 中身がまだない場所の仮の表示 */
+.placeholder {
+  margin: 0;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.photo-placeholder {
+  flex: none;
+  height: 38dvh;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--photo-bg);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.photo-placeholder.large {
+  height: 50dvh;
+}
+
+/* ---- トップ画面・待機 ---- */
+
+.room-id-input[type="text"] {
+  font-size: 26px;
+  letter-spacing: 0.3em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-card {
+  text-align: center;
+}
+
+/* 口で伝えるので、離れていても読めるくらい大きく出す */
+.room-code {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 開発用 ---- */
+
+.dev-bar {
+  flex: none;
+  padding: 2px 12px;
+  font-size: 12px;
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.dev-bar select {
+  padding: 0 4px;
+  background: #fff;
+  color: #1f1d1a;
+}
