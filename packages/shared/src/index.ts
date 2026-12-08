@@ -48,6 +48,14 @@ export const CommentTextSchema = z
 
 export type CommentText = z.infer<typeof CommentTextSchema>;
 
+/** 撮った理由の長さの上限（CLAUDE.md の「フェーズの中身」） */
+export const REASON_MAX_LENGTH = 30;
+
+/** 撮った理由の本文。前後の空白は除き、空にはできない */
+export const ReasonTextSchema = z.string().trim().min(1).max(REASON_MAX_LENGTH);
+
+export type ReasonText = z.infer<typeof ReasonTextSchema>;
+
 /** モード。名前は仮（CLAUDE.md の「ホスト・人数・名前・モード」） */
 export const ModeSchema = z.enum(["casual", "icebreak", "ideahack"]);
 

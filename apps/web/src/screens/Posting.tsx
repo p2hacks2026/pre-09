@@ -1,3 +1,4 @@
+import { REASON_MAX_LENGTH } from "@repo/shared";
 import { useState } from "react";
 import { Screen } from "../layout/Screen";
 import { PhotoPicker } from "../photo/PhotoPicker";
@@ -29,11 +30,12 @@ export function Posting({ onSubmit }: Props) {
       <PhotoPicker onChange={setPhoto} />
       <div>
         <label htmlFor="reason" className="field-label">
-          撮った理由
+          撮った理由（{REASON_MAX_LENGTH} 文字まで）
         </label>
         <textarea
           id="reason"
           rows={2}
+          maxLength={REASON_MAX_LENGTH}
           placeholder="例: アスファルトのすき間から咲いていて、たくましいと思ったから"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
