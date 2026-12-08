@@ -1,38 +1,256 @@
-import { RoomStateSchema } from "@repo/shared";
+import { type Phase, RoomStateSchema } from "@repo/shared";
 import { describe, expect, it } from "vitest";
 import { type RoomData, roomStateFor } from "./roomState";
 
-const room: RoomData = {
+// 3 人の部屋。それぞれが写真を 1 枚ずつ投稿し、ほかの人の写真にコメントしている。
+// 撮った理由とコメントの本文は、ほかのどの文字列とも重ならないようにし、JSON に入っていないかを文字列で確かめる
+const base: RoomData = {
   roomId: "482915",
   phase: "lobby",
+  mode: "casual",
   players: [
     { id: "p1", token: "secret-token-1", name: "あおい", isHost: true },
     { id: "p2", token: "secret-token-2", name: "はると", isHost: false },
     { id: "p3", token: "secret-token-3", name: "ゆい", isHost: false },
   ],
   connectedIds: new Set(["p1", "p3"]),
+  step: 0,
+  deadline: null,
+  // 見せる順（サーバーがばらばらにした順）
+  posts: [
+    { id: "post-b", authorId: "p2", reason: "理由-はると" },
+    { id: "post-c", authorId: "p3", reason: "理由-ゆい" },
+    { id: "post-a", authorId: "p1", reason: "理由-あおい" },
+  ],
+  comments: [
+    {
+      id: "c1",
+      postId: "post-b",
+      authorId: "p1",
+      text: "コメント-あおい→はると",
+    },
+    {
+      id: "c2",
+      postId: "post-b",
+      authorId: "p3",
+      text: "コメント-ゆい→はると",
+    },
+    {
+      id: "c3",
+      postId: "post-c",
+      authorId: "p1",
+      text: "コメント-あおい→ゆい",
+    },
+    {
+      id: "c4",
+      postId: "post-a",
+      authorId: "p2",
+      text: "コメント-はると→あおい",
+    },
+  ],
+  commentingDoneIds: new Set(["p1"]),
+  reveal: null,
 };
 
-describe("roomStateFor", () => {
-  it("トークンを、本人あての状態にもほかの人あての状態にも含めない", () => {
-    for (const viewer of ["p1", "p2", "p3"]) {
-      const json = JSON.stringify(roomStateFor(viewer, room));
+const reasons = base.posts.map((p) => ({ owner: p.authorId, text: p.reason }));
+const comments = base.comments.map((c) => ({
+  owner: c.authorId,
+  text: c.text,
+}));
+
+const stateFor = (viewer: string, patch: Partial<RoomData>) =>
+  roomStateFor(viewer, { ...base, ...patch });
+const jsonFor = (viewer: string, patch: Partial<RoomData>) =>
+  JSON.stringify(stateFor(viewer, patch));
+
+const viewers = ["p1", "p2", "p3"];
+const PHASES: Phase[] = ["lobby", "posting", "commenting", "reveal", "result"];
+
+describe("roomStateFor: どのフェーズでも", () => {
+  it.each(PHASES)("%s: トークンを誰にも送らない", (phase) => {
+    for (const viewer of viewers) {
+      const json = jsonFor(viewer, {
+        phase,
+        reveal:
+          phase === "reveal"
+            ? { photoIndex: 0, openedComments: 0, reasonRevealed: false }
+            : null,
+      });
       expect(json).not.toContain("secret-token");
       expect(json).not.toContain("token");
     }
   });
 
+  it.each(PHASES)("%s: サーバーが送るメッセージのスキーマに合う", (phase) => {
+    const state = stateFor("p1", {
+      phase,
+      reveal:
+        phase === "reveal"
+          ? { photoIndex: 1, openedComments: 1, reasonRevealed: false }
+          : null,
+    });
+    expect(RoomStateSchema.safeParse(state).success).toBe(true);
+  });
+
   it("参加者を参加した順のまま、名前・ホストか・つながっているかを付けて返す", () => {
-    expect(roomStateFor("p2", room).players).toEqual([
-      { id: "p1", name: "あおい", isHost: true, connected: true },
-      { id: "p2", name: "はると", isHost: false, connected: false },
-      { id: "p3", name: "ゆい", isHost: false, connected: true },
+    expect(stateFor("p2", {}).players).toEqual([
+      { id: "p1", name: "あおい", isHost: true, connected: true, done: false },
+      {
+        id: "p2",
+        name: "はると",
+        isHost: false,
+        connected: false,
+        done: false,
+      },
+      { id: "p3", name: "ゆい", isHost: false, connected: true, done: false },
+    ]);
+  });
+});
+
+describe.each(["lobby", "posting", "commenting"] as const)(
+  "roomStateFor: %s（reveal の前）",
+  (phase) => {
+    it("撮った理由は、投稿した本人にだけ送る", () => {
+      for (const viewer of viewers) {
+        const json = jsonFor(viewer, { phase });
+        for (const reason of reasons) {
+          if (reason.owner === viewer) continue;
+          expect(json).not.toContain(reason.text);
+        }
+      }
+    });
+
+    it("コメントは、書いた本人以外には送らない", () => {
+      for (const viewer of viewers) {
+        const json = jsonFor(viewer, { phase });
+        for (const comment of comments) {
+          if (comment.owner === viewer) continue;
+          expect(json).not.toContain(comment.text);
+        }
+      }
+    });
+
+    it("写真の投稿者を、本人以外には送らない", () => {
+      for (const viewer of viewers) {
+        for (const photo of stateFor(viewer, { phase }).photos) {
+          expect([null, viewer]).toContain(photo.authorId);
+        }
+      }
+    });
+
+    it("自分の投稿は、myPost で本人に送る", () => {
+      expect(stateFor("p3", { phase }).myPost).toEqual({
+        id: "post-c",
+        reason: "理由-ゆい",
+      });
+    });
+  },
+);
+
+describe("roomStateFor: posting", () => {
+  it("ほかの人の写真は送らない", () => {
+    expect(stateFor("p1", { phase: "posting" }).photos).toEqual([]);
+  });
+
+  it("投稿し終えた人を done にする", () => {
+    const state = stateFor("p1", {
+      phase: "posting",
+      posts: base.posts.filter((p) => p.authorId !== "p3"),
+    });
+    expect(state.players.map((p) => p.done)).toEqual([true, true, false]);
+  });
+});
+
+describe("roomStateFor: commenting", () => {
+  it("自分の写真を除き、見せる順のまま、投稿者・撮った理由・コメントを入れずに送る", () => {
+    expect(stateFor("p1", { phase: "commenting" }).photos).toEqual([
+      { id: "post-b", authorId: null, reason: null, comments: [] },
+      { id: "post-c", authorId: null, reason: null, comments: [] },
     ]);
   });
 
-  it("サーバーが送るメッセージのスキーマに合う", () => {
-    expect(RoomStateSchema.safeParse(roomStateFor("p1", room)).success).toBe(
-      true,
-    );
+  it("自分が書いたコメントだけを、写真の ID ごとに送る", () => {
+    expect(stateFor("p1", { phase: "commenting" }).myComments).toEqual({
+      "post-b": "コメント-あおい→はると",
+      "post-c": "コメント-あおい→ゆい",
+    });
+  });
+
+  it("最後の写真で「次へ」を押した人を done にする", () => {
+    const state = stateFor("p2", { phase: "commenting" });
+    expect(state.players.map((p) => p.done)).toEqual([true, false, false]);
+  });
+});
+
+describe("roomStateFor: reveal", () => {
+  // 2 枚目（post-c）を開いているところ。1 枚目（post-b）は開き終わっている
+  const cursorAt = (openedComments: number, reasonRevealed: boolean) => ({
+    phase: "reveal" as const,
+    reveal: { photoIndex: 1, openedComments, reasonRevealed },
+  });
+
+  it("開き終わった写真は、投稿者・撮った理由・コメントを全部送る", () => {
+    const [first] = stateFor("p1", cursorAt(0, false)).photos;
+    expect(first).toEqual({
+      id: "post-b",
+      authorId: "p2",
+      reason: "理由-はると",
+      comments: [
+        { id: "c1", authorId: "p1", text: "コメント-あおい→はると" },
+        { id: "c2", authorId: "p3", text: "コメント-ゆい→はると" },
+      ],
+    });
+  });
+
+  it("いまの写真は、開いたコメントだけを送り、ひっくり返すまで撮った理由と投稿者を送らない", () => {
+    const before = stateFor("p2", cursorAt(0, false)).photos[1];
+    expect(before).toEqual({
+      id: "post-c",
+      authorId: null,
+      reason: null,
+      comments: [],
+    });
+    const opened = stateFor("p2", cursorAt(1, false)).photos[1];
+    expect(opened?.comments.map((c) => c.id)).toEqual(["c3"]);
+    expect(opened?.reason).toBeNull();
+    const flipped = stateFor("p2", cursorAt(1, true)).photos[1];
+    expect(flipped?.authorId).toBe("p3");
+    expect(flipped?.reason).toBe("理由-ゆい");
+  });
+
+  it("まだ開いていない写真は、投稿者・撮った理由・コメントを送らない（本人の撮った理由は除く）", () => {
+    for (const viewer of ["p2", "p3"]) {
+      const json = jsonFor(viewer, cursorAt(1, true));
+      expect(json).not.toContain("理由-あおい");
+      expect(json).not.toContain("コメント-はると→あおい");
+    }
+    const last = stateFor("p1", cursorAt(1, true)).photos[2];
+    expect(last).toEqual({
+      id: "post-a",
+      authorId: "p1",
+      reason: "理由-あおい",
+      comments: [],
+    });
+  });
+
+  it("いまの写真のコメントの数を、ホストが次のボタンを決めるために送る", () => {
+    expect(stateFor("p1", cursorAt(0, false)).reveal).toEqual({
+      photoIndex: 1,
+      openedComments: 0,
+      totalComments: 1,
+      reasonRevealed: false,
+    });
+  });
+
+  it("書いた本人にも、開かれる前のコメントを myComments で送らない（reveal では使わない）", () => {
+    expect(stateFor("p1", cursorAt(0, false)).myComments).toEqual({});
+  });
+});
+
+describe("roomStateFor: result", () => {
+  it("全員の写真の、投稿者・撮った理由・コメントを全部送る", () => {
+    const json = jsonFor("p2", { phase: "result" });
+    for (const reason of reasons) expect(json).toContain(reason.text);
+    for (const comment of comments) expect(json).toContain(comment.text);
   });
 });

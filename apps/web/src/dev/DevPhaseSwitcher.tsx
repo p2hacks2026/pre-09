@@ -13,9 +13,22 @@ const DEV_ROOM: Room = {
 export const DEV_STATE: RoomState = {
   roomId: DEV_ROOM.roomId,
   phase: "lobby",
+  mode: "casual",
   players: [
-    { id: DEV_ROOM.playerId, name: "開発用", isHost: true, connected: true },
+    {
+      id: DEV_ROOM.playerId,
+      name: "開発用",
+      isHost: true,
+      connected: true,
+      done: false,
+    },
   ],
+  step: 0,
+  deadline: null,
+  myPost: null,
+  photos: [],
+  myComments: {},
+  reveal: null,
 };
 
 export const isDevRoom = (room: Room | null) => room === DEV_ROOM;

@@ -4,6 +4,7 @@ import {
   ClientMessageSchema,
   CloseCode,
   type JoinResponse,
+  type Mode,
   type Phase,
   type PlayerId,
   type PlayerName,
@@ -12,7 +13,7 @@ import {
   type ServerMessage,
   type SessionToken,
 } from "@repo/shared";
-import { type PlayerRow, roomStateFor } from "./roomState";
+import { type PlayerRow, type RoomData, roomStateFor } from "./roomState";
 
 /** WebSocket の attachment（2KB まで）。参加者 ID だけを入れる */
 type Attachment = { playerId: PlayerId };
@@ -59,7 +60,7 @@ function randomToken(): SessionToken {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-type RoomRow = { room_id: string; phase: string };
+type RoomRow = { room_id: string; phase: string; mode: string };
 type PlayerSqlRow = {
   id: string;
   token: string;
@@ -82,9 +83,19 @@ export class Room extends DurableObject<Env> {
         `CREATE TABLE IF NOT EXISTS room (
           id INTEGER PRIMARY KEY CHECK (id = 1),
           room_id TEXT NOT NULL,
-          phase TEXT NOT NULL
+          phase TEXT NOT NULL,
+          mode TEXT NOT NULL DEFAULT 'casual'
         )`,
       );
+      // mode の列を足す前に作った部屋（デプロイ済みの部屋）にも、列を足す
+      const columns = ctx.storage.sql
+        .exec<{ name: string }>("PRAGMA table_info(room)")
+        .toArray();
+      if (!columns.some((c) => c.name === "mode")) {
+        ctx.storage.sql.exec(
+          "ALTER TABLE room ADD COLUMN mode TEXT NOT NULL DEFAULT 'casual'",
+        );
+      }
       // seq は参加した順
       ctx.storage.sql.exec(
         `CREATE TABLE IF NOT EXISTS players (
@@ -191,11 +202,44 @@ export class Room extends DurableObject<Env> {
       return;
     }
     // 名前の変更・ホストの譲渡・キックは、待機画面でだけできる
+    switch (parsed.type) {
+      case "rename":
+      case "transferHost":
+      case "kick":
+      case "setMode":
+        this.lobbyAction(ws, sender, parsed);
+        return;
+      default:
+        // はじめる・投稿・コメント・次へ・リアクションは、ゲームの進行（#40）で受け付けるようにする
+        send(ws, { type: "error", error: "この操作はまだ使えません" });
+    }
+  }
+
+  /** 待機画面でだけできる操作 */
+  private lobbyAction(
+    ws: WebSocket,
+    sender: PlayerRow,
+    parsed: Extract<
+      ClientMessage,
+      { type: "rename" | "transferHost" | "kick" | "setMode" }
+    >,
+  ) {
     if (!this.inLobby()) {
       send(ws, { type: "error", error: "ゲームが始まったあとはできません" });
       return;
     }
     switch (parsed.type) {
+      case "setMode":
+        if (!sender.isHost) {
+          send(ws, { type: "error", error: "ホストだけができます" });
+          return;
+        }
+        this.ctx.storage.sql.exec(
+          "UPDATE room SET mode = ? WHERE id = 1",
+          parsed.mode,
+        );
+        this.broadcastState();
+        return;
       case "rename":
         this.ctx.storage.sql.exec(
           "UPDATE players SET name = ? WHERE id = ?",
@@ -287,11 +331,19 @@ export class Room extends DurableObject<Env> {
       const attachment = attachmentOf(ws);
       return attachment ? [{ ws, playerId: attachment.playerId }] : [];
     });
-    const data = {
+    const data: RoomData = {
       roomId: room.roomId,
       phase: room.phase,
+      mode: room.mode,
       players: this.readPlayers(),
       connectedIds: new Set(sockets.map((s) => s.playerId)),
+      // 仮: フェーズの進行・投稿・コメントは、ゲームの進行（#40）で SQLite に持つ。それまでは空
+      step: 0,
+      deadline: null,
+      posts: [],
+      comments: [],
+      commentingDoneIds: new Set(),
+      reveal: null,
     };
     for (const { ws, playerId } of sockets) {
       send(ws, { type: "state", state: roomStateFor(playerId, data) });
@@ -311,11 +363,17 @@ export class Room extends DurableObject<Env> {
     return this.readPlayers().find((p) => p.id === playerId) ?? null;
   }
 
-  private readRoom(): { roomId: RoomId; phase: Phase } | null {
+  private readRoom(): { roomId: RoomId; phase: Phase; mode: Mode } | null {
     const row = this.ctx.storage.sql
-      .exec<RoomRow>("SELECT room_id, phase FROM room WHERE id = 1")
+      .exec<RoomRow>("SELECT room_id, phase, mode FROM room WHERE id = 1")
       .toArray()[0];
-    return row ? { roomId: row.room_id, phase: row.phase as Phase } : null;
+    return row
+      ? {
+          roomId: row.room_id,
+          phase: row.phase as Phase,
+          mode: row.mode as Mode,
+        }
+      : null;
   }
 
   private readPlayers(): PlayerRow[] {

@@ -36,6 +36,8 @@ type Props = {
   onTransferHost: (playerId: PlayerId) => void;
   /** ホストが、ほかの参加者を部屋から外す */
   onKick: (playerId: PlayerId) => void;
+  /** ホストが、モードを選ぶ */
+  onSetMode: (mode: Mode) => void;
 };
 
 /** ホストを一番上にし、そのあとは入った順のまま並べる */
@@ -54,9 +56,10 @@ export function Lobby({
   onRename,
   onTransferHost,
   onKick,
+  onSetMode,
 }: Props) {
-  // 仮: モードは、まだサーバーとやりとりしていない（#38）。いまは自分の画面の中だけで切り替わる
-  const [mode, setMode] = useState<Mode>("casual");
+  // モードはサーバーが持ち、ホストが切り替えると全員の画面がそろって変わる
+  const mode = roomState?.mode ?? "casual";
   const info = MODE_INFO[mode];
   const members = hostFirst(roomState?.players ?? []);
   const isHost = members.some((m) => m.id === room.playerId && m.isHost);
@@ -100,7 +103,7 @@ export function Lobby({
               className="icon-button"
               aria-label="前のモード"
               disabled={!isHost}
-              onClick={() => setMode((m) => shiftMode(m, -1))}
+              onClick={() => onSetMode(shiftMode(mode, -1))}
             >
               <ChevronLeft size={22} aria-hidden="true" />
             </button>
@@ -112,7 +115,7 @@ export function Lobby({
               className="icon-button"
               aria-label="次のモード"
               disabled={!isHost}
-              onClick={() => setMode((m) => shiftMode(m, 1))}
+              onClick={() => onSetMode(shiftMode(mode, 1))}
             >
               <ChevronRight size={22} aria-hidden="true" />
             </button>

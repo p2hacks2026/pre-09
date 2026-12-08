@@ -99,19 +99,118 @@ export const PlayerSchema = z.object({
   isHost: z.boolean(),
   /** WebSocket がつながっているか。切れていても参加者は消さず「切断中」にする */
   connected: z.boolean(),
+  /**
+   * いまのフェーズで終わったか。posting は写真と撮った理由を投稿したこと、
+   * commenting は最後の写真で「次へ」を押したこと。ほかのフェーズでは false
+   */
+  done: z.boolean(),
 });
 
 export type Player = z.infer<typeof PlayerSchema>;
 
+// ---- 写真とコメント ----
+
+/** 投稿（写真 1 枚と撮った理由）の ID。サーバーが乱数で発行する。投稿者が分かる情報は入れない */
+export const PostIdSchema = z.string().min(1).max(64);
+
+export type PostId = z.infer<typeof PostIdSchema>;
+
+/** コメントの ID。サーバーが乱数で発行する */
+export const CommentIdSchema = z.string().min(1).max(64);
+
+export type CommentId = z.infer<typeof CommentIdSchema>;
+
+/** reveal で開かれたコメント */
+export const RevealedCommentSchema = z.object({
+  id: CommentIdSchema,
+  /** 仮: コメントを書いた人。開かれたら、書いた人も見せる */
+  authorId: PlayerIdSchema,
+  text: z.string(),
+});
+
+export type RevealedComment = z.infer<typeof RevealedCommentSchema>;
+
 /**
- * サーバーが送る部屋の状態（スナップショット）。受け取る人ごとにサーバーが作る。
- * 撮った理由・コメント・投稿者など、本人以外に見せないものは、この形に足すときも本人の分だけにする
+ * 部屋の状態に入れる写真。画像は GET /api/rooms/:roomId/photos/:postId で受け取る（#39）。
+ * 投稿者・撮った理由・コメントは、明かされるまで本人以外には入れない（CLAUDE.md の「判断の基準」）
+ */
+export const PhotoSchema = z.object({
+  id: PostIdSchema,
+  /** 投稿者。reveal で撮った理由をひっくり返すまでは null（自分の写真なら自分の ID） */
+  authorId: PlayerIdSchema.nullable(),
+  /** 撮った理由。reveal でひっくり返すまでは null（自分の写真なら自分の理由） */
+  reason: z.string().nullable(),
+  /** 開かれたコメント。開かれるまでは入れない */
+  comments: z.array(RevealedCommentSchema),
+});
+
+export type Photo = z.infer<typeof PhotoSchema>;
+
+/** reveal でいまどこまで開いたか。ホストが「次へ」を押すたびに進む */
+export const RevealCursorSchema = z.object({
+  /** いま開いている写真（photos の何番目か） */
+  photoIndex: z.number().int().nonnegative(),
+  /** いまの写真で開いたコメントの数 */
+  openedComments: z.number().int().nonnegative(),
+  /** いまの写真のコメントの数。ホストが「次のコメント」と「撮った理由をひっくり返す」のどちらを出すかに使う */
+  totalComments: z.number().int().nonnegative(),
+  /** いまの写真の撮った理由をひっくり返したか */
+  reasonRevealed: z.boolean(),
+});
+
+export type RevealCursor = z.infer<typeof RevealCursorSchema>;
+
+// ---- リアクション ----
+
+/** リアクションは 4 種類: ハート・きらきら・びっくり・はてな（CLAUDE.md の「判断の基準」） */
+export const ReactionKindSchema = z.enum([
+  "heart",
+  "sparkle",
+  "surprise",
+  "question",
+]);
+
+export type ReactionKind = z.infer<typeof ReactionKindSchema>;
+
+/** 仮: 1 人が 1 秒に送れるリアクションの数。超えた分は、画面でもサーバーでも捨てる */
+export const REACTION_LIMIT_PER_SECOND = 10;
+
+/** 仮: 画面に同時に浮かべるリアクションの数。超えた分は出さない */
+export const REACTION_MAX_FLOATING = 30;
+
+// ---- 部屋の状態 ----
+
+/**
+ * サーバーが送る部屋の状態（スナップショット）。受け取る人ごとにサーバーが作る（apps/worker の roomStateFor）。
+ * 撮った理由・コメント・投稿者など、本人以外に見せないものは、明かされるまで入れない
  */
 export const RoomStateSchema = z.object({
   roomId: RoomIdSchema,
   phase: PhaseSchema,
+  mode: ModeSchema,
   /** 参加した順 */
   players: z.array(PlayerSchema),
+  /**
+   * 部屋の状態が進んだ回数。ホストの「次へ」（advance）に付けて送り、
+   * 2 回押されたり、ほかの人と同時に押されたりしても、1 回だけ進むようにする
+   */
+  step: z.number().int().nonnegative(),
+  /** いまのフェーズの制限時間が切れる時刻（UNIX 時間のミリ秒）。制限時間がなければ null */
+  deadline: z.number().nullable(),
+  /** 自分の投稿。まだ投稿していなければ null */
+  myPost: z.object({ id: PostIdSchema, reason: z.string() }).nullable(),
+  /**
+   * 見せる写真。並び順は参加した順ではなく、サーバーがばらばらにした順。
+   * commenting: 自分以外の写真（投稿者・撮った理由・コメントは入れない）
+   * reveal: 全員の写真（開いたところまで、投稿者・撮った理由・コメントを入れる）
+   * result: 全員の写真（全部入れる）
+   * ほかのフェーズでは空
+   */
+  photos: z.array(PhotoSchema),
+  /** commenting で、自分が書いたコメント（写真の ID ごと）。ほかの人のコメントは入れない */
+  myComments: z.record(PostIdSchema, z.string()),
+  /** reveal でいまどこまで開いたか。reveal のときだけ入れる */
+  reveal: RevealCursorSchema.nullable(),
 });
 
 export type RoomState = z.infer<typeof RoomStateSchema>;
@@ -122,20 +221,45 @@ export type RoomState = z.infer<typeof RoomStateSchema>;
 export const ClientMessageSchema = z.discriminatedUnion("type", [
   // つないだら最初に送る。トークンで参加者を見分ける（再接続も同じ）
   z.object({ type: z.literal("hello"), token: SessionTokenSchema }),
-  // 待機画面で、自分の名前を変える
+  // lobby: 自分の名前を変える
   z.object({ type: z.literal("rename"), name: PlayerNameSchema }),
-  // 待機画面で、ホストがほかの参加者にホストを譲る
+  // lobby: ホストがほかの参加者にホストを譲る
   z.object({ type: z.literal("transferHost"), playerId: PlayerIdSchema }),
-  // 待機画面で、ホストがほかの参加者を部屋から外す
+  // lobby: ホストがほかの参加者を部屋から外す
   z.object({ type: z.literal("kick"), playerId: PlayerIdSchema }),
+  // lobby: ホストがモードを選ぶ
+  z.object({ type: z.literal("setMode"), mode: ModeSchema }),
+  // lobby: ホストが「はじめる」を押す（posting に進む）
+  z.object({ type: z.literal("start") }),
+  // posting: 撮った理由を送って投稿を終える。写真は先に HTTP でアップロードしておく（#39）
+  z.object({ type: z.literal("post"), reason: ReasonTextSchema }),
+  // commenting: 写真にコメントを書く（同じ写真にもう一度送ると書き直す）。書かずに「次へ」を押した写真には送らない
+  z.object({
+    type: z.literal("comment"),
+    postId: PostIdSchema,
+    text: CommentTextSchema,
+  }),
+  // commenting: 最後の写真で「次へ」を押した
+  z.object({ type: z.literal("finishCommenting") }),
+  // ホストの「次へ」。reveal では 1 つずつ開き（コメントを開く → 次のコメント → 撮った理由をひっくり返す → 次の写真 → result）、
+  // アイデアハックの posting と commenting では、終わっていない人がいても次に進める。
+  // step は、押したときに画面に出ていた部屋の状態の step
+  z.object({
+    type: z.literal("advance"),
+    step: z.number().int().nonnegative(),
+  }),
+  // reveal: リアクションを送る
+  z.object({ type: z.literal("reaction"), kind: ReactionKindSchema }),
 ]);
 
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;
 
 /** サーバー → クライアント */
 export const ServerMessageSchema = z.discriminatedUnion("type", [
-  // 部屋の状態。つないだときと、変わったときに送る
+  // 部屋の状態。つないだときと、変わったとき（フェーズが進んだときも）に送る
   z.object({ type: z.literal("state"), state: RoomStateSchema }),
+  // ほかの人が押したリアクション。誰が押したかは入れない
+  z.object({ type: z.literal("reaction"), kind: ReactionKindSchema }),
   // 送ったメッセージを受け付けなかったとき
   z.object({ type: z.literal("error"), error: z.string() }),
 ]);
