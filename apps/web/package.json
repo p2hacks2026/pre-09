@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@repo/shared": "workspace:*",
+    "libheif-js": "^1.23.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-image-crop": "^11.1.2"
