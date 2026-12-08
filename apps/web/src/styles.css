@@ -267,7 +267,6 @@ textarea {
 .limited-backdrop mark {
   color: transparent;
   background: color-mix(in srgb, var(--error) 28%, transparent);
-  border-radius: 2px;
 }
 
 input:focus-visible,

@@ -1,7 +1,7 @@
 import { useRef } from "react";
 
 /** 上限を超えて打てる文字数。超えた分は消さずに赤く出し、自分で削ってもらう */
-const OVERFLOW_ALLOWANCE = 10;
+const OVERFLOW_ALLOWANCE = 15;
 
 type Props = {
   id: string;
