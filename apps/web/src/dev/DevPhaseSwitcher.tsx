@@ -1,0 +1,45 @@
+import { type Phase, PhaseSchema } from "@repo/shared";
+import { PHASE_LABELS, PHASES } from "../phases";
+import type { Room } from "../room";
+
+/** トップ画面から直接フェーズを選んだときに使う、仮の部屋 */
+const DEV_ROOM: Room = {
+  roomId: "123456",
+  playerName: "開発用",
+  isHost: true,
+};
+
+type Props = {
+  room: Room | null;
+  phase: Phase;
+  onChange: (room: Room | null, phase: Phase) => void;
+};
+
+/**
+ * 開発用: 画面を直接切り替える。開発サーバーでだけ出す（デプロイした画面には出さない）。
+ * サーバーからフェーズを受け取るようになったら（#40・#41）、消すか作り直す
+ */
+export function DevPhaseSwitcher({ room, phase, onChange }: Props) {
+  return (
+    <div className="dev-bar">
+      <label>
+        開発用: 画面{" "}
+        <select
+          value={room ? phase : "top"}
+          onChange={(e) => {
+            const value = e.target.value;
+            if (value === "top") onChange(null, "lobby");
+            else onChange(room ?? DEV_ROOM, PhaseSchema.parse(value));
+          }}
+        >
+          <option value="top">トップ</option>
+          {PHASES.map((p) => (
+            <option key={p} value={p}>
+              {PHASE_LABELS[p]}（{p}）
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
