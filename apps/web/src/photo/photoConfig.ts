@@ -10,5 +10,11 @@ export const PHOTO_MIME_TYPE = "image/jpeg";
 /** JPEG の画質（0〜1、仮） */
 export const PHOTO_QUALITY = 0.85;
 
+/**
+ * HEIC/HEIF を JPEG に変換するときの画質（0〜1、仮）。
+ * 変換したあと processPhoto でもう一度縮小・再エンコードするので、画質の劣化が重ならないよう高めにしている
+ */
+export const HEIC_CONVERT_QUALITY = 0.92;
+
 /** 切り抜き枠の最小の大きさ（画面上のピクセル数） */
 export const CROP_MIN_SIZE = 48;
