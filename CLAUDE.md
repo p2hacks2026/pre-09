@@ -206,6 +206,12 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 
 PR と `main` への push のたびに、GitHub Actions（`.github/workflows/ci.yml`）が型チェック・テスト・Biome のチェック（`biome ci`）・ビルドを実行する。CI（`check`）が通らない PR は `main` にマージできない。PR を出す前に `pnpm typecheck`・`pnpm test`・`pnpm lint` を通しておく。
 
+`main` の取り込みとマージ:
+
+- **`main` を pull したら、`pnpm install` を実行する。** ほかの PR で依存パッケージが増えていると、入れ直さないと型チェックやテストが動かない。
+- **`pnpm-lock.yaml` が衝突したら、手で直さない。** 先に `package.json` の衝突を直してから `pnpm install` を実行すると、pnpm が `pnpm-lock.yaml` の衝突を直す。直った `pnpm-lock.yaml` をコミットする。
+- **マージする前に、`main` を取り込み直して CI を通す。** PR の CI は、PR を出したときの `main` で動いている。そのあとほかの PR が `main` に入っていたら、GitHub の「Update branch」（または手元で `main` を取り込んで push）で取り込み直し、CI が通ってからマージする。`main` に入ったものはそのまま本番にデプロイされるので、組み合わせて壊れたものを `main` に入れない。
+
 デプロイ:
 
 - `main` に入ると、CI が通ったあとで GitHub Actions が自動で Cloudflare にデプロイする（`ci.yml` の `deploy`）。手元からデプロイする必要はない。
