@@ -6,6 +6,7 @@ import {
 import { Speech } from "lucide-react";
 import { type FormEvent, type RefObject, useRef, useState } from "react";
 import { ApiError, createRoom, roomExists } from "../api";
+import logo from "../assets/logo.webp";
 import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
 import { normalizeRoomIdInput, type Room } from "../room";
@@ -23,7 +24,7 @@ const messageOf = (e: unknown) =>
     : "うまくいきませんでした。もう一度試してください。";
 
 /**
- * 最初の画面。タイトルの下に「ルームを作成」「ルームに参加」を並べ、押すとポップアップで入力してもらう
+ * 最初の画面。ロゴの下に「ルームを作成」「ルームに参加」を並べ、押すとポップアップで入力してもらう
  */
 export function Top({ onEnter }: Props) {
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -34,8 +35,9 @@ export function Top({ onEnter }: Props) {
   return (
     <Screen>
       <div className="top">
-        {/* あとでロゴにする */}
-        <h1 className="brand-title">ミカタ</h1>
+        <h1 className="brand-title">
+          <img src={logo} alt="ミカタ！" width={800} height={320} />
+        </h1>
         <div className="top-menu">
           <button
             type="button"

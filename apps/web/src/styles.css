@@ -375,12 +375,17 @@ button:focus-visible {
   padding: 16px 0;
 }
 
-/* あとでロゴにする */
+/* ロゴ（画像は src/assets/logo.webp。縦横比 5:2） */
 .brand-title {
-  font-size: 56px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  line-height: 1.1;
+  width: min(100%, 360px);
+  margin: 0;
+  line-height: 0;
+}
+
+.brand-title img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 /* ボタン 2 つを縦に並べる */
