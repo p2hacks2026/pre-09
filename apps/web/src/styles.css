@@ -183,6 +183,23 @@ h1 {
   margin: 4px 0 0;
 }
 
+/* 入力欄の文字数（LimitedTextarea）。右に寄せ、上限を超えたら赤くする */
+.char-count {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 4px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.char-count.over {
+  color: var(--error);
+  font-weight: 700;
+}
+
 .error {
   color: var(--error);
   font-size: 14px;
@@ -219,6 +236,37 @@ textarea {
 
 textarea {
   resize: none;
+}
+
+/* 文字数の上限がある入力欄（LimitedTextarea）。後ろに同じ文字を並べた層を重ね、上限を超えた分に赤い背景を付ける。
+   層の文字は透明にして、見えるのは textarea の文字だけにする。余白・枠・行の折り返しは textarea とそろえる */
+.limited {
+  position: relative;
+  background: var(--surface);
+  border-radius: 10px;
+}
+
+.limited textarea {
+  position: relative;
+  display: block;
+  background: transparent;
+}
+
+.limited-backdrop {
+  position: absolute;
+  inset: 0;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  overflow: hidden;
+  color: transparent;
+  pointer-events: none;
+}
+
+.limited-backdrop mark {
+  color: transparent;
+  background: color-mix(in srgb, var(--error) 28%, transparent);
 }
 
 input:focus-visible,
