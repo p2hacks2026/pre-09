@@ -1,3 +1,4 @@
+import { Camera } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PercentCrop } from "react-image-crop";
 import { CropDialog } from "./CropDialog";
@@ -155,7 +156,7 @@ export function PhotoPicker({ onChange }: Props) {
           onClick={openFilePicker}
           disabled={converting}
         >
-          <span aria-hidden="true">📷</span>
+          <Camera size={28} aria-hidden="true" />
           <span>{converting ? "写真を変換中…" : "写真を撮る / 選ぶ"}</span>
           <span className="photo-hint">1 人 1 枚</span>
         </button>

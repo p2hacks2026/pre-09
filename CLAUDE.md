@@ -35,6 +35,7 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 - iPhone SE のような縦の短い端末では、主なボタンを固定したまま、中身だけスクロールしてよい。
 - 結果画面は一覧なので、スクロールしてよい。
 - 写真は切り取らず、全体が見えるように表示する（`object-fit: contain` 相当）。
+- **アイコンは Lucide（`lucide-react`）を使い、UI に絵文字は使わない。** 見た目が端末やフォントで変わらず、ほかのアイコンとそろうようにするため。絵文字のほうが合うと考えたときは、使う前に確認を取る。`◀` `▶` `×` のような記号の文字も、アイコンにできるものは Lucide を使う。
 
 余裕があれば Discord Activity でも使えるようにする（下の「余裕があれば」を参照）。
 
@@ -135,6 +136,8 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 - 型・検証: Zod（`packages/shared` に置き、フロントとサーバーで共通で使う）
 - 開発・デプロイ: Wrangler
 - フロントエンド: Vite + React（TypeScript）
+- アイコン: Lucide（`lucide-react`、ISC ライセンス）。npm で入れてアプリの中にまとめて配信するので、外部 CDN は使わない
+- フォント: M PLUS Rounded 1c（`@fontsource/m-plus-rounded-1c`、OFL ライセンス）。Google Fonts からは読み込まず、Fontsource の npm パッケージでアプリの中から配信する。読み込む太さは `apps/web/src/main.tsx` で 400・700・800 に絞っている。ほかの太さを使うときは、そこに足す。Windows では文字がギザギザに見えるので、Windows のときだけ `.app` と `.modal` を `rotate(0.03deg)` で回して、なめらかに描かせている（`styles.css`）。この 2 つに `transform` を足すときは、この指定とぶつからないようにする。また `.app` の中の `position: fixed` は、画面ではなく `.app` が基準になる（いまは `.app` が画面と同じ大きさなので、見た目は変わらない）
 - フロントエンドの配信: Workers Static Assets。Vite でビルドした静的ファイルを、API・WebSocket と同じ Worker から同じオリジンで配信する。
 - Node.js: 22.12 以上なら動く（Wrangler と Vite の条件）。開発と CI でそろえる版はルートの `.node-version`（いまは 24）。`engines` などで強制はしない（ほかのプロジェクトで別の版を使っている人の、OS 全体の Node.js を入れ替えさせないため）。
 - パッケージマネージャ: pnpm（ワークスペースでモノレポにする）。バージョンは一旦 10 系に固定する。ルートの `package.json` の `packageManager` に pnpm 10 系の具体的なバージョンを書き、チーム全員が同じバージョンを使うようにする。

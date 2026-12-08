@@ -1,4 +1,5 @@
 import { COMMENT_MAX_LENGTH } from "@repo/shared";
+import { Lock } from "lucide-react";
 import { useState } from "react";
 import { isOverLimit, LimitedTextarea } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
@@ -37,8 +38,9 @@ export function Commenting({ onNext }: Props) {
           value={comment}
           onChange={setComment}
         />
-        <p className="hint">
-          🔒 全員が書き終えて開かれるまで、ほかの人には見えません
+        <p className="hint with-icon">
+          <Lock size={14} aria-hidden="true" />
+          全員が書き終えて開かれるまで、ほかの人には見えません
         </p>
       </div>
     </Screen>

@@ -1,3 +1,4 @@
+import { Lock } from "lucide-react";
 import { Screen } from "../layout/Screen";
 
 type Props = {
@@ -19,7 +20,10 @@ export function Reveal({ onNext }: Props) {
     >
       <h1>みんなの視点をひらこう</h1>
       <div className="photo-placeholder large">写真</div>
-      <p className="placeholder">🔒 みんなのコメントはまだ閉じています</p>
+      <p className="placeholder with-icon">
+        <Lock size={16} aria-hidden="true" />
+        みんなのコメントはまだ閉じています
+      </p>
     </Screen>
   );
 }

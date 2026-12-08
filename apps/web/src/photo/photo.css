@@ -70,8 +70,8 @@
   z-index: 40;
   display: flex;
   flex-direction: column;
-  background: #111;
-  color: #fff;
+  background: var(--bg);
+  color: var(--ink);
 }
 
 /* 開いたときに画面全体へフォーカスを移すので、枠線は出さない */
@@ -94,14 +94,14 @@
 
 .crop-hint {
   font-size: 12px;
-  color: #ccc;
+  color: var(--muted);
 }
 
 .crop-cancel {
   flex: none;
   background: transparent;
   border: 0;
-  color: #ccc;
+  color: var(--muted);
   font: inherit;
   font-size: 14px;
   padding: 4px 0;
@@ -145,8 +145,8 @@
 }
 
 .crop-actions .btn.ghost {
-  color: #fff;
-  border-color: #777;
+  color: var(--ink);
+  border-color: var(--line);
 }
 
 /* 角のつまみを指で動かしやすい大きさにする */

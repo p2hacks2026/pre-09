@@ -1,6 +1,6 @@
 import { type Mode, ModeSchema } from "@repo/shared";
 
-/** モードの並び（待機画面で ◀ ▶ を押したときの順） */
+/** モードの並び（待機画面で左右の矢印を押したときの順） */
 export const MODES = ModeSchema.options;
 
 /** 待機画面で出すモードの名前と説明。名前は仮（CLAUDE.md の「ホスト・人数・名前・モード」） */
