@@ -36,6 +36,18 @@ export const PlayerNameSchema = z
 
 export type PlayerName = z.infer<typeof PlayerNameSchema>;
 
+/** コメントの長さの上限（CLAUDE.md の「フェーズの中身」） */
+export const COMMENT_MAX_LENGTH = 30;
+
+/** コメントの本文。前後の空白は除き、空にはできない */
+export const CommentTextSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(COMMENT_MAX_LENGTH);
+
+export type CommentText = z.infer<typeof CommentTextSchema>;
+
 /** モード。名前は仮（CLAUDE.md の「ホスト・人数・名前・モード」） */
 export const ModeSchema = z.enum(["casual", "icebreak", "ideahack"]);
 
