@@ -12,9 +12,9 @@
 
 ## フォント
 
-- M PLUS Rounded 1c（`@fontsource/m-plus-rounded-1c`、OFL ライセンス）。Google Fonts からは読み込まず、Fontsource の npm パッケージでアプリの中から配信する。
-- 読み込む太さは `src/main.tsx` で 400・700・800 に絞っている。ほかの太さを使うときは、そこに足す。
-- Windows では文字がギザギザに見えるので、Windows のときだけ `.app` と `.modal` を `rotate(0.03deg)` で回して、なめらかに描かせている（`src/styles.css`）。この 2 つに `transform` を足すときは、この指定とぶつからないようにする。また `.app` の中の `position: fixed` は、画面ではなく `.app` が基準になる（いまは `.app` が画面と同じ大きさなので、見た目は変わらない）。
+- Zen Maru Gothic（`@fontsource/zen-maru-gothic`、OFL ライセンス）。Google Fonts からは読み込まず、Fontsource の npm パッケージでアプリの中から配信する。
+- 読み込む太さは `src/main.tsx` で 400・700・900 に絞っている（このフォントにある太さは 300・400・500・700・900）。ほかの太さを使うときは、そこに足す。
+- 前に使っていた M PLUS Rounded 1c は Windows で文字がギザギザに見えたが、Zen Maru Gothic はフォントの中で縦方向のなめらかさ（`gasp` の SYMMETRIC_SMOOTHING）を指定しているので、画面を回すなどの対策なしでなめらかに描かれる。
 
 ## 参加者の情報の保存（決定）
 
