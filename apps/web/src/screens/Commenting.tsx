@@ -1,4 +1,6 @@
 import { COMMENT_MAX_LENGTH } from "@repo/shared";
+import { useState } from "react";
+import { LimitedTextarea } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
 
 type Props = {
@@ -7,6 +9,8 @@ type Props = {
 
 /** コメント（commenting）。中身は #41 で作る。いまは画面の枠だけ */
 export function Commenting({ onNext }: Props) {
+  const [comment, setComment] = useState("");
+
   return (
     <Screen
       actions={
@@ -21,11 +25,12 @@ export function Commenting({ onNext }: Props) {
         <label htmlFor="comment" className="field-label">
           この写真を見て思ったこと
         </label>
-        <textarea
+        <LimitedTextarea
           id="comment"
-          rows={2}
           maxLength={COMMENT_MAX_LENGTH}
-          placeholder={`思ったことを書こう（${COMMENT_MAX_LENGTH} 文字まで）`}
+          placeholder="思ったことを書こう"
+          value={comment}
+          onChange={setComment}
         />
         <p className="hint">
           🔒 全員が書き終えて開かれるまで、ほかの人には見えません

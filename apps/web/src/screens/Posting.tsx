@@ -1,5 +1,6 @@
 import { REASON_MAX_LENGTH } from "@repo/shared";
 import { useState } from "react";
+import { LimitedTextarea } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
 import { PhotoPicker } from "../photo/PhotoPicker";
 import type { ProcessedPhoto } from "../photo/processPhoto";
@@ -30,15 +31,14 @@ export function Posting({ onSubmit }: Props) {
       <PhotoPicker onChange={setPhoto} />
       <div>
         <label htmlFor="reason" className="field-label">
-          撮った理由（{REASON_MAX_LENGTH} 文字まで）
+          撮った理由
         </label>
-        <textarea
+        <LimitedTextarea
           id="reason"
-          rows={2}
           maxLength={REASON_MAX_LENGTH}
           placeholder="例: アスファルトのすき間から咲いていて、たくましいと思ったから"
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={setReason}
         />
         <p className="hint">
           🔒 理由は、ひっくり返しまであなた以外には見えません
