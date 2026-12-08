@@ -1,4 +1,4 @@
-import type { Phase, RoomState } from "@repo/shared";
+import type { ClientMessage, Phase, RoomState } from "@repo/shared";
 import { useState } from "react";
 import { leaveRoom } from "./api";
 import { DEV_STATE, DevPhaseSwitcher, isDevRoom } from "./dev/DevPhaseSwitcher";
@@ -19,6 +19,7 @@ import { type ConnectionEnd, useRoomConnection } from "./useRoomConnection";
 const END_NOTICES: Record<ConnectionEnd, string> = {
   invalid: "部屋に戻れませんでした。もう一度ルーム ID を入れてください。",
   replaced: "別の画面でこの部屋に入ったので、この画面はつながりを切りました。",
+  kicked: "ホストが、あなたを部屋から外しました。",
 };
 
 export function App() {
@@ -81,6 +82,7 @@ export function App() {
             room={room}
             roomState={roomState}
             connected={dev || connection.connected}
+            send={connection.send}
             phase={phase}
             onNext={next}
             onFinish={() => backToTop()}
@@ -97,6 +99,7 @@ type PhaseScreenProps = {
   room: Room;
   roomState: RoomState | null;
   connected: boolean;
+  send: (message: ClientMessage) => void;
   phase: Phase;
   onNext: () => void;
   onFinish: () => void;
@@ -107,6 +110,7 @@ function PhaseScreen({
   room,
   roomState,
   connected,
+  send,
   phase,
   onNext,
   onFinish,
@@ -119,6 +123,11 @@ function PhaseScreen({
           roomState={roomState}
           connected={connected}
           onStart={onNext}
+          onRename={(name) => send({ type: "rename", name })}
+          onTransferHost={(playerId) =>
+            send({ type: "transferHost", playerId })
+          }
+          onKick={(playerId) => send({ type: "kick", playerId })}
         />
       );
     case "posting":

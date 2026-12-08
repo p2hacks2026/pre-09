@@ -122,6 +122,12 @@ export type RoomState = z.infer<typeof RoomStateSchema>;
 export const ClientMessageSchema = z.discriminatedUnion("type", [
   // つないだら最初に送る。トークンで参加者を見分ける（再接続も同じ）
   z.object({ type: z.literal("hello"), token: SessionTokenSchema }),
+  // 待機画面で、自分の名前を変える
+  z.object({ type: z.literal("rename"), name: PlayerNameSchema }),
+  // 待機画面で、ホストがほかの参加者にホストを譲る
+  z.object({ type: z.literal("transferHost"), playerId: PlayerIdSchema }),
+  // 待機画面で、ホストがほかの参加者を部屋から外す
+  z.object({ type: z.literal("kick"), playerId: PlayerIdSchema }),
 ]);
 
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;
@@ -142,4 +148,6 @@ export const CloseCode = {
   InvalidSession: 4001,
   /** 同じ参加者が別の接続でつないだので、古いほうを閉じた */
   Replaced: 4002,
+  /** ホストに部屋から外された。つなぎ直しても戻れない */
+  Kicked: 4003,
 } as const;

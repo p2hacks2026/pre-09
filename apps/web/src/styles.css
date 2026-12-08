@@ -569,6 +569,92 @@ button:focus-visible {
   border: 1px solid var(--line);
 }
 
+/* アイコン付きのバッジ（ホスト・切断中） */
+.badge:has(svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 名前は、バッジやボタンに押されても少しは見えるようにする */
+.member-name {
+  min-width: 2em;
+}
+
+/*
+ * スマホの幅（参加者を 2 列に並べると 1 列が狭い）では、名前が隠れないように、
+ * バッジはアイコンだけにし（文字は読み上げ用に残す）、「あなた」は名前を太字にして表す
+ */
+@media (max-width: 559px) {
+  .badge:has(svg) {
+    padding: 3px;
+  }
+
+  .badge-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .me-badge {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .member.me .member-name {
+    font-weight: 800;
+  }
+}
+
+/* 参加者の行の右端に置くボタン（名前の変更・ホストの「…」）。名前のすぐ右ではなく、枠の右端に寄せる */
+.member-action {
+  flex: none;
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.member-action:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* ホストの「…」のポップアップ: 操作を縦に並べる */
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menu-actions .btn {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+/* 取り消せない操作（キックなど）。赤で、点滅はさせない */
+.btn.danger {
+  background: var(--error);
+}
+
+.btn.ghost.danger {
+  background: transparent;
+  color: var(--error);
+}
+
 /* ---- 退出ボタンと確認のポップアップ ---- */
 
 .exit-button {

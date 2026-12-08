@@ -1,12 +1,9 @@
-import {
-  PLAYER_NAME_MAX_LENGTH,
-  PlayerNameSchema,
-  RoomIdSchema,
-} from "@repo/shared";
+import { PlayerNameSchema, RoomIdSchema } from "@repo/shared";
 import { Speech } from "lucide-react";
-import { type FormEvent, type RefObject, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { ApiError, createRoom, joinRoom } from "../api";
 import logo from "../assets/logo.webp";
+import { NameField } from "../form/NameField";
 import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
 import { normalizeRoomIdInput, type Room } from "../room";
@@ -231,32 +228,5 @@ function JoinPanel({ name, onNameChange, onEnter }: PanelProps) {
         参加
       </button>
     </form>
-  );
-}
-
-type NameFieldProps = {
-  inputRef: RefObject<HTMLInputElement | null>;
-  value: string;
-  onChange: (value: string) => void;
-};
-
-function NameField({ inputRef, value, onChange }: NameFieldProps) {
-  return (
-    <div>
-      <label htmlFor="player-name" className="field-label">
-        あなたの名前
-      </label>
-      <input
-        ref={inputRef}
-        id="player-name"
-        type="text"
-        autoComplete="nickname"
-        spellCheck={false}
-        maxLength={PLAYER_NAME_MAX_LENGTH}
-        placeholder={`${PLAYER_NAME_MAX_LENGTH} 文字まで`}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </div>
   );
 }

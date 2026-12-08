@@ -133,11 +133,20 @@ export class Room extends DurableObject<Env> {
     return { ok: true, value: { roomId, playerId, token } };
   }
 
-  /** 待機画面の「退出」。参加者を消すのは、ここだけ */
+  /** 待機画面の「退出」 */
   async removePlayer(token: SessionToken): Promise<LeaveResult> {
     const player = this.findPlayerByToken(token);
     if (!player) return "invalid";
-    if (this.readRoom()?.phase !== "lobby") return "started";
+    if (!this.inLobby()) return "started";
+    this.deletePlayer(player, CloseCode.InvalidSession, "退出しました");
+    return "ok";
+  }
+
+  /**
+   * 参加者を消す。参加者を消すのは、待機画面の「退出」と、ホストの「部屋からキック」だけ。
+   * 消した人の接続は閉じる（code で、つなぎ直しても戻れないことを伝える）
+   */
+  private deletePlayer(player: PlayerRow, code: number, reason: string) {
     this.ctx.storage.sql.exec("DELETE FROM players WHERE id = ?", player.id);
     if (player.isHost) {
       // 仮: ホストが退出したら、残っている人のうち一番先に入った人をホストにする
@@ -145,14 +154,10 @@ export class Room extends DurableObject<Env> {
         "UPDATE players SET is_host = 1 WHERE seq = (SELECT MIN(seq) FROM players)",
       );
     }
-    // 退出した人の接続は閉じる（つなぎ直しても戻れないことを伝える）
     for (const ws of this.ctx.getWebSockets()) {
-      if (attachmentOf(ws)?.playerId === player.id) {
-        ws.close(CloseCode.InvalidSession, "退出しました");
-      }
+      if (attachmentOf(ws)?.playerId === player.id) ws.close(code, reason);
     }
     this.broadcastState();
-    return "ok";
   }
 
   // ---- WebSocket ----
@@ -175,11 +180,68 @@ export class Room extends DurableObject<Env> {
       send(ws, { type: "error", error: "メッセージの形が正しくありません" });
       return;
     }
-    switch (parsed.type) {
-      case "hello":
-        this.hello(ws, parsed.token);
-        return;
+    if (parsed.type === "hello") {
+      this.hello(ws, parsed.token);
+      return;
     }
+    // hello のあとのメッセージは、送った参加者が決まっている
+    const sender = this.senderOf(ws);
+    if (!sender) {
+      send(ws, { type: "error", error: "先に hello を送ってください" });
+      return;
+    }
+    // 名前の変更・ホストの譲渡・キックは、待機画面でだけできる
+    if (!this.inLobby()) {
+      send(ws, { type: "error", error: "ゲームが始まったあとはできません" });
+      return;
+    }
+    switch (parsed.type) {
+      case "rename":
+        this.ctx.storage.sql.exec(
+          "UPDATE players SET name = ? WHERE id = ?",
+          parsed.name,
+          sender.id,
+        );
+        this.broadcastState();
+        return;
+      case "transferHost": {
+        const target = this.hostActionTarget(ws, sender, parsed.playerId);
+        if (!target) return;
+        this.ctx.storage.sql.exec(
+          "UPDATE players SET is_host = CASE WHEN id = ? THEN 1 ELSE 0 END",
+          target.id,
+        );
+        this.broadcastState();
+        return;
+      }
+      case "kick": {
+        const target = this.hostActionTarget(ws, sender, parsed.playerId);
+        if (!target) return;
+        this.deletePlayer(target, CloseCode.Kicked, "部屋から外されました");
+        return;
+      }
+    }
+  }
+
+  /**
+   * ホストだけができる操作の相手を探す。送った人がホストでない・相手が自分・相手がいないときは、
+   * エラーを返して null にする
+   */
+  private hostActionTarget(
+    ws: WebSocket,
+    sender: PlayerRow,
+    targetId: PlayerId,
+  ): PlayerRow | null {
+    if (!sender.isHost) {
+      send(ws, { type: "error", error: "ホストだけができます" });
+      return null;
+    }
+    const target = this.readPlayers().find((p) => p.id === targetId);
+    if (!target || target.id === sender.id) {
+      send(ws, { type: "error", error: "その参加者はいません" });
+      return null;
+    }
+    return target;
   }
 
   async webSocketClose(ws: WebSocket, code: number, reason: string) {
@@ -237,6 +299,17 @@ export class Room extends DurableObject<Env> {
   }
 
   // ---- SQLite ----
+
+  private inLobby(): boolean {
+    return this.readRoom()?.phase === "lobby";
+  }
+
+  /** この接続の参加者。hello の前や、消された参加者なら null */
+  private senderOf(ws: WebSocket): PlayerRow | null {
+    const playerId = attachmentOf(ws)?.playerId;
+    if (!playerId) return null;
+    return this.readPlayers().find((p) => p.id === playerId) ?? null;
+  }
 
   private readRoom(): { roomId: RoomId; phase: Phase } | null {
     const row = this.ctx.storage.sql
