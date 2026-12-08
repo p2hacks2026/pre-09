@@ -2,6 +2,7 @@ import { Camera } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PercentCrop } from "react-image-crop";
 import { CropDialog } from "./CropDialog";
+import { convertHeicToJpeg, isHeicFile } from "./heic";
 import { loadImage, type ProcessedPhoto, processPhoto } from "./processPhoto";
 import "./photo.css";
 
@@ -31,6 +32,8 @@ export function PhotoPicker({ onChange }: Props) {
   const [current, setCurrent] = useState<Current | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
+  /** HEIC を JPEG に変換している間（数秒かかる） */
+  const [converting, setConverting] = useState(false);
   const [error, setError] = useState("");
 
   // 使わなくなった object URL を解放する。
@@ -57,8 +60,28 @@ export function PhotoPicker({ onChange }: Props) {
     try {
       const { image, url } = await loadImage(file);
       setPending({ source: { file, image, url }, crop: null });
+      return;
     } catch {
+      // ブラウザが読めない形式。HEIC/HEIF なら JPEG に変換して読み直す（下へ）
+    }
+
+    if (!(await isHeicFile(file))) {
       setError("この写真は読み込めませんでした。別の写真を選んでください。");
+      return;
+    }
+    // Safari などは HEIC をそのまま読めるので、ここに来るのは主に PC の Chrome など
+    setConverting(true);
+    try {
+      const jpeg = await convertHeicToJpeg(file);
+      const { image, url } = await loadImage(jpeg);
+      // file は onChange で「選んだ元のファイル」として渡すので、変換前の HEIC のままにする
+      setPending({ source: { file, image, url }, crop: null });
+    } catch {
+      setError(
+        "この写真（HEIC）は変換できませんでした。JPEG か PNG に変えてから選んでください。",
+      );
+    } finally {
+      setConverting(false);
     }
   };
 
@@ -110,12 +133,14 @@ export function PhotoPicker({ onChange }: Props) {
               type="button"
               className="btn ghost small"
               onClick={openFilePicker}
+              disabled={converting}
             >
-              選び直す
+              {converting ? "変換中…" : "選び直す"}
             </button>
             <button
               type="button"
               className="btn ghost small"
+              disabled={converting}
               onClick={() =>
                 setPending({ source: current.source, crop: current.crop })
               }
@@ -125,9 +150,14 @@ export function PhotoPicker({ onChange }: Props) {
           </div>
         </>
       ) : (
-        <button type="button" className="photo-drop" onClick={openFilePicker}>
+        <button
+          type="button"
+          className="photo-drop"
+          onClick={openFilePicker}
+          disabled={converting}
+        >
           <Camera size={28} aria-hidden="true" />
-          <span>写真を撮る / 選ぶ</span>
+          <span>{converting ? "写真を変換中…" : "写真を撮る / 選ぶ"}</span>
           <span className="photo-hint">1 人 1 枚</span>
         </button>
       )}

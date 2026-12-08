@@ -18,6 +18,7 @@
   "dependencies": {
     "@fontsource/m-plus-rounded-1c": "^5.3.1",
     "@repo/shared": "workspace:*",
+    "libheif-js": "^1.23.7",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
