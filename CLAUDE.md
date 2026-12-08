@@ -193,6 +193,7 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 - `pnpm dev:web`: フロントエンド（Vite）の開発サーバーだけを起動する。`/api` は使えない
 - `pnpm dev:worker`: `apps/web` をビルドしてから、Worker（Wrangler）の開発サーバーを起動する（`http://127.0.0.1:8787`）。画面と `/api/*` を同じオリジンで確かめられる。R2 などの binding は手元で再現されるので、Cloudflare へのログインは要らない
 - `pnpm typecheck`: 全パッケージの型チェック（`tsc --noEmit`）。Worker は先に `wrangler types` で `worker-configuration.d.ts`（`Env` などの型）を作り直す
+- `pnpm test`: 全パッケージのテストを実行する（Vitest）。テストのファイルは、確かめるファイルの隣に `*.test.ts` として置く（例: `packages/shared/src/index.test.ts`）
 - `pnpm build`: 全パッケージをビルドする（いまは `apps/web` だけ）
 - `pnpm lint`: リポジトリ全体のリント・フォーマット・import の並びを確かめる（Biome。ファイルは書き換えない）
 - `pnpm format`: Biome でフォーマットし、安全に直せるリントと import の並びも直す（ファイルを書き換える）
@@ -203,15 +204,13 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 
 リント・フォーマットは Biome で行う。設定はルートの `biome.json`。Markdown（`CLAUDE.md` や `docs/` など）は対象外にしている。
 
-PR と `main` への push のたびに、GitHub Actions（`.github/workflows/ci.yml`）が型チェック・Biome のチェック（`biome ci`）・ビルドを実行する。CI（`check`）が通らない PR は `main` にマージできない。PR を出す前に `pnpm typecheck` と `pnpm lint` を通しておく。
+PR と `main` への push のたびに、GitHub Actions（`.github/workflows/ci.yml`）が型チェック・テスト・Biome のチェック（`biome ci`）・ビルドを実行する。CI（`check`）が通らない PR は `main` にマージできない。PR を出す前に `pnpm typecheck`・`pnpm test`・`pnpm lint` を通しておく。
 
 デプロイ:
 
 - `main` に入ると、CI が通ったあとで GitHub Actions が自動で Cloudflare にデプロイする（`ci.yml` の `deploy`）。手元からデプロイする必要はない。
 - Cloudflare の API トークンは、GitHub の Environment「production」の Secret（`CLOUDFLARE_API_TOKEN`）に、アカウント ID は Variable（`CLOUDFLARE_ACCOUNT_ID`）に置く。production は `main` からしか使えない。設定の手順は [docs/setup.md](docs/setup.md) の「自動デプロイ」にある。
 - 急ぎで手元からデプロイするときだけ、Cloudflare にログインして `pnpm deploy:worker` を使う。
-
-<!-- TODO: テストのコマンドが決まったら書く -->
 
 ### ディレクトリ構成
 
@@ -274,6 +273,6 @@ API（いまあるもの）:
 - `.vscode/` はコミットしてよい（`.gitignore` で無視していない）。ただし、チームで共通にする設定（勧める拡張機能、保存時のフォーマットなど）だけを書く。テーマ・フォント・自分の PC のパスなど個人の好みや環境に依存する設定は、VS Code のユーザー設定に書き、`.vscode/` には入れない。
 - ハッカソンなので、MVP が動くことを最優先する。頼まれていない抽象化や将来のための仕組みは足さない。
 
-- **テストは Vitest で書く。** 対象は、`packages/shared` のスキーマや、部屋の状態を受け取る人ごとに絞る関数のような、入力と出力だけで確かめられる関数。画面のテストと E2E テストは、MVP では書かない。テストを初めて足すとき（#38）に `pnpm test` を作り、CI でも動かす。
+- **テストは Vitest で書く。** 対象は、`packages/shared` のスキーマや、部屋の状態を受け取る人ごとに絞る関数のような、入力と出力だけで確かめられる関数。画面のテストと E2E テストは、MVP では書かない。テストは `pnpm test` で実行でき、CI でも動く。
 - **コミットメッセージは `<種類>: <何をしたかを日本語で>` と書く。** 種類はブランチの接頭辞と同じ（`feat`・`fix`・`docs`・`refactor`・`test`・`ci`・`chore`）。例: `feat: コメントを 30 文字までにする`。
 - **コード内のコメントは日本語で書く。**

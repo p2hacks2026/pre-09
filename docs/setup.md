@@ -64,7 +64,7 @@ pnpm --version
 pnpm install
 ```
 
-確認: エラーなく終わる。続けて `pnpm typecheck` と `pnpm lint` を実行し、エラーが出ないことも確かめる。
+確認: エラーなく終わる。続けて `pnpm typecheck`・`pnpm test`・`pnpm lint` を実行し、エラーが出ないことも確かめる。
 
 ## 4. Cloudflare（Wrangler）の準備
 
