@@ -2,7 +2,7 @@
 name: 機能実装
 about: 新しい機能の実装タスク
 title: ""
-labels: feat
+labels: ""
 assignees: ""
 ---
 
