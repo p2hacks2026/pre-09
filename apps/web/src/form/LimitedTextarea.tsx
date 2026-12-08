@@ -1,21 +1,30 @@
-import { useState } from "react";
+import { useRef } from "react";
+
+/** 上限を超えて打てる文字数。超えた分は消さずに赤く出し、自分で削ってもらう */
+const OVERFLOW_ALLOWANCE = 10;
 
 type Props = {
   id: string;
   value: string;
   onChange: (value: string) => void;
-  /** 入力できる文字数の上限 */
+  /** 送れる文字数の上限。これを超えると赤く出す（送るボタンを止めるのは使う側で、isOverLimit を使う） */
   maxLength: number;
   placeholder?: string;
   rows?: number;
 };
 
+/** 上限を超えているか。超えている間は、送るボタンを押せないようにする */
+export const isOverLimit = (value: string, maxLength: number) =>
+  value.length > maxLength;
+
 /**
  * 文字数の上限がある入力欄。下に「12 / 30」のように文字数を出す。
  *
- * 日本語入力の変換中は、ブラウザが変換中の文字をそのまま表示するので、上限を超えて打てることがある
- * （変換中に値を書き換えると入力が壊れるので、止められない）。そこで、変換中に超えたら文字数を赤くして知らせ、
- * 変換を確定したら上限で切る。maxLength はブラウザによって確定時に切らないことがあるので、ここでも切る
+ * 上限を超えても、上限 + OVERFLOW_ALLOWANCE 文字までは打てる。超えた分は消さずに赤い背景で出し、
+ * どこを削るか自分で選んでもらう（X の投稿欄と同じ形）。日本語入力の変換中に上限を超えても、打った文が消えない。
+ *
+ * textarea の中の一部の文字だけに色は付けられないので、同じ文字を並べた層（backdrop）を textarea の後ろに重ね、
+ * 超えた部分にだけ背景色を付ける。textarea の背景は透明にして、後ろの層が見えるようにしている
  */
 export function LimitedTextarea({
   id,
@@ -25,34 +34,37 @@ export function LimitedTextarea({
   placeholder,
   rows = 2,
 }: Props) {
-  const [composing, setComposing] = useState(false);
+  const backdropRef = useRef<HTMLDivElement>(null);
   const counterId = `${id}-count`;
-  const over = value.length > maxLength;
+  const over = isOverLimit(value, maxLength);
 
   return (
     <>
-      <textarea
-        id={id}
-        rows={rows}
-        maxLength={maxLength}
-        placeholder={placeholder}
-        value={value}
-        aria-describedby={counterId}
-        onChange={(e) =>
-          onChange(
-            composing ? e.target.value : e.target.value.slice(0, maxLength),
-          )
-        }
-        onCompositionStart={() => setComposing(true)}
-        onCompositionEnd={(e) => {
-          setComposing(false);
-          onChange(e.currentTarget.value.slice(0, maxLength));
-        }}
-      />
+      <div className="limited">
+        <div className="limited-backdrop" ref={backdropRef} aria-hidden="true">
+          {value.slice(0, maxLength)}
+          {over && <mark>{value.slice(maxLength)}</mark>}
+          {/* 最後が改行のとき、textarea と行の数をそろえるための 1 文字 */}{" "}
+        </div>
+        <textarea
+          id={id}
+          rows={rows}
+          maxLength={maxLength + OVERFLOW_ALLOWANCE}
+          placeholder={placeholder}
+          value={value}
+          aria-describedby={counterId}
+          aria-invalid={over}
+          onChange={(e) => onChange(e.target.value)}
+          // 入力欄の中をスクロールしたら、後ろの層も同じだけずらす
+          onScroll={(e) => {
+            if (backdropRef.current) {
+              backdropRef.current.scrollTop = e.currentTarget.scrollTop;
+            }
+          }}
+        />
+      </div>
       <p id={counterId} className={`char-count${over ? " over" : ""}`}>
-        {over && (
-          <span>{maxLength} 文字までです。確定すると、超えた分は消えます</span>
-        )}
+        {over && <span>{maxLength} 文字までにしてください</span>}
         <span>
           {value.length} / {maxLength}
         </span>

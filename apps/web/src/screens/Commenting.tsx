@@ -1,6 +1,6 @@
 import { COMMENT_MAX_LENGTH } from "@repo/shared";
 import { useState } from "react";
-import { LimitedTextarea } from "../form/LimitedTextarea";
+import { isOverLimit, LimitedTextarea } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
 
 type Props = {
@@ -14,7 +14,12 @@ export function Commenting({ onNext }: Props) {
   return (
     <Screen
       actions={
-        <button type="button" className="btn" onClick={onNext}>
+        <button
+          type="button"
+          className="btn"
+          onClick={onNext}
+          disabled={isOverLimit(comment, COMMENT_MAX_LENGTH)}
+        >
           次へ
         </button>
       }

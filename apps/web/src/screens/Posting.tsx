@@ -1,6 +1,6 @@
 import { REASON_MAX_LENGTH } from "@repo/shared";
 import { useState } from "react";
-import { LimitedTextarea } from "../form/LimitedTextarea";
+import { isOverLimit, LimitedTextarea } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
 import { PhotoPicker } from "../photo/PhotoPicker";
 import type { ProcessedPhoto } from "../photo/processPhoto";
@@ -21,7 +21,7 @@ export function Posting({ onSubmit }: Props) {
           type="button"
           className="btn"
           onClick={onSubmit}
-          disabled={!photo}
+          disabled={!photo || isOverLimit(reason, REASON_MAX_LENGTH)}
         >
           投稿する
         </button>

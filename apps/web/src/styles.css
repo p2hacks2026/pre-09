@@ -238,6 +238,38 @@ textarea {
   resize: none;
 }
 
+/* 文字数の上限がある入力欄（LimitedTextarea）。後ろに同じ文字を並べた層を重ね、上限を超えた分に赤い背景を付ける。
+   層の文字は透明にして、見えるのは textarea の文字だけにする。余白・枠・行の折り返しは textarea とそろえる */
+.limited {
+  position: relative;
+  background: var(--surface);
+  border-radius: 10px;
+}
+
+.limited textarea {
+  position: relative;
+  display: block;
+  background: transparent;
+}
+
+.limited-backdrop {
+  position: absolute;
+  inset: 0;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  overflow: hidden;
+  color: transparent;
+  pointer-events: none;
+}
+
+.limited-backdrop mark {
+  color: transparent;
+  background: color-mix(in srgb, var(--error) 28%, transparent);
+  border-radius: 2px;
+}
+
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
