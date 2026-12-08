@@ -245,10 +245,13 @@ biome.json           リント・フォーマット（Biome）の設定
   - `screens/`: トップ画面と、フェーズごとの画面
   - `photo/`: 写真の選択・切り抜き・縮小
   - `api.ts`: Worker の API を呼ぶ
+  - `session.ts`: 参加者 ID とトークンを `sessionStorage` に、ルーム ID ごとに保存する
+  - `useRoomConnection.ts`: 部屋の WebSocket につなぎ（切れたらつなぎ直す）、サーバーから届く部屋の状態を返す
   - `dev/`: 開発サーバーでだけ出す、画面を直接切り替える道具
 - `apps/worker/src/` の主なファイル:
   - `index.ts`: Hono のルート（`/api/*`）
-  - `room.ts`: 部屋の Durable Object（`Room`）。WebSocket を Hibernation API で受け付ける
+  - `room.ts`: 部屋の Durable Object（`Room`）。参加者を SQLite に持ち、WebSocket を Hibernation API で受け付ける
+  - `roomState.ts`: 部屋の状態を、受け取る人ごとに作る（トークンなど、送らないものを除く）
   - `roomRegistry.ts`: 使用中のルーム ID の台帳の Durable Object（`RoomRegistry`、アプリ全体で 1 つ）。ルーム ID ごとに、部屋の Durable Object の ID（`newUniqueId` で毎回作る）を持つ
   - `roomConfig.ts`: 部屋の仮の設定（ルーム ID を予約しておく時間など）
 
@@ -257,9 +260,11 @@ API（いまあるもの）:
 | メソッドとパス | 内容 |
 | --- | --- |
 | `GET /api/health` | 動作確認用 |
-| `POST /api/rooms` | 部屋を作る。`{ roomId }`（先頭が 0 でない 6 桁）を返す |
+| `POST /api/rooms` | 部屋を作り、作った人をホストとして参加させる。本文は `{ name }`。`{ roomId, playerId, token }` を返す |
 | `GET /api/rooms/:roomId` | 部屋があるか確かめる。なければ 404 |
-| `GET /api/rooms/:roomId/ws` | 部屋の WebSocket につなぐ。メッセージは `packages/shared` の `ClientMessageSchema` / `ServerMessageSchema` |
+| `POST /api/rooms/:roomId/players` | 部屋に参加する。本文は `{ name }`。`{ roomId, playerId, token }` を返す。部屋がいっぱい・もう始まっているときは 409 |
+| `DELETE /api/rooms/:roomId/players/me` | 待機画面の「退出」。トークンは `Authorization: Bearer <token>` で送る |
+| `GET /api/rooms/:roomId/ws` | 部屋の WebSocket につなぐ。つないだら最初に `{ type: "hello", token }` を送る。メッセージは `packages/shared` の `ClientMessageSchema` / `ServerMessageSchema` |
 
 ### 作業のルール
 

@@ -1,13 +1,10 @@
-import type { PlayerName, RoomId } from "@repo/shared";
+import type { JoinResponse, RoomId } from "@repo/shared";
 
-/** いま入っている部屋 */
-export type Room = {
-  roomId: RoomId;
-  /** 自分の名前 */
-  playerName: PlayerName;
-  /** 自分がホスト（部屋を作った人）か */
-  isHost: boolean;
-};
+/**
+ * いま入っている部屋と、自分の参加者 ID・トークン。
+ * 名前やホストかどうかは、サーバーから届く部屋の状態（RoomState）で見る
+ */
+export type Room = JoinResponse;
 
 /** 入力されたルーム ID を、半角の数字だけにする（全角の数字は半角に直し、6 桁で切る） */
 export function normalizeRoomIdInput(value: string): string {

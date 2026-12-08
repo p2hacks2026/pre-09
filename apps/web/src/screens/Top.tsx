@@ -5,7 +5,7 @@ import {
 } from "@repo/shared";
 import { Speech } from "lucide-react";
 import { type FormEvent, type RefObject, useRef, useState } from "react";
-import { ApiError, createRoom, roomExists } from "../api";
+import { ApiError, createRoom, joinRoom } from "../api";
 import logo from "../assets/logo.webp";
 import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
@@ -13,6 +13,8 @@ import { normalizeRoomIdInput, type Room } from "../room";
 
 type Props = {
   onEnter: (room: Room) => void;
+  /** 部屋に戻れなかったときなどのお知らせ */
+  notice?: string;
 };
 
 /** 開いているポップアップ */
@@ -26,7 +28,7 @@ const messageOf = (e: unknown) =>
 /**
  * 最初の画面。ロゴの下に「ルームを作成」「ルームに参加」を並べ、押すとポップアップで入力してもらう
  */
-export function Top({ onEnter }: Props) {
+export function Top({ onEnter, notice }: Props) {
   const [panel, setPanel] = useState<Panel | null>(null);
   // 作成と参加を切り替えても、入れた名前は残す
   const [name, setName] = useState("");
@@ -39,6 +41,11 @@ export function Top({ onEnter }: Props) {
           <img src={logo} alt="ミカタ！" width={800} height={320} />
         </h1>
         <div className="top-menu">
+          {notice && (
+            <p className="error" role="status">
+              {notice}
+            </p>
+          )}
           <button
             type="button"
             className="btn top-button"
@@ -95,11 +102,7 @@ function CreatePanel({ name, onNameChange, onEnter }: PanelProps) {
     setBusy(true);
     setError("");
     try {
-      onEnter({
-        roomId: await createRoom(),
-        playerName: playerName.data,
-        isHost: true,
-      });
+      onEnter(await createRoom(playerName.data));
     } catch (err) {
       setError(messageOf(err));
       setBusy(false);
@@ -161,15 +164,8 @@ function JoinPanel({ name, onNameChange, onEnter }: PanelProps) {
     setBusy(true);
     setError("");
     try {
-      if (await roomExists(roomId.data)) {
-        onEnter({
-          roomId: roomId.data,
-          playerName: playerName.data,
-          isHost: false,
-        });
-        return;
-      }
-      setError("そのルーム ID の部屋は見つかりませんでした。");
+      onEnter(await joinRoom(roomId.data, playerName.data));
+      return;
     } catch (err) {
       setError(messageOf(err));
     }
