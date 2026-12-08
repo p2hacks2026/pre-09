@@ -21,6 +21,26 @@ export const RoomResponseSchema = z.object({ roomId: RoomIdSchema });
 
 export type RoomResponse = z.infer<typeof RoomResponseSchema>;
 
+/** 1 部屋に入れる人数の上限（ホストを含む） */
+export const ROOM_CAPACITY = 6;
+
+/** 仮: 名前の長さの上限 */
+export const PLAYER_NAME_MAX_LENGTH = 10;
+
+/** 参加者の名前。前後の空白は除き、空にはできない */
+export const PlayerNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(PLAYER_NAME_MAX_LENGTH);
+
+export type PlayerName = z.infer<typeof PlayerNameSchema>;
+
+/** モード。名前は仮（CLAUDE.md の「ホスト・人数・名前・モード」） */
+export const ModeSchema = z.enum(["casual", "icebreak", "ideahack"]);
+
+export type Mode = z.infer<typeof ModeSchema>;
+
 /** API がエラーのときのレスポンス */
 export const ErrorResponseSchema = z.object({ error: z.string() });
 

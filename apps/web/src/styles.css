@@ -92,6 +92,7 @@ select {
 }
 
 .logo {
+  margin-right: auto;
   font-weight: 800;
   font-size: 16px;
 }
@@ -270,6 +271,10 @@ button:focus-visible {
     justify-content: flex-end;
   }
 
+  .screen-actions.center {
+    justify-content: center;
+  }
+
   .screen-actions .btn {
     flex: none;
     min-width: 200px;
@@ -302,7 +307,120 @@ button:focus-visible {
   height: 50dvh;
 }
 
-/* ---- トップ画面・待機 ---- */
+/* ---- トップ画面 ---- */
+
+.top {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 16px 0;
+}
+
+/* あとでロゴにする */
+.brand-title {
+  font-size: 56px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+}
+
+/* ボタン 2 つと吹き出し。スマホでは押したボタンのすぐ下に吹き出しを出す */
+.top-menu {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 360px;
+  grid-template-areas: "create" "join";
+}
+
+.top-menu.open-create {
+  grid-template-areas: "create" "bubble" "join";
+}
+
+.top-menu.open-join {
+  grid-template-areas: "create" "join" "bubble";
+}
+
+.top-create {
+  grid-area: create;
+}
+
+.top-join {
+  grid-area: join;
+}
+
+.top-button {
+  width: 100%;
+  min-height: 56px;
+  font-size: 17px;
+}
+
+.bubble {
+  grid-area: bubble;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
+}
+
+/* 吹き出しの三角。スマホでは上（押したボタンの方）を向く */
+.bubble::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+  transform: rotate(45deg);
+}
+
+.bubble-submit {
+  width: 100%;
+}
+
+/* PC の幅では、ボタンを左に寄せ、吹き出しを右に出す */
+@media (min-width: 760px) {
+  .top-menu {
+    max-width: none;
+    width: auto;
+    grid-template-columns: 240px;
+  }
+
+  .top-menu.open-create,
+  .top-menu.open-join {
+    grid-template-columns: 240px 360px;
+    column-gap: 20px;
+    align-items: start;
+  }
+
+  /* 吹き出しは、押したボタンの上の端から下に伸ばす */
+  .top-menu.open-create {
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "create bubble" "join bubble";
+  }
+
+  .top-menu.open-join {
+    grid-template-areas: "create ." "join bubble";
+  }
+
+  /* 三角は左（押したボタンの方）を向き、ボタンの真ん中の高さに置く */
+  .bubble::before {
+    top: 20px;
+    left: -8px;
+    transform: rotate(-45deg);
+  }
+}
 
 .room-id-input[type="text"] {
   font-size: 26px;
@@ -311,17 +429,214 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.room-card {
+/* ---- 待機 ---- */
+
+/* スマホ・縦向きのタブレットでは縦に並べる（ルーム ID → モード → 参加者） */
+.lobby {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+}
+
+/* PC・横向きのタブレットでは左右 6:4 に分ける */
+@media (min-width: 900px) and (orientation: landscape) {
+  .lobby {
+    grid-template-columns: 3fr 2fr;
+    /* 右の参加者の枠のほうが高いので、左はルーム ID の行を中身の高さにして、モードをすぐ下に置く */
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "room members" "mode members";
+  }
+
+  .lobby-room {
+    grid-area: room;
+  }
+
+  .lobby-mode {
+    grid-area: mode;
+  }
+
+  .lobby-members {
+    grid-area: members;
+  }
+}
+
+.lobby-room {
   text-align: center;
 }
 
 /* 口で伝えるので、離れていても読めるくらい大きく出す */
 .room-code {
-  font-size: 44px;
+  font-size: 40px;
   font-weight: 800;
   letter-spacing: 0.12em;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
+}
+
+.mode-switch {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.icon-button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.mode-name {
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+/* 説明の長さが変わっても、枠の高さは変えない（2 行ぶんに固定する） */
+.mode-description {
+  height: calc(1.55em * 2);
+  overflow: hidden;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.count {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* 最大の人数ぶんの枠を、点線で区切って出す。スマホでは 2 列にして縦に収める */
+.members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 12px;
+}
+
+.member {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 14px;
+}
+
+.member.empty {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (min-width: 900px) and (orientation: landscape) {
+  .members {
+    grid-template-columns: 1fr;
+  }
+
+  .member {
+    height: 52px;
+  }
+}
+
+.member-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.avatar {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.badge.muted {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+/* ---- 退出ボタンと確認のポップアップ ---- */
+
+.exit-button {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 44px;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.confirm-dialog {
+  width: min(360px, calc(100vw - 32px));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 20px;
+}
+
+/* 後ろを暗くするだけにする（点滅や強い反転はしない） */
+.confirm-dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.confirm-title {
+  font-size: 17px;
+  margin: 0;
+}
+
+.confirm-text {
+  margin: 8px 0 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.confirm-actions .btn {
+  flex: 1;
 }
 
 /* ---- 開発用 ---- */

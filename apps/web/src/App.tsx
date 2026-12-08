@@ -1,6 +1,7 @@
 import type { Phase } from "@repo/shared";
 import { useState } from "react";
 import { DevPhaseSwitcher } from "./dev/DevPhaseSwitcher";
+import { ExitButton } from "./layout/ExitButton";
 import { Header } from "./layout/Header";
 import { nextPhase } from "./phases";
 import type { Room } from "./room";
@@ -40,7 +41,16 @@ export function App() {
           }}
         />
       )}
-      <Header room={room} phase={phase} />
+      {room && (
+        <Header
+          room={room}
+          phase={phase}
+          leading={
+            // 仮: 退出しても、まだサーバーには伝えない（参加者の出入りは #37 で作る）
+            phase === "lobby" ? <ExitButton onExit={leave} /> : undefined
+          }
+        />
+      )}
       <main className="app-main">
         {room ? (
           <PhaseScreen

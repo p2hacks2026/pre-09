@@ -1,10 +1,12 @@
-import type { RoomId } from "@repo/shared";
+import type { PlayerName, RoomId } from "@repo/shared";
 
 /** いま入っている部屋 */
 export type Room = {
   roomId: RoomId;
-  /** 自分が部屋を作った人か */
-  isCreator: boolean;
+  /** 自分の名前 */
+  playerName: PlayerName;
+  /** 自分がホスト（部屋を作った人）か */
+  isHost: boolean;
 };
 
 /** 入力されたルーム ID を、半角の数字だけにする（全角の数字は半角に直し、6 桁で切る） */

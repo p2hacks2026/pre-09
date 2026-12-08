@@ -3,7 +3,11 @@ import { PHASE_LABELS, PHASES } from "../phases";
 import type { Room } from "../room";
 
 /** トップ画面から直接フェーズを選んだときに使う、仮の部屋 */
-const DEV_ROOM: Room = { roomId: "123456", isCreator: true };
+const DEV_ROOM: Room = {
+  roomId: "123456",
+  playerName: "開発用",
+  isHost: true,
+};
 
 type Props = {
   room: Room | null;
