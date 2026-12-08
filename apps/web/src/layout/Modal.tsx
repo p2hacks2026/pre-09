@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 
 type Props = {
@@ -51,7 +52,7 @@ export function Modal({ open, onClose, title, children }: Props) {
           aria-label="閉じる"
           onClick={onClose}
         >
-          ×
+          <X size={20} aria-hidden="true" />
         </button>
       </div>
       {children}

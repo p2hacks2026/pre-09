@@ -1,4 +1,5 @@
 import { type Mode, ROOM_CAPACITY } from "@repo/shared";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Screen } from "../layout/Screen";
 import { MODE_INFO, shiftMode } from "../modes";
@@ -71,7 +72,7 @@ export function Lobby({ room, onStart }: Props) {
               disabled={!room.isHost}
               onClick={() => setMode((m) => shiftMode(m, -1))}
             >
-              ◀
+              <ChevronLeft size={22} aria-hidden="true" />
             </button>
             <div className="mode-name" aria-live="polite">
               {info.label}
@@ -83,7 +84,7 @@ export function Lobby({ room, onStart }: Props) {
               disabled={!room.isHost}
               onClick={() => setMode((m) => shiftMode(m, 1))}
             >
-              ▶
+              <ChevronRight size={22} aria-hidden="true" />
             </button>
           </div>
           {/* 説明の長さが変わっても、枠の高さは変えない */}

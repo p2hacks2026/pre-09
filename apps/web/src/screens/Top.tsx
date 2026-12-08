@@ -3,6 +3,7 @@ import {
   PlayerNameSchema,
   RoomIdSchema,
 } from "@repo/shared";
+import { Speech } from "lucide-react";
 import { type FormEvent, type RefObject, useRef, useState } from "react";
 import { ApiError, createRoom, roomExists } from "../api";
 import { Modal } from "../layout/Modal";
@@ -203,9 +204,12 @@ function JoinPanel({ name, onNameChange, onEnter }: PanelProps) {
           }}
           aria-describedby="room-id-hint"
         />
-        <p id="room-id-hint" className="hint">
-          🗣 ルーム ID は、ルームを作った人から<b>口で</b>
-          教えてもらってください。
+        <p id="room-id-hint" className="hint with-icon">
+          <Speech size={14} aria-hidden="true" />
+          <span>
+            ルーム ID は、ルームを作った人から<b>口で</b>
+            教えてもらってください。
+          </span>
         </p>
       </div>
       <NameField

@@ -1,3 +1,4 @@
+import { LogOut } from "lucide-react";
 import { useRef } from "react";
 
 type Props = {
@@ -19,22 +20,7 @@ export function ExitButton({ onExit }: Props) {
         className="exit-button"
         onClick={() => dialogRef.current?.showModal()}
       >
-        <svg
-          viewBox="0 0 24 24"
-          width="22"
-          height="22"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          {/* 扉と、外に向かう矢印 */}
-          <path d="M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8" />
-          <path d="M10 12h10" />
-          <path d="M17 8l4 4-4 4" />
-        </svg>
+        <LogOut size={22} aria-hidden="true" />
         <span>退出</span>
       </button>
       {/* Esc キーでも閉じる（<dialog> の標準の動き） */}
