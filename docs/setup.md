@@ -72,6 +72,7 @@ pnpm install
 - **ローカルの開発サーバーを動かすだけなら、Cloudflare へのログインは要らない。** R2 などの binding は手元で再現される。
 - デプロイは、`main` に入ったときに GitHub Actions が自動で行う（下の「自動デプロイ」）。ふだんはこの手順を飛ばしてよい。
 - 急ぎで手元からデプロイする人だけ、Cloudflare にログインする。ブラウザでの認証が要るので人にやってもらう。どのアカウントを使うかは、先に人に確認する。
+- 手元からデプロイするときは `pnpm deploy:worker` を使う。`pnpm deploy` は pnpm に元からあるコマンドで、別の動きをするので使わない。
 
 ```sh
 pnpm --filter @repo/worker exec wrangler login

@@ -3,7 +3,7 @@
 このファイルは、このリポジトリで作業する Claude Code（claude.ai/code）向けのガイドです。
 
 P2HACKS ハッカソン用のチームリポジトリ（GitHub org: `p2hacks2026`）。プロダクト名は仮で「ミカタ」（Worker 名・R2 バケット名などにも `mikata` を使っている）。
-pnpm ワークスペースのモノレポ。構成やコマンドを変えたら、下の「コマンド」と「ディレクトリ構成」も更新すること。
+pnpm ワークスペースのモノレポ。サーバーの設計は `apps/worker/CLAUDE.md`、画面の作り方は `apps/web/CLAUDE.md` にある（そのディレクトリで作業するときに読み込まれる）。構成やコマンドを変えたら、該当する CLAUDE.md の「コマンド」「ディレクトリ構成」などと `docs/setup.md` も更新すること。
 
 ## このドキュメントの使い方
 
@@ -29,17 +29,11 @@ pnpm ワークスペースのモノレポ。構成やコマンドを変えたら
 
 PC とスマホのどちらのブラウザでも使える Web アプリ。画面はどちらのサイズでも崩れないように作る。アカウント登録なしで参加できる。
 
-画面の作り方（決定）:
-
-- スマホでは、各画面をスクロールなしで 1 画面に収める。主なボタン（次へ・投稿する など）は画面の下に固定し、常に見えるようにする。
-- iPhone SE のような縦の短い端末では、主なボタンを固定したまま、中身だけスクロールしてよい。
-- 結果画面は一覧なので、スクロールしてよい。
-- 写真は切り取らず、全体が見えるように表示する（`object-fit: contain` 相当）。
-- **アイコンは Lucide（`lucide-react`）を使い、UI に絵文字は使わない。** 見た目が端末やフォントで変わらず、ほかのアイコンとそろうようにするため。絵文字のほうが合うと考えたときは、使う前に確認を取る。`◀` `▶` `×` のような記号の文字も、アイコンにできるものは Lucide を使う。
+画面の作り方（スクロール、ボタンの位置、写真の表示、アイコン）は `apps/web/CLAUDE.md` にある。
 
 余裕があれば Discord Activity でも使えるようにする（下の「余裕があれば」を参照）。
 
-部屋への入り方（決定。とりあえずこの形で作る）:
+部屋への入り方（仮決定）:
 
 - **6 桁の数字のルーム ID で入る。** 1 人が「部屋を作る」を押すと、サーバーが 6 桁のルーム ID を発行し、その人の画面に出す。ほかの人は「参加する」でそのルーム ID を入れて、同じ部屋に入る。
 - ルーム ID はサーバーが決める。いま使われている部屋と重ならないルーム ID を選ぶので、ほかのグループと部屋が混ざらない。
@@ -82,8 +76,8 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 
 フェーズの中身（決定）:
 
-- **投稿:** 写真は 1 人 1 枚。写真を選んだあと、一部分を切り抜ける画面を出す（できれば。MVP で間に合わなければ後回しにしてよい）。切り抜かずに全体を使うこともできる。撮った理由は 30 文字まで（`packages/shared` の `REASON_MAX_LENGTH`）。
-- **コメント:** 写真を 1 枚ずつ表示し、コメントを書いたら「次へ」で次の写真に進む。進むペースは各自でよい（全員で同じ写真を見るのではない）。コメントは 1 件 30 文字まで（`packages/shared` の `COMMENT_MAX_LENGTH`）。ひっくり返しで 1 件ずつ読んで話しやすいよう、短くする。
+- **投稿:** 写真は 1 人 1 枚。写真を選んだあと、一部分を切り抜ける画面を出す（できれば。MVP で間に合わなければ後回しにしてよい）。切り抜かずに全体を使うこともできる。撮った理由の長さの上限は `packages/shared` の `REASON_MAX_LENGTH`。
+- **コメント:** 写真を 1 枚ずつ表示し、コメントを書いたら「次へ」で次の写真に進む。進むペースは各自でよい（全員で同じ写真を見るのではない）。コメントの長さの上限は `packages/shared` の `COMMENT_MAX_LENGTH`。ひっくり返しで 1 件ずつ読んで話しやすいよう、短くする。
 - **ひっくり返し:** 写真ごとに「コメントを開く」→「撮った理由をひっくり返す」の順に進む。開くタイミングはサーバーがそろえ、全員の画面で同時に開く。
 
 フェーズの進め方（仮決定。チームで確定するまでこの形で作る。実際に遊んで調整する）:
@@ -146,53 +140,14 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 - 開発・デプロイ: Wrangler
 - フロントエンド: Vite + React（TypeScript）
 - アイコン: Lucide（`lucide-react`、ISC ライセンス）。npm で入れてアプリの中にまとめて配信するので、外部 CDN は使わない
-- フォント: Zen Maru Gothic（`@fontsource/zen-maru-gothic`、OFL ライセンス）。Google Fonts からは読み込まず、Fontsource の npm パッケージでアプリの中から配信する。読み込む太さは `apps/web/src/main.tsx` で 400・700・900 に絞っている（このフォントにある太さは 300・400・500・700・900）。ほかの太さを使うときは、そこに足す。前に使っていた M PLUS Rounded 1c は Windows で文字がギザギザに見えたが、Zen Maru Gothic はフォントの中で縦方向のなめらかさ（`gasp` の SYMMETRIC_SMOOTHING）を指定しているので、画面を回すなどの対策なしでなめらかに描かれる
+- フォント: Zen Maru Gothic（`@fontsource/zen-maru-gothic`、OFL ライセンス）。Google Fonts からは読み込まず、アプリの中から配信する。細かい注意は `apps/web/CLAUDE.md`
 - フロントエンドの配信: Workers Static Assets。Vite でビルドした静的ファイルを、API・WebSocket と同じ Worker から同じオリジンで配信する。
 - Node.js: 22.12 以上なら動く（Wrangler と Vite の条件）。開発と CI でそろえる版はルートの `.node-version`（いまは 24）。`engines` などで強制はしない（ほかのプロジェクトで別の版を使っている人の、OS 全体の Node.js を入れ替えさせないため）。
 - パッケージマネージャ: pnpm（ワークスペースでモノレポにする）。バージョンは一旦 10 系に固定する。ルートの `package.json` の `packageManager` に pnpm 10 系の具体的なバージョンを書き、チーム全員が同じバージョンを使うようにする。
 
-### 部屋の設計（決定）
+### 部屋の設計・写真の保存・後片付け
 
-- **1 部屋 = 1 Durable Object。** 参加者、フェーズ、投稿、コメント、全員の WebSocket 接続は、その部屋の Durable Object が持つ。
-- **写真の画像は R2 に置く。** Durable Object には R2 のキーだけを保存する。
-- **フェーズの進行は Alarms で行う。**
-- **状態はメモリに置かない。** Hibernation で Durable Object のメモリは消えるので、部屋の状態は SQLite ストレージに、接続ごとの情報（参加者 ID など）は WebSocket の attachment に保存する。例外は、消えても困らない一時的な情報（リアクションの連打の回数など）だけ。
-- **WebSocket のメッセージは Zod で検証する。** スキーマは `packages/shared` に置く。
-
-ルーム ID（決定）:
-
-- **使用中のルーム ID は台帳で持つ。** アプリ全体で 1 つの Durable Object（`RoomRegistry`、名前は `global`）が、ルーム ID と部屋の Durable Object の ID（`newUniqueId` で毎回新しく作る）の対応を持つ。ルーム ID をそのまま `idFromName` に使うと、使い回したときに前の部屋のデータに当たるため。ルーム ID は乱数で選び、使用中なら引き直す。
-- **ルーム ID は、部屋の後片付け（下の「後片付け」）のときに台帳から消し、使い回せるようにする。** 後片付けが動かなかったときの保険として、作ってから 24 時間たったルーム ID も期限切れにする（`apps/worker/src/roomConfig.ts` の `ROOM_ID_RESERVATION_MS`）。
-- **総当たり対策は MVP ではしない。** ルーム ID は 90 万通りあり、同時に使われる部屋はわずかなので、当てずっぽうで入られる心配は小さい。入れるのは `lobby` の部屋だけで、知らない人が入ってもホストが参加者の一覧で気づける。必要になったら、Workers の Rate Limiting で入力の回数を制限する。
-
-参加者の見分け方と再接続（決定）:
-
-- **参加すると、サーバーが参加者 ID と、本人だけが知るトークン（推測できない乱数）を発行する。** クライアントは両方を `sessionStorage` に、ルーム ID ごとに保存する。`sessionStorage` はタブごとなので、同じブラウザの別のタブは別の参加者になる（1 台で複数人の動作確認ができる）。再読み込みしても消えない。
-  - **本番では `localStorage` にする（開発中の仮の形）。** `sessionStorage` だと、タブを閉じたら元の参加者に戻れず、ゲームが始まったあとは部屋にも入れなくなるため。切り替えは、本番で遊べるようにするときに行う。`localStorage` にすると同じ人が 2 つのタブでつながりうるので、サーバーは新しい接続を残して古い接続を切る。
-- **再接続するときはトークンを送る。** サーバーはトークンで同じ参加者に戻す。ゲームが始まったあとでも、トークンがあれば戻れる。
-- 参加者 ID は WebSocket の attachment に入れる。トークンはほかの人に送らない（部屋の状態にも含めない）。
-- **接続が切れても参加者は消さず、「切断中」として扱う。** 参加者を消すのは、待機画面で本人が「退出」を押したときと、ホストが「部屋からキック」したときだけ。
-
-写真（決定）:
-
-- **クライアントで切り抜き・縮小・EXIF の削除をしてから送る。** 長い辺 1600px、JPEG（画質 0.85）にする（`apps/web/src/photo/photoConfig.ts`）。canvas に描いて書き出すので、位置情報などの EXIF は残らない。
-- **アップロードは Worker の API（HTTP）を通し、Worker が R2 に保存する。** 署名付き URL は R2 の S3 互換 API のキーが要り、設定と秘密情報が増えるので使わない。WebSocket では送らない（メッセージの大きさに上限があるため）。
-- Worker は、送ってきたのがその部屋の参加者か（トークン）、JPEG か（ファイルの先頭のバイト）、3MB 以下かを確かめる。
-- R2 のキーは `rooms/<部屋の Durable Object の ID>/<乱数>.jpg` のようにし、誰が撮ったかが分かる情報（参加者 ID など）を入れない。
-- **写真を見られるのは、同じ部屋の参加者だけ。** R2 のバケットは公開しない。写真は Worker の API から、参加者のトークンを確かめてから返す。画面では `fetch` で受け取り、object URL にして表示する（`<img src>` ではトークンを送れないため）。ほかの人の写真を返すのは `commenting` から。
-
-後片付け（決定）:
-
-- **次のどちらかになったら、部屋の Durable Object のデータ（`deleteAll`）と R2 の写真を消し、ルーム ID を解放する。** 時刻は Alarm で見る（下の「Durable Objects の注意点」のとおり、Alarm は 1 つなので、近いほうの時刻に合わせる）。
-  - `result` になってから 1 時間たったとき
-  - 部屋の全員の接続が切れてから 30 分たったとき（`lobby` のまま放っておかれた部屋も含む）
-- 保険として、R2 のバケットに、保存してから 1 日たった写真を消すライフサイクルのルールを置く。
-
-### Durable Objects の注意点
-
-- WebSocket は `ws.accept()` ではなく `ctx.acceptWebSocket()` で受け付ける。`ws.accept()` だと Hibernation が効かない。
-- `serializeAttachment` に入れられるのは 2KB まで。参加者 ID くらいの小さいデータだけにし、それ以外は SQLite に置く。
-- Alarm は 1 つの Durable Object に 1 つだけで、`setAlarm` すると前の予定が上書きされる。フェーズの終了時刻は SQLite にも保存しておき、Alarm が動いたときはそれを見て処理する。
+`apps/worker/CLAUDE.md` にある（部屋の設計、ルーム ID、参加者の見分け方と再接続、写真、後片付け、Durable Objects の注意点）。画面側の分（トークンの保存場所、写真を送る前の処理と表示のしかた）は `apps/web/CLAUDE.md` にある。
 
 ### コマンド
 
@@ -210,7 +165,6 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 - `pnpm lint`: リポジトリ全体のリント・フォーマット・import の並びを確かめる（Biome。ファイルは書き換えない）
 - `pnpm format`: Biome でフォーマットし、安全に直せるリントと import の並びも直す（ファイルを書き換える）
 - `pnpm deploy:worker`: `apps/web` をビルドしてから、Cloudflare にデプロイする（https://mikata.hiraganas.workers.dev）。ふだんは使わない（下の「デプロイ」を参照）
-  - `pnpm deploy` は pnpm に元からあるコマンドで、別の動きをするので使わない
 - 特定のパッケージだけで実行するときは `pnpm --filter <パッケージ名> <コマンド>`（例: `pnpm --filter @repo/web add react-router`）
 - `apps/worker/wrangler.jsonc` を変えたら、`pnpm typecheck`（または `pnpm --filter @repo/worker types`）で型を作り直す
 
@@ -227,8 +181,8 @@ PR と `main` への push のたびに、GitHub Actions（`.github/workflows/ci.
 デプロイ:
 
 - `main` に入ると、CI が通ったあとで GitHub Actions が自動で Cloudflare にデプロイする（`ci.yml` の `deploy`）。手元からデプロイする必要はない。
-- Cloudflare の API トークンは、GitHub の Environment「production」の Secret（`CLOUDFLARE_API_TOKEN`）に、アカウント ID は Variable（`CLOUDFLARE_ACCOUNT_ID`）に置く。production は `main` からしか使えない。設定の手順は [docs/setup.md](docs/setup.md) の「自動デプロイ」にある。
-- 急ぎで手元からデプロイするときだけ、Cloudflare にログインして `pnpm deploy:worker` を使う。
+- Cloudflare の API トークンなどの設定は、[docs/setup.md](docs/setup.md) の「自動デプロイ」にある。
+- 急ぎで手元からデプロイするときだけ、Cloudflare にログインして `pnpm deploy:worker` を使う（手順は [docs/setup.md](docs/setup.md)）。
 
 ### ディレクトリ構成
 
@@ -247,33 +201,7 @@ biome.json           リント・フォーマット（Biome）の設定
 - `packages/shared` はビルドせず、TypeScript のソース（`src/index.ts`）をそのまま export している。使う側は `import { ... } from "@repo/shared"` で読み込む。
 - パッケージ間の依存は `"@repo/shared": "workspace:*"` のように書く。
 - Worker は `/api/*` だけを処理する。それ以外のパスは `apps/web/dist` の静的ファイルを返し、見つからなければ `index.html` を返す（SPA）。
-- `apps/web/src/` の主なファイル:
-  - `App.tsx`: いまの部屋とフェーズを持ち、画面を切り替える。URL は変えない（部屋ごとの URL は作らない）
-  - `styles.css`: 全画面で使う見た目（色、ボタン、画面の枠）
-  - `layout/`: ヘッダーと、主なボタンを下に固定する画面の枠（`Screen`）
-  - `screens/`: トップ画面と、フェーズごとの画面
-  - `photo/`: 写真の選択・切り抜き・縮小
-  - `api.ts`: Worker の API を呼ぶ
-  - `session.ts`: 参加者 ID とトークンを `sessionStorage` に、ルーム ID ごとに保存する
-  - `useRoomConnection.ts`: 部屋の WebSocket につなぎ（切れたらつなぎ直す）、サーバーから届く部屋の状態を返す
-  - `dev/`: 開発サーバーでだけ出す、画面を直接切り替える道具
-- `apps/worker/src/` の主なファイル:
-  - `index.ts`: Hono のルート（`/api/*`）
-  - `room.ts`: 部屋の Durable Object（`Room`）。参加者を SQLite に持ち、WebSocket を Hibernation API で受け付ける
-  - `roomState.ts`: 部屋の状態を、受け取る人ごとに作る（トークンなど、送らないものを除く）
-  - `roomRegistry.ts`: 使用中のルーム ID の台帳の Durable Object（`RoomRegistry`、アプリ全体で 1 つ）。ルーム ID ごとに、部屋の Durable Object の ID（`newUniqueId` で毎回作る）を持つ
-  - `roomConfig.ts`: 部屋の仮の設定（ルーム ID を予約しておく時間など）
-
-API（いまあるもの）:
-
-| メソッドとパス | 内容 |
-| --- | --- |
-| `GET /api/health` | 動作確認用 |
-| `POST /api/rooms` | 部屋を作り、作った人をホストとして参加させる。本文は `{ name }`。`{ roomId, playerId, token }` を返す |
-| `GET /api/rooms/:roomId` | 部屋があるか確かめる。なければ 404 |
-| `POST /api/rooms/:roomId/players` | 部屋に参加する。本文は `{ name }`。`{ roomId, playerId, token }` を返す。部屋がいっぱい・もう始まっているときは 409 |
-| `DELETE /api/rooms/:roomId/players/me` | 待機画面の「退出」。トークンは `Authorization: Bearer <token>` で送る |
-| `GET /api/rooms/:roomId/ws` | 部屋の WebSocket につなぐ。つないだら最初に `{ type: "hello", token }` を送る。メッセージは `packages/shared` の `ClientMessageSchema` / `ServerMessageSchema` |
+- 各ファイルの役割は、ファイルの中のコメントとコードを見る。API のルートは `apps/worker/src/index.ts`、WebSocket のメッセージは `packages/shared` の `ClientMessageSchema` / `ServerMessageSchema` を見る。
 
 ### 作業のルール
 
@@ -295,7 +223,6 @@ API（いまあるもの）:
 - `README.md` はハッカソン提出用のアピールシートのテンプレート。一般的な開発者向け README に置き換えず、各項目を埋めていく。
 - `.vscode/` はコミットしてよい（`.gitignore` で無視していない）。ただし、チームで共通にする設定（勧める拡張機能、保存時のフォーマットなど）だけを書く。テーマ・フォント・自分の PC のパスなど個人の好みや環境に依存する設定は、VS Code のユーザー設定に書き、`.vscode/` には入れない。
 - ハッカソンなので、MVP が動くことを最優先する。頼まれていない抽象化や将来のための仕組みは足さない。
-
 - **テストは Vitest で書く。** 対象は、`packages/shared` のスキーマや、部屋の状態を受け取る人ごとに絞る関数のような、入力と出力だけで確かめられる関数。画面のテストと E2E テストは、MVP では書かない。テストは `pnpm test` で実行でき、CI でも動く。
 - **コミットメッセージは `<種類>: <何をしたかを日本語で>` と書く。** 種類はブランチの接頭辞と同じ（`feat`・`fix`・`docs`・`refactor`・`test`・`ci`・`chore`）。例: `feat: コメントを 30 文字までにする`。
 - **コード内のコメントは日本語で書く。**
