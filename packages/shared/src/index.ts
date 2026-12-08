@@ -66,29 +66,88 @@ export const ErrorResponseSchema = z.object({ error: z.string() });
 
 export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
 
-// ---- WebSocket のメッセージ ----
-// 仮のメッセージ: 部屋の WebSocket がつながるかを確かめるためのもの（Issue #13）。
-// ゲームで使うメッセージは Issue #38 で決めて、ここを置き換える。
+// ---- 参加者 ----
 
-/** 仮: メッセージの本文の長さの上限 */
-export const MESSAGE_TEXT_MAX_LENGTH = 500;
+/** 参加者 ID。サーバーが発行する。ほかの参加者にも見える */
+export const PlayerIdSchema = z.string().min(1).max(64);
+
+export type PlayerId = z.infer<typeof PlayerIdSchema>;
+
+/** 本人だけが知るトークン。サーバーが発行する。ほかの参加者には送らない */
+export const SessionTokenSchema = z.string().min(1).max(128);
+
+export type SessionToken = z.infer<typeof SessionTokenSchema>;
+
+/** POST /api/rooms（部屋を作る）と POST /api/rooms/:roomId/players（参加する）のリクエスト */
+export const JoinRequestSchema = z.object({ name: PlayerNameSchema });
+
+export type JoinRequest = z.infer<typeof JoinRequestSchema>;
+
+/** POST /api/rooms と POST /api/rooms/:roomId/players のレスポンス。自分の参加者 ID とトークン */
+export const JoinResponseSchema = z.object({
+  roomId: RoomIdSchema,
+  playerId: PlayerIdSchema,
+  token: SessionTokenSchema,
+});
+
+export type JoinResponse = z.infer<typeof JoinResponseSchema>;
+
+/** 部屋の状態に入れる参加者。トークンは入れない */
+export const PlayerSchema = z.object({
+  id: PlayerIdSchema,
+  name: z.string(),
+  isHost: z.boolean(),
+  /** WebSocket がつながっているか。切れていても参加者は消さず「切断中」にする */
+  connected: z.boolean(),
+});
+
+export type Player = z.infer<typeof PlayerSchema>;
+
+/**
+ * サーバーが送る部屋の状態（スナップショット）。受け取る人ごとにサーバーが作る。
+ * 撮った理由・コメント・投稿者など、本人以外に見せないものは、この形に足すときも本人の分だけにする
+ */
+export const RoomStateSchema = z.object({
+  roomId: RoomIdSchema,
+  phase: PhaseSchema,
+  /** 参加した順 */
+  players: z.array(PlayerSchema),
+});
+
+export type RoomState = z.infer<typeof RoomStateSchema>;
+
+// ---- WebSocket のメッセージ ----
 
 /** クライアント → サーバー */
 export const ClientMessageSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("message"),
-    text: z.string().min(1).max(MESSAGE_TEXT_MAX_LENGTH),
-  }),
+  // つないだら最初に送る。トークンで参加者を見分ける（再接続も同じ）
+  z.object({ type: z.literal("hello"), token: SessionTokenSchema }),
+  // 待機画面で、自分の名前を変える
+  z.object({ type: z.literal("rename"), name: PlayerNameSchema }),
+  // 待機画面で、ホストがほかの参加者にホストを譲る
+  z.object({ type: z.literal("transferHost"), playerId: PlayerIdSchema }),
+  // 待機画面で、ホストがほかの参加者を部屋から外す
+  z.object({ type: z.literal("kick"), playerId: PlayerIdSchema }),
 ]);
 
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;
 
 /** サーバー → クライアント */
 export const ServerMessageSchema = z.discriminatedUnion("type", [
-  // 同じ部屋のほかの人が送ったメッセージ
-  z.object({ type: z.literal("message"), text: z.string() }),
+  // 部屋の状態。つないだときと、変わったときに送る
+  z.object({ type: z.literal("state"), state: RoomStateSchema }),
   // 送ったメッセージを受け付けなかったとき
   z.object({ type: z.literal("error"), error: z.string() }),
 ]);
 
 export type ServerMessage = z.infer<typeof ServerMessageSchema>;
+
+/** サーバーが WebSocket を閉じるときの理由（4000〜4999 はアプリが自由に使える） */
+export const CloseCode = {
+  /** トークンが正しくない（部屋から退出した・部屋がなくなった など）。つなぎ直しても戻れない */
+  InvalidSession: 4001,
+  /** 同じ参加者が別の接続でつないだので、古いほうを閉じた */
+  Replaced: 4002,
+  /** ホストに部屋から外された。つなぎ直しても戻れない */
+  Kicked: 4003,
+} as const;

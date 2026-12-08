@@ -1,6 +1,7 @@
-import type { Phase } from "@repo/shared";
+import type { ClientMessage, Phase, RoomState } from "@repo/shared";
 import { useState } from "react";
-import { DevPhaseSwitcher } from "./dev/DevPhaseSwitcher";
+import { leaveRoom } from "./api";
+import { DEV_STATE, DevPhaseSwitcher, isDevRoom } from "./dev/DevPhaseSwitcher";
 import { ExitButton } from "./layout/ExitButton";
 import { Header } from "./layout/Header";
 import { nextPhase } from "./phases";
@@ -11,20 +12,47 @@ import { Posting } from "./screens/Posting";
 import { Result } from "./screens/Result";
 import { Reveal } from "./screens/Reveal";
 import { Top } from "./screens/Top";
+import { clearSession, loadCurrentSession, saveSession } from "./session";
+import { type ConnectionEnd, useRoomConnection } from "./useRoomConnection";
+
+/** 部屋に戻れなくなったときに、トップ画面に出すお知らせ */
+const END_NOTICES: Record<ConnectionEnd, string> = {
+  invalid: "部屋に戻れませんでした。もう一度ルーム ID を入れてください。",
+  replaced: "別の画面でこの部屋に入ったので、この画面はつながりを切りました。",
+  kicked: "ホストが、あなたを部屋から外しました。",
+};
 
 export function App() {
-  const [room, setRoom] = useState<Room | null>(null);
+  // 再読み込みしたときは、このタブで入っていた部屋に戻る
+  const [room, setRoom] = useState<Room | null>(loadCurrentSession);
   const [phase, setPhase] = useState<Phase>("lobby");
+  const [notice, setNotice] = useState("");
 
-  const enter = (r: Room) => {
-    setRoom(r);
-    setPhase("lobby");
-  };
-  const leave = () => {
+  const backToTop = (message = "") => {
+    if (room) clearSession(room.roomId);
     setRoom(null);
     setPhase("lobby");
+    setNotice(message);
   };
-  // 仮: サーバーとはまだ WebSocket でつないでいないので、主なボタンで次のフェーズに進める。
+
+  const dev = isDevRoom(room);
+  const connection = useRoomConnection(dev ? null : room, (reason) =>
+    backToTop(END_NOTICES[reason]),
+  );
+  const roomState = dev ? DEV_STATE : connection.state;
+
+  const enter = (r: Room) => {
+    saveSession(r);
+    setRoom(r);
+    setPhase("lobby");
+    setNotice("");
+  };
+  // 待機画面の「退出」。サーバーから参加者を消す（届かなくても、画面はトップに戻す）
+  const exit = () => {
+    if (room && !dev) void leaveRoom(room).catch(() => {});
+    backToTop();
+  };
+  // 仮: フェーズはまだサーバーから受け取っていないので、主なボタンで自分の画面だけ次のフェーズに進める。
   // フェーズをサーバーから受け取るようになったら（#40・#41）、置き換える
   const next = () => setPhase(nextPhase);
 
@@ -45,22 +73,22 @@ export function App() {
         <Header
           room={room}
           phase={phase}
-          leading={
-            // 仮: 退出しても、まだサーバーには伝えない（参加者の出入りは #37 で作る）
-            phase === "lobby" ? <ExitButton onExit={leave} /> : undefined
-          }
+          leading={phase === "lobby" ? <ExitButton onExit={exit} /> : undefined}
         />
       )}
       <main className="app-main">
         {room ? (
           <PhaseScreen
             room={room}
+            roomState={roomState}
+            connected={dev || connection.connected}
+            send={connection.send}
             phase={phase}
             onNext={next}
-            onLeave={leave}
+            onFinish={() => backToTop()}
           />
         ) : (
-          <Top onEnter={enter} />
+          <Top onEnter={enter} notice={notice} />
         )}
       </main>
     </div>
@@ -69,16 +97,39 @@ export function App() {
 
 type PhaseScreenProps = {
   room: Room;
+  roomState: RoomState | null;
+  connected: boolean;
+  send: (message: ClientMessage) => void;
   phase: Phase;
   onNext: () => void;
-  onLeave: () => void;
+  onFinish: () => void;
 };
 
 /** いまのフェーズの画面 */
-function PhaseScreen({ room, phase, onNext, onLeave }: PhaseScreenProps) {
+function PhaseScreen({
+  room,
+  roomState,
+  connected,
+  send,
+  phase,
+  onNext,
+  onFinish,
+}: PhaseScreenProps) {
   switch (phase) {
     case "lobby":
-      return <Lobby room={room} onStart={onNext} />;
+      return (
+        <Lobby
+          room={room}
+          roomState={roomState}
+          connected={connected}
+          onStart={onNext}
+          onRename={(name) => send({ type: "rename", name })}
+          onTransferHost={(playerId) =>
+            send({ type: "transferHost", playerId })
+          }
+          onKick={(playerId) => send({ type: "kick", playerId })}
+        />
+      );
     case "posting":
       return <Posting onSubmit={onNext} />;
     case "commenting":
@@ -86,6 +137,6 @@ function PhaseScreen({ room, phase, onNext, onLeave }: PhaseScreenProps) {
     case "reveal":
       return <Reveal onNext={onNext} />;
     case "result":
-      return <Result onFinish={onLeave} />;
+      return <Result onFinish={onFinish} />;
   }
 }

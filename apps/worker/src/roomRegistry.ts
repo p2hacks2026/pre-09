@@ -39,8 +39,11 @@ export class RoomRegistry extends DurableObject<Env> {
     });
   }
 
-  /** 新しい部屋を作り、ルーム ID を返す。いま使われているルーム ID とは重ならない */
-  async create(): Promise<RoomId> {
+  /**
+   * 新しい部屋を作り、ルーム ID と部屋の Durable Object の ID を返す。
+   * ルーム ID は、いま使われているルーム ID とは重ならない
+   */
+  async create(): Promise<{ roomId: RoomId; objectId: string }> {
     const now = Date.now();
     // 予約の期限が切れたルーム ID は消して、使い回せるようにする（仮）
     this.ctx.storage.sql.exec(
@@ -62,7 +65,7 @@ export class RoomRegistry extends DurableObject<Env> {
         objectId,
         now,
       );
-      return roomId;
+      return { roomId, objectId };
     }
     throw new Error("空いているルーム ID が見つかりませんでした");
   }

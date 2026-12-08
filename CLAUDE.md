@@ -53,7 +53,8 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 
 - **部屋を作った人がホストになる。** ホストは待機（`lobby`）でモードを選び、「はじめる」を押してゲームを始める。モードの切り替えと「はじめる」は、ホストだけができる。
 - **1 部屋は最大 6 人**（ホストを含む）。
-- **部屋を作るときも、参加するときも、名前を入れる。** 名前は待機画面の参加者の一覧に出す。名前の長さの上限は仮（`packages/shared` の `PLAYER_NAME_MAX_LENGTH`）。
+- **待機（`lobby`）では、ホストはほかの参加者に「ホストを譲渡」と「部屋からキック」ができる。** 参加者の行の右端の「…」から選び、確かめてから行う。キックされた人も、ルーム ID を入れればもう一度入れる。
+- **部屋を作るときも、参加するときも、名前を入れる。** 名前は待機画面の参加者の一覧に出す。待機画面では、自分の行の右端のボタンから名前を変えられる。名前の長さの上限は仮（`packages/shared` の `PLAYER_NAME_MAX_LENGTH`）。
 - **モードは 3 つ（名前は仮）。** モードの一覧と説明は `apps/web/src/modes.ts` にある。
   - カジュアル: 友達どうしで、写真に新しい視点や面白いところを見つける
   - アイスブレイク: グループワークなどで、初対面の人どうしがお互いを知る
@@ -170,7 +171,7 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
   - **本番では `localStorage` にする（開発中の仮の形）。** `sessionStorage` だと、タブを閉じたら元の参加者に戻れず、ゲームが始まったあとは部屋にも入れなくなるため。切り替えは、本番で遊べるようにするときに行う。`localStorage` にすると同じ人が 2 つのタブでつながりうるので、サーバーは新しい接続を残して古い接続を切る。
 - **再接続するときはトークンを送る。** サーバーはトークンで同じ参加者に戻す。ゲームが始まったあとでも、トークンがあれば戻れる。
 - 参加者 ID は WebSocket の attachment に入れる。トークンはほかの人に送らない（部屋の状態にも含めない）。
-- **接続が切れても参加者は消さず、「切断中」として扱う。** 参加者を消すのは、待機画面の「退出」を押したときだけ。
+- **接続が切れても参加者は消さず、「切断中」として扱う。** 参加者を消すのは、待機画面で本人が「退出」を押したときと、ホストが「部屋からキック」したときだけ。
 
 写真（決定）:
 
@@ -253,10 +254,13 @@ biome.json           リント・フォーマット（Biome）の設定
   - `screens/`: トップ画面と、フェーズごとの画面
   - `photo/`: 写真の選択・切り抜き・縮小
   - `api.ts`: Worker の API を呼ぶ
+  - `session.ts`: 参加者 ID とトークンを `sessionStorage` に、ルーム ID ごとに保存する
+  - `useRoomConnection.ts`: 部屋の WebSocket につなぎ（切れたらつなぎ直す）、サーバーから届く部屋の状態を返す
   - `dev/`: 開発サーバーでだけ出す、画面を直接切り替える道具
 - `apps/worker/src/` の主なファイル:
   - `index.ts`: Hono のルート（`/api/*`）
-  - `room.ts`: 部屋の Durable Object（`Room`）。WebSocket を Hibernation API で受け付ける
+  - `room.ts`: 部屋の Durable Object（`Room`）。参加者を SQLite に持ち、WebSocket を Hibernation API で受け付ける
+  - `roomState.ts`: 部屋の状態を、受け取る人ごとに作る（トークンなど、送らないものを除く）
   - `roomRegistry.ts`: 使用中のルーム ID の台帳の Durable Object（`RoomRegistry`、アプリ全体で 1 つ）。ルーム ID ごとに、部屋の Durable Object の ID（`newUniqueId` で毎回作る）を持つ
   - `roomConfig.ts`: 部屋の仮の設定（ルーム ID を予約しておく時間など）
 
@@ -265,9 +269,11 @@ API（いまあるもの）:
 | メソッドとパス | 内容 |
 | --- | --- |
 | `GET /api/health` | 動作確認用 |
-| `POST /api/rooms` | 部屋を作る。`{ roomId }`（先頭が 0 でない 6 桁）を返す |
+| `POST /api/rooms` | 部屋を作り、作った人をホストとして参加させる。本文は `{ name }`。`{ roomId, playerId, token }` を返す |
 | `GET /api/rooms/:roomId` | 部屋があるか確かめる。なければ 404 |
-| `GET /api/rooms/:roomId/ws` | 部屋の WebSocket につなぐ。メッセージは `packages/shared` の `ClientMessageSchema` / `ServerMessageSchema` |
+| `POST /api/rooms/:roomId/players` | 部屋に参加する。本文は `{ name }`。`{ roomId, playerId, token }` を返す。部屋がいっぱい・もう始まっているときは 409 |
+| `DELETE /api/rooms/:roomId/players/me` | 待機画面の「退出」。トークンは `Authorization: Bearer <token>` で送る |
+| `GET /api/rooms/:roomId/ws` | 部屋の WebSocket につなぐ。つないだら最初に `{ type: "hello", token }` を送る。メッセージは `packages/shared` の `ClientMessageSchema` / `ServerMessageSchema` |
 
 ### 作業のルール
 

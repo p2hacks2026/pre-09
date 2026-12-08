@@ -1,13 +1,24 @@
-import { type Phase, PhaseSchema } from "@repo/shared";
+import { type Phase, PhaseSchema, type RoomState } from "@repo/shared";
 import { PHASE_LABELS, PHASES } from "../phases";
 import type { Room } from "../room";
 
-/** トップ画面から直接フェーズを選んだときに使う、仮の部屋 */
+/** トップ画面から直接フェーズを選んだときに使う、仮の部屋。サーバーにはつながない */
 const DEV_ROOM: Room = {
   roomId: "123456",
-  playerName: "開発用",
-  isHost: true,
+  playerId: "dev-player",
+  token: "dev",
 };
+
+/** 仮の部屋の状態 */
+export const DEV_STATE: RoomState = {
+  roomId: DEV_ROOM.roomId,
+  phase: "lobby",
+  players: [
+    { id: DEV_ROOM.playerId, name: "開発用", isHost: true, connected: true },
+  ],
+};
+
+export const isDevRoom = (room: Room | null) => room === DEV_ROOM;
 
 type Props = {
   room: Room | null;
