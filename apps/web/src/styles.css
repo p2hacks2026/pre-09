@@ -32,8 +32,8 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family:
-    system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", Meiryo,
-    sans-serif;
+    "M PLUS Rounded 1c", system-ui, -apple-system, "Hiragino Sans",
+    "Yu Gothic UI", Meiryo, sans-serif;
   line-height: 1.55;
   -webkit-text-size-adjust: 100%;
 }
