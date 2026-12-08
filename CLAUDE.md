@@ -43,7 +43,7 @@ PC とスマホのどちらのブラウザでも使える Web アプリ。画面
 - **6 桁の数字のルーム ID で入る。** 1 人が「部屋を作る」を押すと、サーバーが 6 桁のルーム ID を発行し、その人の画面に出す。ほかの人は「参加する」でそのルーム ID を入れて、同じ部屋に入る。
 - ルーム ID はサーバーが決める。いま使われている部屋と重ならないルーム ID を選ぶので、ほかのグループと部屋が混ざらない。
 - ルーム ID は、作った人がほかの人に口で伝える。ルーム ID を人に伝える過程を必ず挟むことで、使う人どうしのコミュニケーションを生むため。
-- ルーム ID は 6 桁の数字の文字列として扱う（先頭が 0 でもよい。例: `012345`）。
+- ルーム ID は 6 桁の数字の文字列として扱う。先頭は 0 にしない（`100000`〜`999999`。例: `482915`）。
 - 部屋の情報はサーバー側で持つ。
 - QR コード、部屋ごとの URL、招待リンクは作らない。
 - **（仮・未確定）ゲームが始まったら（`lobby` が終わったら）、新しい人はその部屋に入れない。** 遊んでいる途中の部屋に、あとから人が混ざらないようにするため。チームで確定するまでの仮の決め事で、変わる可能性がある。
@@ -194,6 +194,20 @@ biome.json           リント・フォーマット（Biome）の設定
 - `packages/shared` はビルドせず、TypeScript のソース（`src/index.ts`）をそのまま export している。使う側は `import { ... } from "@repo/shared"` で読み込む。
 - パッケージ間の依存は `"@repo/shared": "workspace:*"` のように書く。
 - Worker は `/api/*` だけを処理する。それ以外のパスは `apps/web/dist` の静的ファイルを返し、見つからなければ `index.html` を返す（SPA）。
+- `apps/worker/src/` の主なファイル:
+  - `index.ts`: Hono のルート（`/api/*`）
+  - `room.ts`: 部屋の Durable Object（`Room`）。WebSocket を Hibernation API で受け付ける
+  - `roomRegistry.ts`: 使用中のルーム ID の台帳の Durable Object（`RoomRegistry`、アプリ全体で 1 つ）。ルーム ID ごとに、部屋の Durable Object の ID（`newUniqueId` で毎回作る）を持つ
+  - `roomConfig.ts`: 部屋の仮の設定（ルーム ID を予約しておく時間など）
+
+API（いまあるもの）:
+
+| メソッドとパス | 内容 |
+| --- | --- |
+| `GET /api/health` | 動作確認用 |
+| `POST /api/rooms` | 部屋を作る。`{ roomId }`（先頭が 0 でない 6 桁）を返す |
+| `GET /api/rooms/:roomId` | 部屋があるか確かめる。なければ 404 |
+| `GET /api/rooms/:roomId/ws` | 部屋の WebSocket につなぐ。メッセージは `packages/shared` の `ClientMessageSchema` / `ServerMessageSchema` |
 
 ### 作業のルール
 
