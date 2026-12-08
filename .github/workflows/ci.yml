@@ -33,6 +33,9 @@ jobs:
       - name: 型チェック
         run: pnpm typecheck
 
+      - name: テスト
+        run: pnpm test
+
       # biome ci はファイルを書き換えず、フォーマット・リント・import の並びをまとめて確かめる
       - name: リント・フォーマット
         run: pnpm exec biome ci
