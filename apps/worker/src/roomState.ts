@@ -1,4 +1,14 @@
-import type { Phase, PlayerId, RoomId, RoomState } from "@repo/shared";
+import type {
+  CommentId,
+  Mode,
+  Phase,
+  Photo,
+  PlayerId,
+  PostId,
+  RevealCursor,
+  RoomId,
+  RoomState,
+} from "@repo/shared";
 
 /** SQLite に保存している参加者。トークンを含むので、このままクライアントに送らない */
 export type PlayerRow = {
@@ -8,29 +18,170 @@ export type PlayerRow = {
   isHost: boolean;
 };
 
+/** 投稿（写真 1 枚と撮った理由）。並び順は、サーバーがばらばらにした順 */
+export type PostRow = {
+  id: PostId;
+  authorId: PlayerId;
+  reason: string;
+};
+
+/** コメント。並び順は、書かれた順 */
+export type CommentRow = {
+  id: CommentId;
+  postId: PostId;
+  authorId: PlayerId;
+  text: string;
+};
+
+/** reveal でいまどこまで開いたか（totalComments は roomStateFor が数える） */
+export type RevealProgress = Omit<RevealCursor, "totalComments">;
+
 /** 部屋の Durable Object が持っている、部屋の状態のもと */
 export type RoomData = {
   roomId: RoomId;
   phase: Phase;
+  mode: Mode;
   /** 参加した順 */
   players: PlayerRow[];
   /** いま WebSocket がつながっている参加者 */
   connectedIds: ReadonlySet<PlayerId>;
+  step: number;
+  deadline: number | null;
+  /** 撮った理由まで投稿し終えた投稿（写真だけの投稿は入れない）。並び順は見せる順 */
+  posts: PostRow[];
+  comments: CommentRow[];
+  /** commenting で、最後の写真で「次へ」を押した参加者 */
+  commentingDoneIds: ReadonlySet<PlayerId>;
+  /** reveal のときだけ入れる */
+  reveal: RevealProgress | null;
 };
 
 /**
- * viewerId の参加者に送る部屋の状態を作る。
- * トークンは誰にも送らない。撮った理由・コメント・投稿者を足すときは、ここで本人の分だけに絞る（CLAUDE.md の「判断の基準」）
+ * viewerId の参加者に送る部屋の状態を作る。CLAUDE.md の「判断の基準」の実装上のルールを、ここで守る。
+ * - トークンは誰にも送らない
+ * - 撮った理由と投稿者は、reveal でひっくり返すまで、投稿した本人以外に送らない
+ * - コメントは、reveal で開かれるまで、書いた本人以外に送らない
+ * - 自分の写真は、自分の commenting には出さない
  */
-export function roomStateFor(_viewerId: PlayerId, room: RoomData): RoomState {
+export function roomStateFor(viewerId: PlayerId, room: RoomData): RoomState {
+  const myPost = room.posts.find((p) => p.authorId === viewerId) ?? null;
   return {
     roomId: room.roomId,
     phase: room.phase,
+    mode: room.mode,
     players: room.players.map((p) => ({
       id: p.id,
       name: p.name,
       isHost: p.isHost,
       connected: room.connectedIds.has(p.id),
+      done: isDone(room, p.id),
     })),
+    step: room.step,
+    deadline: room.deadline,
+    myPost: myPost && { id: myPost.id, reason: myPost.reason },
+    photos: photosFor(viewerId, room),
+    myComments:
+      room.phase === "commenting"
+        ? Object.fromEntries(
+            room.comments
+              .filter((c) => c.authorId === viewerId)
+              .map((c) => [c.postId, c.text]),
+          )
+        : {},
+    reveal:
+      room.phase === "reveal" && room.reveal
+        ? {
+            ...room.reveal,
+            totalComments: commentsOf(
+              room,
+              room.posts[room.reveal.photoIndex]?.id,
+            ).length,
+          }
+        : null,
   };
+}
+
+function isDone(room: RoomData, playerId: PlayerId): boolean {
+  switch (room.phase) {
+    case "posting":
+      return room.posts.some((p) => p.authorId === playerId);
+    case "commenting":
+      return room.commentingDoneIds.has(playerId);
+    default:
+      return false;
+  }
+}
+
+function commentsOf(room: RoomData, postId: PostId | undefined) {
+  return room.comments.filter((c) => c.postId === postId);
+}
+
+/** 何も明かしていない写真。自分の写真なら、投稿者と撮った理由だけは入れる */
+function hiddenPhoto(viewerId: PlayerId, post: PostRow): Photo {
+  const mine = post.authorId === viewerId;
+  return {
+    id: post.id,
+    authorId: mine ? post.authorId : null,
+    reason: mine ? post.reason : null,
+    comments: [],
+  };
+}
+
+/** 開いたところまで明かした写真 */
+function revealedPhoto(
+  viewerId: PlayerId,
+  room: RoomData,
+  post: PostRow,
+  openedComments: number,
+  reasonRevealed: boolean,
+): Photo {
+  const photo = hiddenPhoto(viewerId, post);
+  return {
+    ...photo,
+    authorId: reasonRevealed ? post.authorId : photo.authorId,
+    reason: reasonRevealed ? post.reason : photo.reason,
+    comments: commentsOf(room, post.id)
+      .slice(0, openedComments)
+      .map((c) => ({ id: c.id, authorId: c.authorId, text: c.text })),
+  };
+}
+
+function photosFor(viewerId: PlayerId, room: RoomData): Photo[] {
+  switch (room.phase) {
+    case "lobby":
+    case "posting":
+      // ほかの人の写真は、commenting まで送らない
+      return [];
+    case "commenting":
+      return room.posts
+        .filter((p) => p.authorId !== viewerId)
+        .map((p) => hiddenPhoto(viewerId, p));
+    case "reveal": {
+      const cursor = room.reveal;
+      return room.posts.map((post, i) => {
+        if (!cursor || i > cursor.photoIndex)
+          return hiddenPhoto(viewerId, post);
+        if (i < cursor.photoIndex) {
+          return revealedPhoto(
+            viewerId,
+            room,
+            post,
+            Number.POSITIVE_INFINITY,
+            true,
+          );
+        }
+        return revealedPhoto(
+          viewerId,
+          room,
+          post,
+          cursor.openedComments,
+          cursor.reasonRevealed,
+        );
+      });
+    }
+    case "result":
+      return room.posts.map((post) =>
+        revealedPhoto(viewerId, room, post, Number.POSITIVE_INFINITY, true),
+      );
+  }
 }

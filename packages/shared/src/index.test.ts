@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ClientMessageSchema,
   COMMENT_MAX_LENGTH,
   CommentTextSchema,
   PLAYER_NAME_MAX_LENGTH,
@@ -52,5 +53,42 @@ describe.each([
 
   it("前後の空白は長さに数えない", () => {
     expect(schema.safeParse(` ${"あ".repeat(max)} `).success).toBe(true);
+  });
+});
+
+// 画面の入力欄は 30 文字を超えても打てて、送るボタンを止めているだけなので、
+// 30 文字の上限を最終的に守らせるのは、サーバーがこのスキーマでメッセージを確かめること（#38）
+describe("ClientMessageSchema", () => {
+  it.each([
+    ["コメント", { type: "comment", postId: "post-1", text: "いい写真" }],
+    ["撮った理由", { type: "post", reason: "夕焼けがきれいだった" }],
+    ["モード", { type: "setMode", mode: "icebreak" }],
+    ["ホストの次へ", { type: "advance", step: 3 }],
+    ["リアクション", { type: "reaction", kind: "sparkle" }],
+  ])("%s を受け付ける", (_, message) => {
+    expect(ClientMessageSchema.safeParse(message).success).toBe(true);
+  });
+
+  it.each([
+    [
+      "31 文字のコメント",
+      {
+        type: "comment",
+        postId: "post-1",
+        text: "あ".repeat(COMMENT_MAX_LENGTH + 1),
+      },
+    ],
+    ["空のコメント", { type: "comment", postId: "post-1", text: "  " }],
+    [
+      "31 文字の撮った理由",
+      { type: "post", reason: "あ".repeat(REASON_MAX_LENGTH + 1) },
+    ],
+    ["空の撮った理由", { type: "post", reason: "" }],
+    ["ないモード", { type: "setMode", mode: "hard" }],
+    ["負の step", { type: "advance", step: -1 }],
+    ["ないリアクション", { type: "reaction", kind: "fire" }],
+    ["ない種類のメッセージ", { type: "cheat" }],
+  ])("%s は受け付けない", (_, message) => {
+    expect(ClientMessageSchema.safeParse(message).success).toBe(false);
   });
 });

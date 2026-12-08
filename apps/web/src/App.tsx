@@ -128,6 +128,7 @@ function PhaseScreen({
             send({ type: "transferHost", playerId })
           }
           onKick={(playerId) => send({ type: "kick", playerId })}
+          onSetMode={(mode) => send({ type: "setMode", mode })}
         />
       );
     case "posting":
