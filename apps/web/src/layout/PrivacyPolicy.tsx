@@ -1,6 +1,7 @@
 import {
   COMMENT_MAX_LENGTH,
   PLAYER_NAME_MAX_LENGTH,
+  PROMPT_MAX_LENGTH,
   REASON_MAX_LENGTH,
 } from "@repo/shared";
 
@@ -46,6 +47,10 @@ export function PrivacyPolicy() {
             文字まで）。写真の一部分へのコメントでは、虫眼鏡を置いた場所
           </li>
           <li>
+            お題の出し方を「ホストが決める」にしたとき、ホストが書いたお題（
+            {PROMPT_MAX_LENGTH} 文字まで）
+          </li>
+          <li>
             部屋に戻るための情報（参加者 ID
             と、本人だけが知る合言葉にあたるトークン）。お使いのブラウザに保存します
           </li>
@@ -85,7 +90,7 @@ export function PrivacyPolicy() {
         <ul>
           <li>
             <strong>同じ部屋の参加者</strong>
-            ：名前とアバターは、部屋に入ったときから見えます。写真は、コメントの段階から見えます。撮った理由・誰が撮ったか・コメントは、「ひっくり返し」で開かれるまで、本人以外には送りません。
+            ：名前とアバターは、部屋に入ったときから見えます。ホストが書いたお題は、ゲームが始まってから見えます。写真は、コメントの段階から見えます。撮った理由・誰が撮ったか・コメントは、「ひっくり返し」で開かれるまで、本人以外には送りません。
           </li>
           <li>
             <strong>部屋の外の人</strong>

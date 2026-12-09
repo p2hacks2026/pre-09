@@ -1,4 +1,10 @@
-import { AVATAR_COUNT, type Mode, type PlayerId } from "@repo/shared";
+import {
+  AVATAR_COUNT,
+  MODE_PROMPTS,
+  type Mode,
+  type PlayerId,
+  type PromptStyle,
+} from "@repo/shared";
 import {
   COMMENTING_TIME_LIMIT_PER_PHOTO_MS,
   POSTING_TIME_LIMIT_MS,
@@ -87,4 +93,31 @@ export function pickAvatar(used: readonly number[]): number {
     if (!used.includes(i)) return i;
   }
   return 0;
+}
+
+/**
+ * ゲームのあいだのお題を決める（CLAUDE.md の「お題の出し方」）。始めたときと「もう一度」のときに使う。
+ * none なら null。host ならホストが書いたお題（空なら null）。
+ * random ならモードのお題の候補から 1 つ選ぶ。「もう一度」で選び直したことが分かるよう、
+ * 候補が 2 つ以上あれば、前のお題（previous）は除く。random はテストで差し替える
+ */
+export function pickPrompt(
+  mode: Mode,
+  style: PromptStyle,
+  customPrompt: string,
+  previous: string | null,
+  random = Math.random,
+): string | null {
+  switch (style) {
+    case "none":
+      return null;
+    case "host":
+      return customPrompt.trim() || null;
+    case "random": {
+      const candidates = MODE_PROMPTS[mode];
+      const others = candidates.filter((c) => c !== previous);
+      const pool = others.length > 0 ? others : candidates;
+      return pool[Math.floor(random() * pool.length)] ?? null;
+    }
+  }
 }

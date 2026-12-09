@@ -1,3 +1,4 @@
+import { MODE_PROMPTS } from "@repo/shared";
 import { describe, expect, it } from "vitest";
 import {
   commentingDeadline,
@@ -5,6 +6,7 @@ import {
   nextRevealProgress,
   photosToComment,
   pickAvatar,
+  pickPrompt,
   postingDeadline,
   shuffle,
 } from "./game";
@@ -143,5 +145,47 @@ describe("pickAvatar", () => {
 
   it("全部使われていたら 0 にする", () => {
     expect(pickAvatar([0, 1, 2, 3, 4, 5])).toBe(0);
+  });
+});
+
+describe("pickPrompt", () => {
+  it("なしなら、お題を出さない", () => {
+    expect(pickPrompt("icebreak", "none", "書いたお題", null)).toBeNull();
+  });
+
+  it("ホストが決めるなら、ホストが書いたお題を前後の空白を除いて使う", () => {
+    expect(pickPrompt("casual", "host", "  駅前の不便 ", null)).toBe(
+      "駅前の不便",
+    );
+  });
+
+  it("ホストが決めるで、お題が空（空白だけ）なら null", () => {
+    expect(pickPrompt("ideahack", "host", "   ", null)).toBeNull();
+  });
+
+  it("ランダムなら、モードのお題の候補から選ぶ（ホストが書いたお題は使わない）", () => {
+    const prompts = MODE_PROMPTS.icebreak;
+    expect(pickPrompt("icebreak", "random", "書いたお題", null, () => 0)).toBe(
+      prompts[0],
+    );
+    expect(pickPrompt("icebreak", "random", "", null, () => 0.999)).toBe(
+      prompts[prompts.length - 1],
+    );
+  });
+
+  it("ランダムで選び直すときは、前のお題を除く", () => {
+    const prompts = MODE_PROMPTS.casual;
+    const previous = prompts[0] ?? "";
+    for (let i = 0; i < 10; i++) {
+      const picked = pickPrompt("casual", "random", "", previous, () => i / 10);
+      expect(picked).not.toBe(previous);
+      expect(prompts).toContain(picked);
+    }
+  });
+
+  it("前のお題が候補にないとき（モードを変えたあとなど）は、全部の候補から選ぶ", () => {
+    expect(
+      pickPrompt("ideahack", "random", "", "ほかのモードのお題", () => 0),
+    ).toBe(MODE_PROMPTS.ideahack[0]);
   });
 });

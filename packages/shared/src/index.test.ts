@@ -4,8 +4,13 @@ import {
   ClientMessageSchema,
   COMMENT_MAX_LENGTH,
   CommentTextSchema,
+  CustomPromptSchema,
+  DEFAULT_PROMPT_STYLE,
+  MODE_PROMPTS,
+  ModeSchema,
   PLAYER_NAME_MAX_LENGTH,
   PlayerNameSchema,
+  PROMPT_MAX_LENGTH,
   REACTION_LIMIT_PER_SECOND,
   REASON_MAX_LENGTH,
   ReasonTextSchema,
@@ -77,6 +82,13 @@ describe("ClientMessageSchema", () => {
     ],
     ["撮った理由", { type: "post", reason: "夕焼けがきれいだった" }],
     ["モード", { type: "setMode", mode: "icebreak" }],
+    ["お題の出し方", { type: "setPromptStyle", style: "host" }],
+    ["ホストが書いたお題", { type: "setCustomPrompt", text: "駅前の不便" }],
+    ["書きかけで空のお題", { type: "setCustomPrompt", text: "" }],
+    [
+      "30 文字のお題",
+      { type: "setCustomPrompt", text: "あ".repeat(PROMPT_MAX_LENGTH) },
+    ],
     ["ホストの次へ", { type: "advance", step: 3 }],
     ["リアクション", { type: "reaction", kind: "sparkle" }],
     ["ルームに戻る", { type: "returnToLobby" }],
@@ -114,12 +126,47 @@ describe("ClientMessageSchema", () => {
     ],
     ["空の撮った理由", { type: "post", reason: "" }],
     ["ないモード", { type: "setMode", mode: "hard" }],
+    ["ないお題の出し方", { type: "setPromptStyle", style: "vote" }],
+    [
+      "31 文字のお題",
+      { type: "setCustomPrompt", text: "あ".repeat(PROMPT_MAX_LENGTH + 1) },
+    ],
     ["負の step", { type: "advance", step: -1 }],
     ["ないリアクション", { type: "reaction", kind: "fire" }],
     ["ない種類のメッセージ", { type: "cheat" }],
   ])("%s は受け付けない", (_, message) => {
     expect(ClientMessageSchema.safeParse(message).success).toBe(false);
   });
+});
+
+describe("お題", () => {
+  it("前後の空白を除き、除いたあとの長さで 30 文字までにする", () => {
+    const text = ` ${"あ".repeat(PROMPT_MAX_LENGTH)} `;
+    const result = ClientMessageSchema.parse({ type: "setCustomPrompt", text });
+    expect(result).toEqual({
+      type: "setCustomPrompt",
+      text: "あ".repeat(PROMPT_MAX_LENGTH),
+    });
+  });
+
+  it("モードごとのはじめの出し方は、カジュアル＝なし、アイスブレイク＝ランダム、アイデアハック＝ホストが決める", () => {
+    expect(DEFAULT_PROMPT_STYLE).toEqual({
+      casual: "none",
+      icebreak: "random",
+      ideahack: "host",
+    });
+  });
+
+  it.each(ModeSchema.options)(
+    "%s のお題の候補は、空でなく 30 文字まで",
+    (mode) => {
+      const prompts = MODE_PROMPTS[mode];
+      expect(prompts.length).toBeGreaterThan(0);
+      for (const prompt of prompts) {
+        expect(CustomPromptSchema.parse(prompt)).toBe(prompt);
+      }
+    },
+  );
 });
 
 const NOW = 1_000_000;

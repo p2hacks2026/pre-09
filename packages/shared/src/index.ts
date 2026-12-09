@@ -67,6 +67,54 @@ export const ModeSchema = z.enum(["casual", "icebreak", "ideahack"]);
 
 export type Mode = z.infer<typeof ModeSchema>;
 
+// ---- お題 ----
+
+/**
+ * お題の出し方（CLAUDE.md の「お題の出し方」）。
+ * none: お題を出さない / random: 始めたときにサーバーがモードのお題の候補から選ぶ / host: ホストが書く
+ */
+export const PromptStyleSchema = z.enum(["none", "random", "host"]);
+
+export type PromptStyle = z.infer<typeof PromptStyleSchema>;
+
+/** モードごとの、はじめのお題の出し方。ホストがモードを切り替えたら、これに戻す */
+export const DEFAULT_PROMPT_STYLE: Record<Mode, PromptStyle> = {
+  casual: "none",
+  icebreak: "random",
+  ideahack: "host",
+};
+
+/** ホストが書くお題の長さの上限 */
+export const PROMPT_MAX_LENGTH = 30;
+
+/** ホストが書くお題。前後の空白は除く。書きかけで空のこともあるので、空も受け付ける（空では始められない） */
+export const CustomPromptSchema = z.string().trim().max(PROMPT_MAX_LENGTH);
+
+/** モードごとの撮影のお題の候補（#57 で決めた文）。「ランダム」のとき、サーバーがここから 1 つ選ぶ */
+export const MODE_PROMPTS: Record<Mode, readonly string[]> = {
+  casual: [
+    "思わず二度見したもの",
+    "最近いちばん気になった色",
+    "ちょっと不思議な形",
+    "誰かに見せたくなった景色",
+    "身の回りの小さな発見",
+  ],
+  icebreak: [
+    "最近のお気に入り",
+    "毎日使っているもの",
+    "自分らしいと思うもの",
+    "最近ちょっとうれしかったこと",
+    "好きな場所",
+  ],
+  ideahack: [
+    "もっと便利にできそうなもの",
+    "使いにくいと感じるもの",
+    "別の使い方ができそうなもの",
+    "組み合わせると面白そうなもの",
+    "困っている人がいそうな場面",
+  ],
+};
+
 /** API がエラーのときのレスポンス */
 export const ErrorResponseSchema = z.object({ error: z.string() });
 
@@ -247,6 +295,15 @@ export const RoomStateSchema = z.object({
   roomId: RoomIdSchema,
   phase: PhaseSchema,
   mode: ModeSchema,
+  /** お題の出し方 */
+  promptStyle: PromptStyleSchema,
+  /**
+   * ホストが書いたお題。lobby のホストにだけ入れる（ほかの人には posting の prompt で初めて見せる）。
+   * ほかの人・ほかのフェーズでは null
+   */
+  customPrompt: z.string().nullable(),
+  /** ゲームのあいだのお題。始めたときにサーバーが決める。lobby と、お題を出さないときは null */
+  prompt: z.string().nullable(),
   /** 参加した順 */
   players: z.array(PlayerSchema),
   /**
@@ -291,6 +348,10 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("kick"), playerId: PlayerIdSchema }),
   // lobby: ホストがモードを選ぶ
   z.object({ type: z.literal("setMode"), mode: ModeSchema }),
+  // lobby: ホストがお題の出し方を選ぶ
+  z.object({ type: z.literal("setPromptStyle"), style: PromptStyleSchema }),
+  // lobby: ホストがお題を書く（書きかけで送ることもある）
+  z.object({ type: z.literal("setCustomPrompt"), text: CustomPromptSchema }),
   // lobby: ホストが「はじめる」を押す（posting に進む）
   z.object({ type: z.literal("start") }),
   // posting: 撮った理由を送って投稿を終える。写真は先に HTTP（POST /api/rooms/:roomId/photos）でアップロードしておく

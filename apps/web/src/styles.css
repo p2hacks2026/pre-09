@@ -783,6 +783,64 @@ button:focus-visible {
   text-align: center;
 }
 
+/* お題の出し方。モードの説明の下に、点線で区切って出す */
+.lobby-prompt {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+/* 「お題」と切り替えを 1 行に並べる。狭いときは折り返す */
+.lobby-prompt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lobby-prompt-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* 出し方が変わっても、高さを変えない（入力欄の高さにそろえる） */
+.lobby-prompt-body {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lobby-prompt-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* ホストが書くお題の入力欄。文字数は入力欄の右端の中に出す */
+.prompt-input {
+  position: relative;
+  width: 100%;
+}
+
+.prompt-input input[type="text"] {
+  height: 44px;
+  padding-right: 64px;
+}
+
+.prompt-input .char-count {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  margin: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
 .count {
   color: var(--muted);
   font-size: 12px;
@@ -1292,6 +1350,11 @@ button:focus-visible {
   white-space: nowrap;
 }
 
+/* 押せないとき（待機画面のお題の出し方を、ホスト以外が見るとき）。選んでいるほうの色はそのまま出す */
+.segmented:disabled label {
+  cursor: not-allowed;
+}
+
 .segmented input {
   position: absolute;
   opacity: 0;
@@ -1312,11 +1375,11 @@ button:focus-visible {
 
 /* マウスを乗せたら、色を少し暗くする（PC だけ） */
 @media (hover: hover) and (pointer: fine) {
-  .segmented label:not(:has(input:checked)):hover {
+  .segmented:not(:disabled) label:not(:has(input:checked)):hover {
     background-color: rgb(0 0 0 / 0.06);
   }
 
-  .segmented label:has(input:checked):hover {
+  .segmented:not(:disabled) label:has(input:checked):hover {
     filter: brightness(0.9);
   }
 }

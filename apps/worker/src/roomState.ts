@@ -6,6 +6,7 @@ import type {
   Photo,
   PlayerId,
   PostId,
+  PromptStyle,
   RevealCursor,
   RoomId,
   RoomState,
@@ -46,6 +47,11 @@ export type RoomData = {
   roomId: RoomId;
   phase: Phase;
   mode: Mode;
+  promptStyle: PromptStyle;
+  /** ホストが書いたお題。lobby のホストにだけ送る */
+  customPrompt: string;
+  /** ゲームのあいだのお題。始めたときに決める。お題を出さないときは null */
+  prompt: string | null;
   /** 参加した順 */
   players: PlayerRow[];
   /** いま WebSocket がつながっている参加者 */
@@ -67,13 +73,19 @@ export type RoomData = {
  * - 撮った理由と投稿者は、reveal でひっくり返すまで、投稿した本人以外に送らない
  * - コメントは、reveal で開かれるまで、書いた本人以外に送らない
  * - 自分の写真は、自分の commenting には出さない
+ * - ホストが書いたお題は、lobby ではホストにだけ送る（ほかの人には posting で初めて見せる）
  */
 export function roomStateFor(viewerId: PlayerId, room: RoomData): RoomState {
   const myPost = room.posts.find((p) => p.authorId === viewerId) ?? null;
+  const viewerIsHost = room.players.some((p) => p.id === viewerId && p.isHost);
   return {
     roomId: room.roomId,
     phase: room.phase,
     mode: room.mode,
+    promptStyle: room.promptStyle,
+    customPrompt:
+      room.phase === "lobby" && viewerIsHost ? room.customPrompt : null,
+    prompt: room.phase === "lobby" ? null : room.prompt,
     players: room.players.map((p) => ({
       id: p.id,
       name: p.name,

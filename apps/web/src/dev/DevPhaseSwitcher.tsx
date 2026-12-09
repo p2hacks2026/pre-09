@@ -1,4 +1,9 @@
-import { type Phase, PhaseSchema, type RoomState } from "@repo/shared";
+import {
+  MODE_PROMPTS,
+  type Phase,
+  PhaseSchema,
+  type RoomState,
+} from "@repo/shared";
 import { PHASE_LABELS, PHASES } from "../phases";
 import type { Room } from "../room";
 
@@ -14,6 +19,10 @@ export const DEV_STATE: RoomState = {
   roomId: DEV_ROOM.roomId,
   phase: "lobby",
   mode: "casual",
+  promptStyle: "none",
+  customPrompt: null,
+  // 投稿画面のお題の見た目を確かめられるよう、入れておく（待機画面では使わない）
+  prompt: MODE_PROMPTS.casual[0] ?? null,
   players: [
     {
       id: DEV_ROOM.playerId,

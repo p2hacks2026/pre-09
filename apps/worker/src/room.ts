@@ -5,12 +5,14 @@ import {
   ClientMessageSchema,
   CloseCode,
   type CommentPoint,
+  DEFAULT_PROMPT_STYLE,
   type JoinResponse,
   type Mode,
   type Phase,
   type PlayerId,
   type PlayerName,
   type PostId,
+  type PromptStyle,
   type ReactionKind,
   ROOM_CAPACITY,
   type RoomId,
@@ -24,6 +26,7 @@ import {
   nextRevealProgress,
   photosToComment,
   pickAvatar,
+  pickPrompt,
   postingDeadline,
   shuffle,
 } from "./game";
@@ -112,6 +115,11 @@ type RoomInfo = {
   roomId: RoomId;
   phase: Phase;
   mode: Mode;
+  promptStyle: PromptStyle;
+  /** ホストが書いたお題（書きかけのことも、空のこともある） */
+  customPrompt: string;
+  /** ゲームのあいだのお題。始めたときに決める。lobby と、お題を出さないときは null */
+  prompt: string | null;
   step: number;
   deadline: number | null;
   reveal: RevealProgress;
@@ -125,6 +133,9 @@ type RoomRow = {
   room_id: string;
   phase: string;
   mode: string;
+  prompt_style: string;
+  custom_prompt: string;
+  prompt: string | null;
   step: number;
   deadline: number | null;
   reveal_photo_index: number;
@@ -172,13 +183,18 @@ export class Room extends DurableObject<Env> {
       // 部屋は 1 行だけ。
       // step は部屋の状態が進んだ回数、deadline はいまのフェーズの締め切り（UNIX 時間のミリ秒。なければ NULL）、
       // reveal_* は reveal でいまどこまで開いたか。
-      // result_at と empty_since は後片付けの時刻を決めるのに使う（result になった時刻と、全員の接続が切れた時刻）
+      // result_at と empty_since は後片付けの時刻を決めるのに使う（result になった時刻と、全員の接続が切れた時刻）。
+      // prompt_style はお題の出し方（はじめはカジュアルの出し方の none）、custom_prompt はホストが書いたお題、
+      // prompt はゲームのあいだのお題（始めたときに決める。再接続しても同じお題を出すために保存する）
       sql.exec(
         `CREATE TABLE IF NOT EXISTS room (
           id INTEGER PRIMARY KEY CHECK (id = 1),
           room_id TEXT NOT NULL,
           phase TEXT NOT NULL,
           mode TEXT NOT NULL DEFAULT 'casual',
+          prompt_style TEXT NOT NULL DEFAULT 'none',
+          custom_prompt TEXT NOT NULL DEFAULT '',
+          prompt TEXT,
           step INTEGER NOT NULL DEFAULT 0,
           deadline INTEGER,
           reveal_photo_index INTEGER NOT NULL DEFAULT 0,
@@ -200,6 +216,19 @@ export class Room extends DurableObject<Env> {
       }
       addColumnIfMissing(sql, "room", "result_at", "INTEGER");
       addColumnIfMissing(sql, "room", "empty_since", "INTEGER");
+      addColumnIfMissing(
+        sql,
+        "room",
+        "prompt_style",
+        "TEXT NOT NULL DEFAULT 'none'",
+      );
+      addColumnIfMissing(
+        sql,
+        "room",
+        "custom_prompt",
+        "TEXT NOT NULL DEFAULT ''",
+      );
+      addColumnIfMissing(sql, "room", "prompt", "TEXT");
       // seq は参加した順
       ctx.storage.sql.exec(
         `CREATE TABLE IF NOT EXISTS players (
@@ -450,11 +479,13 @@ export class Room extends DurableObject<Env> {
       return;
     }
     switch (parsed.type) {
-      // 名前の変更・ホストの譲渡・キック・モードの切り替えは、待機画面でだけできる
+      // 名前の変更・ホストの譲渡・キック・モードとお題の切り替えは、待機画面でだけできる
       case "rename":
       case "transferHost":
       case "kick":
       case "setMode":
+      case "setPromptStyle":
+      case "setCustomPrompt":
         await this.lobbyAction(ws, sender, parsed);
         return;
       case "start":
@@ -497,6 +528,14 @@ export class Room extends DurableObject<Env> {
       send(ws, { type: "error", error: "ホストだけができます" });
       return;
     }
+    // 「ホストが決める」でお題が空なら始められない（画面でも「はじめる」を押せなくしている）
+    if (room.promptStyle === "host" && !room.customPrompt.trim()) {
+      send(ws, { type: "error", error: "お題を入れてください" });
+      return;
+    }
+    this.setPrompt(
+      pickPrompt(room.mode, room.promptStyle, room.customPrompt, null),
+    );
     this.setPhase("posting", postingDeadline(room.mode, Date.now()));
     await this.commit();
   }
@@ -647,6 +686,17 @@ export class Room extends DurableObject<Env> {
     this.ctx.storage.sql.exec("DELETE FROM posts");
     this.ctx.storage.sql.exec("DELETE FROM comments");
     this.ctx.storage.sql.exec("DELETE FROM commenting_done");
+    // 「もう一度」ならお題を決め直す（ランダムなら選び直す）。「ルームに戻る」なら、始めるときに決めるので消す
+    this.setPrompt(
+      to === "posting"
+        ? pickPrompt(
+            room.mode,
+            room.promptStyle,
+            room.customPrompt,
+            room.prompt,
+          )
+        : null,
+    );
     this.setPhase(
       to,
       to === "posting" ? postingDeadline(room.mode, Date.now()) : null,
@@ -797,6 +847,14 @@ export class Room extends DurableObject<Env> {
     );
   }
 
+  /** ゲームのあいだのお題を変える */
+  private setPrompt(prompt: string | null) {
+    this.ctx.storage.sql.exec(
+      "UPDATE room SET prompt = ? WHERE id = 1",
+      prompt,
+    );
+  }
+
   /** reveal でいまどこまで開いたかを変える。step を 1 つ進める */
   private setRevealProgress(progress: RevealProgress) {
     this.ctx.storage.sql.exec(
@@ -880,7 +938,15 @@ export class Room extends DurableObject<Env> {
     sender: PlayerRow,
     parsed: Extract<
       ClientMessage,
-      { type: "rename" | "transferHost" | "kick" | "setMode" }
+      {
+        type:
+          | "rename"
+          | "transferHost"
+          | "kick"
+          | "setMode"
+          | "setPromptStyle"
+          | "setCustomPrompt";
+      }
     >,
   ) {
     if (!this.inLobby()) {
@@ -893,10 +959,35 @@ export class Room extends DurableObject<Env> {
           send(ws, { type: "error", error: "ホストだけができます" });
           return;
         }
+        // お題の出し方は、そのモードのはじめの出し方に戻す。ホストが書いたお題は消さない
         this.ctx.storage.sql.exec(
-          "UPDATE room SET mode = ? WHERE id = 1",
+          "UPDATE room SET mode = ?, prompt_style = ? WHERE id = 1",
           parsed.mode,
+          DEFAULT_PROMPT_STYLE[parsed.mode],
         );
+        this.broadcastState();
+        return;
+      case "setPromptStyle":
+        if (!sender.isHost) {
+          send(ws, { type: "error", error: "ホストだけができます" });
+          return;
+        }
+        this.ctx.storage.sql.exec(
+          "UPDATE room SET prompt_style = ? WHERE id = 1",
+          parsed.style,
+        );
+        this.broadcastState();
+        return;
+      case "setCustomPrompt":
+        if (!sender.isHost) {
+          send(ws, { type: "error", error: "ホストだけができます" });
+          return;
+        }
+        this.ctx.storage.sql.exec(
+          "UPDATE room SET custom_prompt = ? WHERE id = 1",
+          parsed.text,
+        );
+        // ホストが書いたお題は lobby ではホストにしか入れない。ほかの人に届く状態は変わらない
         this.broadcastState();
         return;
       case "rename":
@@ -996,6 +1087,9 @@ export class Room extends DurableObject<Env> {
       roomId: room.roomId,
       phase: room.phase,
       mode: room.mode,
+      promptStyle: room.promptStyle,
+      customPrompt: room.customPrompt,
+      prompt: room.prompt,
       players: this.readPlayers(),
       connectedIds: new Set(sockets.map((s) => s.playerId)),
       step: room.step,
@@ -1048,7 +1142,7 @@ export class Room extends DurableObject<Env> {
   private readRoom(): RoomInfo | null {
     const row = this.ctx.storage.sql
       .exec<RoomRow>(
-        `SELECT room_id, phase, mode, step, deadline,
+        `SELECT room_id, phase, mode, prompt_style, custom_prompt, prompt, step, deadline,
            reveal_photo_index, reveal_opened, reveal_reason_revealed,
            result_at, empty_since
          FROM room WHERE id = 1`,
@@ -1059,6 +1153,9 @@ export class Room extends DurableObject<Env> {
           roomId: row.room_id,
           phase: row.phase as Phase,
           mode: row.mode as Mode,
+          promptStyle: row.prompt_style as PromptStyle,
+          customPrompt: row.custom_prompt,
+          prompt: row.prompt,
           step: row.step,
           deadline: row.deadline,
           reveal: {
