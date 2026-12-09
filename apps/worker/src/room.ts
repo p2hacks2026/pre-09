@@ -16,6 +16,7 @@ import {
   type ServerMessage,
   type SessionToken,
 } from "@repo/shared";
+import { cleanupTime, earliest, roomPhotoPrefix } from "./cleanup";
 import {
   commentingDeadline,
   hasTimeLimit,
@@ -112,6 +113,10 @@ type RoomInfo = {
   step: number;
   deadline: number | null;
   reveal: RevealProgress;
+  /** result になった時刻。result になるまでは null */
+  resultAt: number | null;
+  /** 部屋の全員の接続が切れた時刻。だれかがつながっていれば null */
+  emptySince: number | null;
 };
 
 type RoomRow = {
@@ -123,6 +128,8 @@ type RoomRow = {
   reveal_photo_index: number;
   reveal_opened: number;
   reveal_reason_revealed: number;
+  result_at: number | null;
+  empty_since: number | null;
 };
 type PlayerSqlRow = {
   id: string;
@@ -149,13 +156,20 @@ export class Room extends DurableObject<Env> {
    */
   private reactionHistory = new Map<PlayerId, number[]>();
 
+  /**
+   * 後片付けで部屋のデータを消したあとか。消したあとに届いた接続の終わりなどで、
+   * 消えたテーブルを読まないようにする。メモリから降りても、もう誰もこの部屋に来ないので困らない
+   */
+  private deleted = false;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       const sql = ctx.storage.sql;
       // 部屋は 1 行だけ。
       // step は部屋の状態が進んだ回数、deadline はいまのフェーズの締め切り（UNIX 時間のミリ秒。なければ NULL）、
-      // reveal_* は reveal でいまどこまで開いたか
+      // reveal_* は reveal でいまどこまで開いたか。
+      // result_at と empty_since は後片付けの時刻を決めるのに使う（result になった時刻と、全員の接続が切れた時刻）
       sql.exec(
         `CREATE TABLE IF NOT EXISTS room (
           id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -166,7 +180,9 @@ export class Room extends DurableObject<Env> {
           deadline INTEGER,
           reveal_photo_index INTEGER NOT NULL DEFAULT 0,
           reveal_opened INTEGER NOT NULL DEFAULT 0,
-          reveal_reason_revealed INTEGER NOT NULL DEFAULT 0
+          reveal_reason_revealed INTEGER NOT NULL DEFAULT 0,
+          result_at INTEGER,
+          empty_since INTEGER
         )`,
       );
       addColumnIfMissing(sql, "room", "mode", "TEXT NOT NULL DEFAULT 'casual'");
@@ -179,6 +195,8 @@ export class Room extends DurableObject<Env> {
       ]) {
         addColumnIfMissing(sql, "room", column, "INTEGER NOT NULL DEFAULT 0");
       }
+      addColumnIfMissing(sql, "room", "result_at", "INTEGER");
+      addColumnIfMissing(sql, "room", "empty_since", "INTEGER");
       // seq は参加した順
       ctx.storage.sql.exec(
         `CREATE TABLE IF NOT EXISTS players (
@@ -230,11 +248,15 @@ export class Room extends DurableObject<Env> {
   ): Promise<JoinResult> {
     const room = this.readRoom();
     if (!room) {
+      // 作った人が WebSocket でつながらないまま放っておかれても片付くよう、
+      // はじめは「全員の接続が切れている」ことにする
       this.ctx.storage.sql.exec(
-        "INSERT INTO room (id, room_id, phase) VALUES (1, ?, ?)",
+        "INSERT INTO room (id, room_id, phase, empty_since) VALUES (1, ?, ?, ?)",
         roomId,
         "lobby" satisfies Phase,
+        Date.now(),
       );
+      await this.syncAlarm();
     } else if (room.phase !== "lobby") {
       // ゲームが始まったら、新しい人は入れない（再接続はトークンでできる）
       return { ok: false, reason: "started" };
@@ -261,6 +283,7 @@ export class Room extends DurableObject<Env> {
     if (!player) return "invalid";
     if (!this.inLobby()) return "started";
     this.deletePlayer(player, CloseCode.InvalidSession, "退出しました");
+    await this.updateConnections();
     return "ok";
   }
 
@@ -347,7 +370,7 @@ export class Room extends DurableObject<Env> {
     return { ok: true, player };
   }
 
-  /** R2 の写真を消す。消せなくても、部屋の後片付け（#42）で部屋ごと消えるので、エラーにはしない */
+  /** R2 の写真を消す。消せなくても、部屋の後片付けで部屋ごと消えるので、エラーにはしない */
   private async deletePhotoObject(key: string) {
     try {
       await this.env.PHOTOS.delete(key);
@@ -377,6 +400,9 @@ export class Room extends DurableObject<Env> {
   // ---- WebSocket ----
 
   async fetch(request: Request): Promise<Response> {
+    if (this.deleted) {
+      return new Response("この部屋は見つかりません", { status: 404 });
+    }
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("WebSocket で接続してください", { status: 426 });
     }
@@ -389,13 +415,14 @@ export class Room extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    if (this.deleted) return;
     const parsed = parseClientMessage(message);
     if (!parsed) {
       send(ws, { type: "error", error: "メッセージの形が正しくありません" });
       return;
     }
     if (parsed.type === "hello") {
-      this.hello(ws, parsed.token);
+      await this.hello(ws, parsed.token);
       return;
     }
     // hello のあとのメッセージは、送った参加者が決まっている
@@ -410,7 +437,7 @@ export class Room extends DurableObject<Env> {
       case "transferHost":
       case "kick":
       case "setMode":
-        this.lobbyAction(ws, sender, parsed);
+        await this.lobbyAction(ws, sender, parsed);
         return;
       case "start":
         await this.start(ws, sender);
@@ -587,20 +614,69 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  /** フェーズの締め切り（制限時間）が来た */
+  /**
+   * Alarm が動いた。Alarm は 1 つしかないので、フェーズの締め切り（制限時間）と部屋の後片付けの、
+   * 近いほうの時刻に合わせてある。どちらの時刻が来たかは SQLite を見て決める
+   */
   async alarm() {
+    if (this.deleted) return;
     const room = this.readRoom();
-    if (!room || room.deadline === null) return;
-    // 締め切りより早く動いたら、締め切りに合わせ直す
-    if (Date.now() < room.deadline) {
-      await this.syncAlarm();
+    if (!room) return;
+    const now = Date.now();
+    const cleanupAt = cleanupTime(room.resultAt, room.emptySince);
+    if (cleanupAt !== null && cleanupAt <= now) {
+      await this.cleanup(room);
       return;
     }
-    // 終わっていない人がいても進む（写真なし・コメントなしとして扱う）
-    if (room.phase === "posting") this.enterCommenting(room);
-    else if (room.phase === "commenting") this.enterReveal();
-    else return;
-    await this.commit();
+    if (room.deadline !== null && room.deadline <= now) {
+      // 終わっていない人がいても進む（写真なし・コメントなしとして扱う）
+      if (room.phase === "posting") this.enterCommenting(room);
+      else if (room.phase === "commenting") this.enterReveal();
+      await this.commit();
+      return;
+    }
+    // どちらの時刻より早く動いたら、合わせ直す
+    await this.syncAlarm();
+  }
+
+  /**
+   * 部屋を片付ける（apps/worker/CLAUDE.md の「後片付け」）。
+   * R2 の写真を消し、ルーム ID を解放してから、部屋のデータを消し、最後に残っている接続を閉じる。
+   * 途中で失敗したら例外のまま返し、Alarm を自動でやり直してもらう（部屋のデータは最後に消すので、やり直せる）
+   */
+  private async cleanup(room: RoomInfo) {
+    const objectId = this.ctx.id.toString();
+    await this.deleteRoomPhotos(objectId);
+    await this.env.ROOM_REGISTRY.getByName("global").release(
+      room.roomId,
+      objectId,
+    );
+    // ここからはやり直さないので、このあとに届く接続やメッセージは受け付けない
+    this.deleted = true;
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        // 画面は InvalidSession で、部屋に戻れないことを知る
+        ws.close(CloseCode.InvalidSession, "部屋がなくなりました");
+      } catch {
+        // すでに閉じている
+      }
+    }
+  }
+
+  /** この部屋の写真を R2 からすべて消す。DB に残っていない写真（選び直しで消し損ねたもの）も、キーの頭で探して消す */
+  private async deleteRoomPhotos(objectId: string) {
+    const prefix = roomPhotoPrefix(objectId);
+    let cursor: string | undefined;
+    for (;;) {
+      const listed = await this.env.PHOTOS.list({ prefix, cursor });
+      const keys = listed.objects.map((o) => o.key);
+      // delete は 1 回に 1000 件まで。list も 1 回に 1000 件までしか返さない
+      if (keys.length > 0) await this.env.PHOTOS.delete(keys);
+      if (!listed.truncated) return;
+      cursor = listed.cursor;
+    }
   }
 
   /**
@@ -647,14 +723,16 @@ export class Room extends DurableObject<Env> {
     else this.setPhase("reveal", null);
   }
 
-  /** フェーズを変える。step を 1 つ進め、reveal の位置ははじめに戻す */
+  /** フェーズを変える。step を 1 つ進め、reveal の位置ははじめに戻す。result になったら、その時刻を残す */
   private setPhase(phase: Phase, deadline: number | null) {
     this.ctx.storage.sql.exec(
       `UPDATE room SET phase = ?, deadline = ?, step = step + 1,
-         reveal_photo_index = 0, reveal_opened = 0, reveal_reason_revealed = 0
+         reveal_photo_index = 0, reveal_opened = 0, reveal_reason_revealed = 0,
+         result_at = ?
        WHERE id = 1`,
       phase,
       deadline,
+      phase === "result" ? Date.now() : null,
     );
   }
 
@@ -677,13 +755,39 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * Alarm を、いまのフェーズの締め切りに合わせる。Alarm は 1 つしかないので、締め切りは SQLite の deadline を正とする。
-   * 部屋の後片付け（#42）で Alarm を使うときは、ここで近いほうの時刻に合わせる
+   * Alarm を、いまのフェーズの締め切りと部屋の後片付けの、近いほうの時刻に合わせる。
+   * Alarm は 1 つしかないので、時刻は SQLite（deadline・result_at・empty_since）を正とする
    */
   private async syncAlarm() {
-    const deadline = this.readRoom()?.deadline ?? null;
-    if (deadline === null) await this.ctx.storage.deleteAlarm();
-    else await this.ctx.storage.setAlarm(deadline);
+    const room = this.readRoom();
+    const at = room
+      ? earliest(room.deadline, cleanupTime(room.resultAt, room.emptySince))
+      : null;
+    if (at === null) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(at);
+  }
+
+  /**
+   * つながっている人が変わったあとに呼ぶ。全員の接続が切れたら、その時刻を残して後片付けの Alarm を合わせる。
+   * だれかがつながっていれば、時刻を消す。closing は閉じかけの接続で、つながっている人に数えない
+   */
+  private async updateConnections(closing?: WebSocket) {
+    const room = this.readRoom();
+    if (!room) return;
+    const anyoneConnected = this.connectedSockets(closing).length > 0;
+    if (anyoneConnected && room.emptySince !== null) {
+      this.ctx.storage.sql.exec(
+        "UPDATE room SET empty_since = NULL WHERE id = 1",
+      );
+    } else if (!anyoneConnected && room.emptySince === null) {
+      this.ctx.storage.sql.exec(
+        "UPDATE room SET empty_since = ? WHERE id = 1",
+        Date.now(),
+      );
+    } else {
+      return;
+    }
+    await this.syncAlarm();
   }
 
   /** 全員（切断中の人も含む）が、写真と撮った理由を投稿し終えたか */
@@ -710,7 +814,7 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 待機画面でだけできる操作 */
-  private lobbyAction(
+  private async lobbyAction(
     ws: WebSocket,
     sender: PlayerRow,
     parsed: Extract<
@@ -756,6 +860,7 @@ export class Room extends DurableObject<Env> {
         const target = this.hostActionTarget(ws, sender, parsed.playerId);
         if (!target) return;
         this.deletePlayer(target, CloseCode.Kicked, "部屋から外されました");
+        await this.updateConnections();
         return;
       }
     }
@@ -788,16 +893,20 @@ export class Room extends DurableObject<Env> {
     } catch {
       // すでに閉じている
     }
+    if (this.deleted) return;
     // 切れた人を「切断中」にして、ほかの人に知らせる
     this.broadcastState(ws);
+    await this.updateConnections(ws);
   }
 
   async webSocketError(ws: WebSocket) {
+    if (this.deleted) return;
     this.broadcastState(ws);
+    await this.updateConnections(ws);
   }
 
   /** トークンで参加者を見分け、この接続をその参加者のものにする（再接続も同じ） */
-  private hello(ws: WebSocket, token: SessionToken) {
+  private async hello(ws: WebSocket, token: SessionToken) {
     const player = this.findPlayerByToken(token);
     if (!player) {
       ws.close(CloseCode.InvalidSession, "この部屋の参加者ではありません");
@@ -811,6 +920,7 @@ export class Room extends DurableObject<Env> {
     }
     ws.serializeAttachment({ playerId: player.id } satisfies Attachment);
     this.broadcastState();
+    await this.updateConnections();
   }
 
   /**
@@ -820,11 +930,7 @@ export class Room extends DurableObject<Env> {
   private broadcastState(closing?: WebSocket) {
     const room = this.readRoom();
     if (!room) return;
-    const sockets = this.ctx.getWebSockets().flatMap((ws) => {
-      if (ws === closing) return [];
-      const attachment = attachmentOf(ws);
-      return attachment ? [{ ws, playerId: attachment.playerId }] : [];
-    });
+    const sockets = this.connectedSockets(closing);
     const data: RoomData = {
       roomId: room.roomId,
       phase: room.phase,
@@ -848,6 +954,23 @@ export class Room extends DurableObject<Env> {
     }
   }
 
+  /**
+   * 参加者が決まっている（hello を済ませた）接続。closing は閉じかけの接続で、入れない。
+   * 退出・キックで閉じた接続もまだ残っていることがあるので、参加者がいなくなった接続も入れない
+   */
+  private connectedSockets(
+    closing?: WebSocket,
+  ): { ws: WebSocket; playerId: PlayerId }[] {
+    const playerIds = new Set(this.readPlayers().map((p) => p.id));
+    return this.ctx.getWebSockets().flatMap((ws) => {
+      if (ws === closing) return [];
+      const attachment = attachmentOf(ws);
+      return attachment && playerIds.has(attachment.playerId)
+        ? [{ ws, playerId: attachment.playerId }]
+        : [];
+    });
+  }
+
   // ---- SQLite ----
 
   private inLobby(): boolean {
@@ -865,7 +988,8 @@ export class Room extends DurableObject<Env> {
     const row = this.ctx.storage.sql
       .exec<RoomRow>(
         `SELECT room_id, phase, mode, step, deadline,
-           reveal_photo_index, reveal_opened, reveal_reason_revealed
+           reveal_photo_index, reveal_opened, reveal_reason_revealed,
+           result_at, empty_since
          FROM room WHERE id = 1`,
       )
       .toArray()[0];
@@ -881,6 +1005,8 @@ export class Room extends DurableObject<Env> {
             openedComments: row.reveal_opened,
             reasonRevealed: row.reveal_reason_revealed === 1,
           },
+          resultAt: row.result_at,
+          emptySince: row.empty_since,
         }
       : null;
   }

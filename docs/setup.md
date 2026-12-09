@@ -115,6 +115,8 @@ API トークンの作成と登録は、人にやってもらう（Claude Code �
 
 確認: `main` に PR がマージされたあと、GitHub の「Actions」で `deploy` が成功している。
 
+`deploy` は、Worker のデプロイのあとに R2 のライフサイクルのルール（`apps/worker/r2-lifecycle.json`）も設定する。そのため、API トークンには R2 を編集する権限（Workers R2 Storage: Edit）も要る。テンプレート「Edit Cloudflare Workers」には入っている。「R2 のライフサイクルのルールを設定する」の手順だけが権限のエラーで失敗したら、トークンの権限を確かめる。
+
 ## この手順書の更新
 
 開発サーバーのコマンドや確認用のエンドポイントを変えたら、手順 5 も直す。pnpm の固定バージョンを変えたときは、`package.json` の `packageManager` と `CLAUDE.md` の「技術スタック」をそろえる。Node.js の版を変えるときは `.node-version` だけを直す（CI もそこから読む）。動く最低の版（いまは 22.12）が変わったら、手順 1 も直す。

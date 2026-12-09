@@ -1,8 +1,8 @@
 // 部屋の仮の設定。CLAUDE.md の「部屋の設計」で未決の項目（Issue #36）。決まったらここを直す。
 
 /**
- * 仮: ルーム ID を予約しておく時間。これを過ぎたルーム ID は、ほかの部屋に使い回せる。
- * 部屋が終わったときにルーム ID を解放する処理（Issue #42）ができるまでの、仮の決め方。
+ * ルーム ID を予約しておく時間。これを過ぎたルーム ID は、ほかの部屋に使い回せる。
+ * ふだんは部屋の後片付けでルーム ID を解放するので、これは後片付けが動かなかったときの保険。
  */
 export const ROOM_ID_RESERVATION_MS = 24 * 60 * 60 * 1000;
 
@@ -17,3 +17,11 @@ export const POSTING_TIME_LIMIT_MS = 3 * 60 * 1000;
 
 /** commenting の制限時間の、写真 1 枚あたりの時間 */
 export const COMMENTING_TIME_LIMIT_PER_PHOTO_MS = 60 * 1000;
+
+// 部屋の後片付け（apps/worker/CLAUDE.md の「後片付け」）
+
+/** result になってから、部屋を片付けるまでの時間 */
+export const RESULT_CLEANUP_DELAY_MS = 60 * 60 * 1000;
+
+/** 部屋の全員の接続が切れてから、部屋を片付けるまでの時間 */
+export const EMPTY_ROOM_CLEANUP_DELAY_MS = 30 * 60 * 1000;
