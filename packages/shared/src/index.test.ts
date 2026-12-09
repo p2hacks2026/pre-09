@@ -62,11 +62,25 @@ describe.each([
 // 30 文字の上限を最終的に守らせるのは、サーバーがこのスキーマでメッセージを確かめること（#38）
 describe("ClientMessageSchema", () => {
   it.each([
-    ["コメント", { type: "comment", postId: "post-1", text: "いい写真" }],
+    [
+      "写真全体へのコメント",
+      { type: "comment", postId: "post-1", text: "いい写真", point: null },
+    ],
+    [
+      "写真の一部分へのコメント",
+      {
+        type: "comment",
+        postId: "post-1",
+        text: "ここが好き",
+        point: { x: 0, y: 1 },
+      },
+    ],
     ["撮った理由", { type: "post", reason: "夕焼けがきれいだった" }],
     ["モード", { type: "setMode", mode: "icebreak" }],
     ["ホストの次へ", { type: "advance", step: 3 }],
     ["リアクション", { type: "reaction", kind: "sparkle" }],
+    ["ルームに戻る", { type: "returnToLobby" }],
+    ["もう一度", { type: "playAgain" }],
   ])("%s を受け付ける", (_, message) => {
     expect(ClientMessageSchema.safeParse(message).success).toBe(true);
   });
@@ -78,9 +92,22 @@ describe("ClientMessageSchema", () => {
         type: "comment",
         postId: "post-1",
         text: "あ".repeat(COMMENT_MAX_LENGTH + 1),
+        point: null,
       },
     ],
-    ["空のコメント", { type: "comment", postId: "post-1", text: "  " }],
+    [
+      "空のコメント",
+      { type: "comment", postId: "post-1", text: "  ", point: null },
+    ],
+    [
+      "写真の外に置いた虫眼鏡",
+      {
+        type: "comment",
+        postId: "post-1",
+        text: "ここ",
+        point: { x: 1.2, y: 0.5 },
+      },
+    ],
     [
       "31 文字の撮った理由",
       { type: "post", reason: "あ".repeat(REASON_MAX_LENGTH + 1) },

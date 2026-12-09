@@ -53,13 +53,13 @@
   }
 }
 
-/* アプリの列（最大 1040px）に合わせて重ねる。押したり読んだりの邪魔をしないよう、操作は下に通す */
+/* アプリの列（最大 --app-max）に合わせて重ねる。押したり読んだりの邪魔をしないよう、操作は下に通す */
 .reaction-layer {
   position: fixed;
   top: 0;
   bottom: 0;
   left: 50%;
-  width: min(100%, 1040px);
+  width: min(100%, var(--app-max));
   transform: translateX(-50%);
   overflow: hidden;
   pointer-events: none;

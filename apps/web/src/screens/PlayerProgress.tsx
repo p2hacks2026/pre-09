@@ -1,11 +1,12 @@
 import type { Player, PlayerId } from "@repo/shared";
 import { CircleCheck, Unplug } from "lucide-react";
+import { Avatar } from "../avatar/Avatar";
 
 type Props = {
   players: Player[];
   /** 自分の参加者 ID */
   me: PlayerId;
-  /** 終わった人に出す言葉（「投稿ずみ」など） */
+  /** 終わった人に出す言葉（「投稿済み」など） */
   doneLabel: string;
   /** まだの人に出す言葉（「考え中…」など） */
   workingLabel: string;
@@ -22,9 +23,7 @@ export function PlayerProgress({
     <ul className="progress-list">
       {players.map((p) => (
         <li key={p.id} className="progress-item">
-          <span className="avatar" aria-hidden="true">
-            {p.name.slice(0, 1)}
-          </span>
+          <Avatar index={p.avatar} />
           <span className="member-name">
             {p.name}
             {p.id === me && "（あなた）"}

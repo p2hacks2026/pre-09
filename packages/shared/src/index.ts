@@ -24,6 +24,12 @@ export type RoomResponse = z.infer<typeof RoomResponseSchema>;
 /** 1 部屋に入れる人数の上限（ホストを含む） */
 export const ROOM_CAPACITY = 6;
 
+/**
+ * アバターのイラストの数（apps/web/src/assets/avatars の 01〜06）。
+ * 同じ部屋で重ならないよう、参加したときにサーバーが空いているものを選ぶので、定員と同じ数にしておく
+ */
+export const AVATAR_COUNT = ROOM_CAPACITY;
+
 /** 仮: 名前の長さの上限 */
 export const PLAYER_NAME_MAX_LENGTH = 10;
 
@@ -97,6 +103,12 @@ export const PlayerSchema = z.object({
   id: PlayerIdSchema,
   name: z.string(),
   isHost: z.boolean(),
+  /** アバターのイラストの番号（0 から AVATAR_COUNT - 1）。同じ部屋の中では重ならない */
+  avatar: z
+    .number()
+    .int()
+    .min(0)
+    .max(AVATAR_COUNT - 1),
   /** WebSocket がつながっているか。切れていても参加者は消さず「切断中」にする */
   connected: z.boolean(),
   /**
@@ -137,12 +149,25 @@ export const CommentIdSchema = z.string().min(1).max(64);
 
 export type CommentId = z.infer<typeof CommentIdSchema>;
 
+/**
+ * 写真の一部分へのコメントで、虫眼鏡を置いた場所。写真の左上を (0, 0)、右下を (1, 1) とした割合。
+ * 写真全体へのコメントでは null
+ */
+export const CommentPointSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+});
+
+export type CommentPoint = z.infer<typeof CommentPointSchema>;
+
 /** reveal で開かれたコメント */
 export const RevealedCommentSchema = z.object({
   id: CommentIdSchema,
   /** 仮: コメントを書いた人。開かれたら、書いた人も見せる */
   authorId: PlayerIdSchema,
   text: z.string(),
+  /** 写真の一部分へのコメントなら、虫眼鏡を置いた場所。写真全体へのコメントなら null */
+  point: CommentPointSchema.nullable(),
 });
 
 export type RevealedComment = z.infer<typeof RevealedCommentSchema>;
@@ -242,7 +267,10 @@ export const RoomStateSchema = z.object({
    */
   photos: z.array(PhotoSchema),
   /** commenting で、自分が書いたコメント（写真の ID ごと）。ほかの人のコメントは入れない */
-  myComments: z.record(PostIdSchema, z.string()),
+  myComments: z.record(
+    PostIdSchema,
+    z.object({ text: z.string(), point: CommentPointSchema.nullable() }),
+  ),
   /** reveal でいまどこまで開いたか。reveal のときだけ入れる */
   reveal: RevealCursorSchema.nullable(),
 });
@@ -267,11 +295,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("start") }),
   // posting: 撮った理由を送って投稿を終える。写真は先に HTTP（POST /api/rooms/:roomId/photos）でアップロードしておく
   z.object({ type: z.literal("post"), reason: ReasonTextSchema }),
-  // commenting: 写真にコメントを書く（同じ写真にもう一度送ると書き直す）。書かずに「次へ」を押した写真には送らない
+  // commenting: 写真にコメントを書く（同じ写真にもう一度送ると書き直す）。書かずに「次へ」を押した写真には送らない。
+  // point は、写真の一部分へのコメントなら虫眼鏡を置いた場所、写真全体へのコメントなら null
   z.object({
     type: z.literal("comment"),
     postId: PostIdSchema,
     text: CommentTextSchema,
+    point: CommentPointSchema.nullable(),
   }),
   // commenting: 最後の写真で「次へ」を押した
   z.object({ type: z.literal("finishCommenting") }),
@@ -284,6 +314,10 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   }),
   // reveal: リアクションを送る
   z.object({ type: z.literal("reaction"), kind: ReactionKindSchema }),
+  // result: ホストが「ルームに戻る」（lobby に戻る）か「もう一度」（同じ参加者・モードで posting から）を選ぶ。
+  // どちらでも、前のゲームの写真・撮った理由・コメントは消す
+  z.object({ type: z.literal("returnToLobby") }),
+  z.object({ type: z.literal("playAgain") }),
 ]);
 
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;

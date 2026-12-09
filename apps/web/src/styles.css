@@ -1,18 +1,40 @@
 /* 全画面で使う見た目。フォントや画像は外部の CDN から読み込まない（Discord Activity で使えないため）。 */
 
+/*
+ * 色の役割（5 色）
+ * - オレンジ #F98F1F（--accent）: 主なボタン・いまのフェーズ・強調する枠。オレンジの上の文字は白（--on-accent）にし、
+ *   紺は使わない（青とオレンジは反対の色どうしで、ちらついて読みにくいため）。
+ *   オレンジは文字の色には使わない（明るい背景の上では読みにくいため）
+ * - 紺 #0B206F（--ink）: 文字・見出し
+ * - 青緑 #137A8B（--teal）: 終わったこと（投稿済み など）・ホスト・撮った理由・フォーカスの枠
+ * - 灰 #616264（--muted）: 補足の文字
+ * - 赤茶 #A63211（--error）: エラー・注意（文字数の超過・残りわずか・キック）
+ */
 :root {
   --bg: #f6f4ef;
   --surface: #ffffff;
-  --ink: #1f1d1a;
-  --muted: #6b665e;
-  --line: #e4dfd5;
-  --accent: #e8590c;
-  --accent-soft: #fff0e6;
-  --error: #c92a2a;
+  --ink: #0b206f;
+  --muted: #616264;
+  --line: #e2e0da;
+  --accent: #f98f1f;
+  --accent-soft: #fef0df;
+  --on-accent: #ffffff;
+  --teal: #137a8b;
+  --teal-soft: #e3f1f3;
+  --error: #a63211;
   --photo-bg: #ebe7df;
   --radius: 14px;
+  /* 画面の幅の上限と、左右の余白。PC の幅では下の @media で広げる */
+  --app-max: 1280px;
+  --side: 12px;
   /* ライトテーマ基調。OS が暗い色の設定でも、明るい色で出す */
   color-scheme: light;
+}
+
+@media (min-width: 760px) {
+  :root {
+    --side: 24px;
+  }
 }
 
 *,
@@ -66,9 +88,9 @@ select {
 .app-header {
   flex: none;
   width: 100%;
-  max-width: 1040px;
+  max-width: var(--app-max);
   margin: 0 auto;
-  padding: 8px 16px 0;
+  padding: 8px var(--side) 0;
 }
 
 .app-header-row {
@@ -78,10 +100,12 @@ select {
   gap: 8px;
 }
 
+/* ヘッダーのロゴ（画像は src/assets/logo.webp。縦横比 5:2） */
 .logo {
+  display: block;
   margin-right: auto;
-  font-weight: 900;
-  font-size: 16px;
+  width: auto;
+  height: 28px;
 }
 
 .room-label {
@@ -91,7 +115,7 @@ select {
 
 .steps {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   list-style: none;
   padding: 0;
@@ -110,13 +134,13 @@ select {
 }
 
 .steps li.done {
-  border-color: var(--ink);
-  color: var(--ink);
+  border-color: var(--teal);
+  color: var(--teal);
 }
 
 .steps li.now {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--ink);
   font-weight: 700;
 }
 
@@ -124,7 +148,7 @@ select {
   flex: 1;
   min-height: 0;
   width: 100%;
-  max-width: 1040px;
+  max-width: var(--app-max);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -139,7 +163,9 @@ select {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 16px;
+  /* 中の部品が、中身の幅（cqw）を使えるようにする（写真の枠の高さの上限など） */
+  container-type: inline-size;
+  padding: 12px var(--side);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -150,7 +176,7 @@ select {
   flex: none;
   display: flex;
   gap: 10px;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  padding: 10px var(--side) calc(10px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: var(--bg);
 }
@@ -158,7 +184,7 @@ select {
 /* ---- 部品 ---- */
 
 h1 {
-  font-size: 19px;
+  font-size: 16px;
   line-height: 1.35;
   margin: 0;
 }
@@ -298,7 +324,7 @@ input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--teal);
   outline-offset: 2px;
 }
 
@@ -311,20 +337,30 @@ button:focus-visible {
   border: 0;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 700;
   cursor: pointer;
 }
 
 .btn:disabled {
-  opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* 色の付いたボタンが押せないとき。「ホストが始めるのを待っています」のような案内にも使うので、
+   薄くはせず（白い文字が読めなくなるため）、薄いオレンジの上に灰色の文字で出す */
+.btn:disabled:where(:not(.ghost)) {
+  background: var(--accent-soft);
+  color: var(--muted);
 }
 
 .btn.ghost {
   background: transparent;
   color: var(--ink);
   border: 1px solid var(--line);
+}
+
+.btn.ghost:disabled {
+  opacity: 0.4;
 }
 
 /* ボタンにマウスを乗せたら、色を少し暗くする（ボタンを足したら、ここか、そのボタンの CSS に必ず足す）。
@@ -554,7 +590,7 @@ button:focus-visible {
   border: 0;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   cursor: pointer;
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
 }
@@ -643,7 +679,7 @@ button:focus-visible {
   flex: none;
   width: 22px;
   height: 22px;
-  color: var(--accent);
+  color: var(--teal);
 }
 
 /* PC では「？」ボタンを画面の高さに合わせて大きくする */
@@ -799,25 +835,22 @@ button:focus-visible {
   white-space: nowrap;
 }
 
+/* 参加者のアバター（src/avatar/Avatar.tsx。まわりが透明なイラスト） */
 .avatar {
   flex: none;
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
+  display: block;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  user-select: none;
 }
 
 .badge {
   flex: none;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--teal-soft);
+  color: var(--teal);
   font-size: 11px;
   font-weight: 700;
 }
@@ -902,6 +935,7 @@ button:focus-visible {
 /* 取り消せない操作（キックなど）。赤で、点滅はさせない */
 .btn.danger {
   background: var(--error);
+  color: #fff;
 }
 
 .btn.ghost.danger {
@@ -984,7 +1018,7 @@ button:focus-visible {
 }
 
 .modal-title {
-  font-size: 17px;
+  font-size: 16px;
   margin: 0;
 }
 
@@ -1012,7 +1046,7 @@ button:focus-visible {
 }
 
 .confirm-title {
-  font-size: 17px;
+  font-size: 16px;
   margin: 0;
 }
 
@@ -1064,8 +1098,8 @@ button:focus-visible {
 /* 残りが少なくなったら色を変える（点滅はさせない） */
 .countdown.soon,
 .countdown.soon .countdown-time {
-  color: var(--accent);
-  border-color: var(--accent);
+  color: var(--error);
+  border-color: var(--error);
 }
 
 /* 「1 / 3 枚目」などの数 */
@@ -1089,19 +1123,167 @@ button:focus-visible {
   margin: 0;
 }
 
-/* 部屋の写真（RoomPhoto）。切り取らず、全体が見えるように出す */
+/* 部屋の写真（RoomPhoto）。切り取らず、全体が見えるように出す。
+   枠の大きさ（cqw・cqh）を中の箱が使えるよう、枠をコンテナにする */
 .room-photo {
   flex: none;
   width: 100%;
   height: 38dvh;
-  /* ひっくり返しで写真を小さくするときは、ゆっくり縮める */
-  transition: height 0.6s ease-in-out;
+  /* 高さを変えるときは動かさない。ゆっくり縮めると、縮むあいだだけ中身があふれ、スクロールバーが一瞬出るため */
   background: var(--photo-bg);
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  container-type: size;
+}
+
+/* 写真の絵とぴったり同じ大きさの箱。枠に収まる一番大きな大きさにする（--ratio は写真の 幅 / 高さ） */
+.room-photo-box {
+  position: relative;
+  flex: none;
+  width: min(100cqw, 100cqh * var(--ratio, 1));
+  aspect-ratio: var(--ratio, 1);
+}
+
+/* 投稿・コメントの写真。画面の高さに余裕があれば下に広げる。ただし、縦は横の 16/9 倍まで */
+.room-photo.fill {
+  flex: 1 0 0;
+  height: auto;
+  min-height: 34dvh;
+  max-height: calc(100cqw * 16 / 9);
+}
+
+/* 写真を押して虫眼鏡を置くときの、写真の上に重ねる透明なボタン */
+.room-photo-pick {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+/* 虫眼鏡を置く前の案内。写真の下のほうに出す */
+.pick-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgb(11 32 111 / 0.8);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 写真の上の虫眼鏡（photo/Magnifier.tsx）。レンズの中心（アイコンの 11/24）を、置いた場所に合わせる */
+.magnifier {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  transform: translate(-45.83%, -45.83%);
+  color: var(--ink);
+  pointer-events: none;
+  /* どんな写真の上でも見えるよう、白いふちを付ける */
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #fff)
+    drop-shadow(0 1px 3px rgb(0 0 0 / 0.35));
+}
+
+.magnifier-icon {
+  display: block;
+}
+
+/* 柄の先に、書いた人のアバターを小さく出す */
+.magnifier-avatar {
+  position: absolute;
+  right: -12px;
+  bottom: -12px;
+  width: 20px;
+  height: 20px;
+}
+
+/* 薄いところから出す（位置に transform を使っているものは、こちらを使う） */
+.appear-fade {
+  animation: fade-in 0.6s ease-out both;
+}
+
+/* コメント画面: 「1 / 3 枚目」と、写真全体／一部分の切り替え */
+.comment-target-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* 2 つから 1 つを選ぶ切り替え（中身は radio）。選んでいるほうをオレンジにする */
+.segmented {
+  display: inline-flex;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  min-width: 0;
+}
+
+.segmented label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.segmented label:has(input:checked) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+
+/* マウスを乗せたら、色を少し暗くする（PC だけ） */
+@media (hover: hover) and (pointer: fine) {
+  .segmented label:not(:has(input:checked)):hover {
+    background-color: rgb(0 0 0 / 0.06);
+  }
+
+  .segmented label:has(input:checked):hover {
+    filter: brightness(0.9);
+  }
+}
+
+/* コメントの「一部分」のしるし */
+.comment-pointed {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  color: var(--teal);
+  font-weight: 700;
 }
 
 .room-photo.small {
@@ -1118,9 +1300,10 @@ button:focus-visible {
 
 .room-photo-image {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+  user-select: none;
 }
 
 .room-photo-message {
@@ -1159,7 +1342,7 @@ button:focus-visible {
 }
 
 .progress-status.done {
-  color: var(--accent);
+  color: var(--teal);
   font-weight: 700;
 }
 
@@ -1216,19 +1399,21 @@ button:focus-visible {
 
 /* いま開いたコメント。大きく出す */
 .comment.big {
-  padding: 14px 16px;
-  font-size: 18px;
+  padding: 12px 14px;
+  font-size: 16px;
   font-weight: 700;
   border-color: var(--accent);
 }
 
 .comment.big .avatar {
-  width: 32px;
-  height: 32px;
-  font-size: 14px;
+  width: 36px;
+  height: 36px;
 }
 
-/* ふわっと出す（下から少し上がりながら、薄いところから濃くなる）。点滅はさせない */
+/*
+ * ふわっと出す（少し小さいところから、薄いところから濃くなる）。点滅はさせない。
+ * 下にずらすと、ずれたぶんだけ中身があふれてスクロールバーが一瞬出るので、元の大きさより大きくしない
+ */
 .appear {
   animation: appear 0.6s ease-out both;
 }
@@ -1236,7 +1421,7 @@ button:focus-visible {
 @keyframes appear {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: scale(0.97);
   }
   to {
     opacity: 1;
@@ -1252,7 +1437,7 @@ button:focus-visible {
 /* 撮った理由のカード。ひっくり返すと、ゆっくり回って裏が出る */
 .flip {
   flex: none;
-  perspective: 900px;
+  perspective: 1200px;
 }
 
 .flip-inner {
@@ -1261,8 +1446,9 @@ button:focus-visible {
   transform-style: preserve-3d;
 }
 
+/* 縦（上下）にひっくり返す。横に回すと、カードが左右にはみ出して、横のスクロールバーが一瞬出るため */
 .flip.flipped .flip-inner {
-  transform: rotateY(180deg);
+  transform: rotateX(180deg);
 }
 
 .flip-face {
@@ -1287,19 +1473,19 @@ button:focus-visible {
 }
 
 .flip-face.back {
-  background: var(--accent-soft);
-  border: 2px solid var(--accent);
-  transform: rotateY(180deg);
+  background: var(--teal-soft);
+  border: 2px solid var(--teal);
+  transform: rotateX(180deg);
 }
 
 .flip-label {
-  color: var(--accent);
+  color: var(--teal);
   font-size: 12px;
   font-weight: 700;
 }
 
 .flip-reason {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
@@ -1372,26 +1558,34 @@ button:focus-visible {
   margin: 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: var(--accent-soft);
+  background: var(--teal-soft);
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 
 .reason-box-label {
   display: block;
-  color: var(--accent);
+  color: var(--teal);
   font-size: 11px;
 }
 
 @media (min-width: 760px) {
   .result-item {
     display: grid;
-    grid-template-columns: 280px 1fr;
+    grid-template-columns: 320px 1fr;
     align-items: start;
   }
 
+  /* 4:3 の写真が、すき間なくぴったり収まる枠 */
   .room-photo.result {
-    height: 240px;
+    height: auto;
+    aspect-ratio: 4 / 3;
+  }
+
+  /* コメントは 2 列に並べる（1 枚の写真のコメントは最大 5 件なので、3 行まで） */
+  .result-item .comments {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .room-photo.medium {

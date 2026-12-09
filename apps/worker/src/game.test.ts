@@ -4,6 +4,7 @@ import {
   hasTimeLimit,
   nextRevealProgress,
   photosToComment,
+  pickAvatar,
   postingDeadline,
   shuffle,
 } from "./game";
@@ -129,5 +130,18 @@ describe("shuffle", () => {
     const firsts = new Set<number>();
     for (let i = 0; i < 200; i++) firsts.add(shuffle([1, 2, 3])[0] ?? 0);
     expect(firsts).toEqual(new Set([1, 2, 3]));
+  });
+});
+
+describe("pickAvatar", () => {
+  it("まだ使われていない、一番小さい番号を選ぶ", () => {
+    expect(pickAvatar([])).toBe(0);
+    expect(pickAvatar([0, 1, 3])).toBe(2);
+    // 抜けた人の番号は、次に入った人が使う
+    expect(pickAvatar([1, 2])).toBe(0);
+  });
+
+  it("全部使われていたら 0 にする", () => {
+    expect(pickAvatar([0, 1, 2, 3, 4, 5])).toBe(0);
   });
 });

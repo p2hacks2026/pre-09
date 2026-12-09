@@ -9,9 +9,27 @@ const base: RoomData = {
   phase: "lobby",
   mode: "casual",
   players: [
-    { id: "p1", token: "secret-token-1", name: "あおい", isHost: true },
-    { id: "p2", token: "secret-token-2", name: "はると", isHost: false },
-    { id: "p3", token: "secret-token-3", name: "ゆい", isHost: false },
+    {
+      id: "p1",
+      token: "secret-token-1",
+      name: "あおい",
+      isHost: true,
+      avatar: 0,
+    },
+    {
+      id: "p2",
+      token: "secret-token-2",
+      name: "はると",
+      isHost: false,
+      avatar: 1,
+    },
+    {
+      id: "p3",
+      token: "secret-token-3",
+      name: "ゆい",
+      isHost: false,
+      avatar: 2,
+    },
   ],
   connectedIds: new Set(["p1", "p3"]),
   step: 0,
@@ -28,24 +46,28 @@ const base: RoomData = {
       postId: "post-b",
       authorId: "p1",
       text: "コメント-あおい→はると",
+      point: { x: 0.25, y: 0.75 },
     },
     {
       id: "c2",
       postId: "post-b",
       authorId: "p3",
       text: "コメント-ゆい→はると",
+      point: null,
     },
     {
       id: "c3",
       postId: "post-c",
       authorId: "p1",
       text: "コメント-あおい→ゆい",
+      point: null,
     },
     {
       id: "c4",
       postId: "post-a",
       authorId: "p2",
       text: "コメント-はると→あおい",
+      point: null,
     },
   ],
   commentingDoneIds: new Set(["p1"]),
@@ -92,17 +114,32 @@ describe("roomStateFor: どのフェーズでも", () => {
     expect(RoomStateSchema.safeParse(state).success).toBe(true);
   });
 
-  it("参加者を参加した順のまま、名前・ホストか・つながっているかを付けて返す", () => {
+  it("参加者を参加した順のまま、名前・ホストか・アバター・つながっているかを付けて返す", () => {
     expect(stateFor("p2", {}).players).toEqual([
-      { id: "p1", name: "あおい", isHost: true, connected: true, done: false },
+      {
+        id: "p1",
+        name: "あおい",
+        isHost: true,
+        avatar: 0,
+        connected: true,
+        done: false,
+      },
       {
         id: "p2",
         name: "はると",
         isHost: false,
+        avatar: 1,
         connected: false,
         done: false,
       },
-      { id: "p3", name: "ゆい", isHost: false, connected: true, done: false },
+      {
+        id: "p3",
+        name: "ゆい",
+        isHost: false,
+        avatar: 2,
+        connected: true,
+        done: false,
+      },
     ]);
   });
 });
@@ -169,11 +206,15 @@ describe("roomStateFor: commenting", () => {
     ]);
   });
 
-  it("自分が書いたコメントだけを、写真の ID ごとに送る", () => {
+  it("自分が書いたコメントだけを、虫眼鏡の場所と一緒に、写真の ID ごとに送る", () => {
     expect(stateFor("p1", { phase: "commenting" }).myComments).toEqual({
-      "post-b": "コメント-あおい→はると",
-      "post-c": "コメント-あおい→ゆい",
+      "post-b": { text: "コメント-あおい→はると", point: { x: 0.25, y: 0.75 } },
+      "post-c": { text: "コメント-あおい→ゆい", point: null },
     });
+  });
+
+  it("ほかの人の虫眼鏡の場所も、開かれるまで送らない", () => {
+    expect(jsonFor("p2", { phase: "commenting" })).not.toContain("0.75");
   });
 
   it("最後の写真で「次へ」を押した人を done にする", () => {
@@ -196,8 +237,18 @@ describe("roomStateFor: reveal", () => {
       authorId: "p2",
       reason: "理由-はると",
       comments: [
-        { id: "c1", authorId: "p1", text: "コメント-あおい→はると" },
-        { id: "c2", authorId: "p3", text: "コメント-ゆい→はると" },
+        {
+          id: "c1",
+          authorId: "p1",
+          text: "コメント-あおい→はると",
+          point: { x: 0.25, y: 0.75 },
+        },
+        {
+          id: "c2",
+          authorId: "p3",
+          text: "コメント-ゆい→はると",
+          point: null,
+        },
       ],
     });
   });
