@@ -1,8 +1,4 @@
-import {
-  type Mode,
-  type PlayerId,
-  REACTION_LIMIT_PER_SECOND,
-} from "@repo/shared";
+import type { Mode, PlayerId } from "@repo/shared";
 import {
   COMMENTING_TIME_LIMIT_PER_PHOTO_MS,
   POSTING_TIME_LIMIT_MS,
@@ -80,20 +76,4 @@ export function shuffle<T>(items: readonly T[], random = Math.random): T[] {
     [result[i], result[j]] = [result[j] as T, result[i] as T];
   }
   return result;
-}
-
-/** リアクションの回数を数える時間の幅 */
-const REACTION_WINDOW_MS = 1000;
-
-/**
- * リアクションを受け付けるか決める。history は、その人が送ったリアクションの時刻。
- * 受け付けるなら、古い時刻を捨てて now を足した履歴を返す。1 秒の上限を超えていたら null
- */
-export function acceptReaction(
-  history: readonly number[],
-  now: number,
-): number[] | null {
-  const recent = history.filter((t) => now - t < REACTION_WINDOW_MS);
-  if (recent.length >= REACTION_LIMIT_PER_SECOND) return null;
-  return [...recent, now];
 }

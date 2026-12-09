@@ -1,29 +1,217 @@
+import type {
+  ClientMessage,
+  Photo,
+  PlayerId,
+  ReactionKind,
+  RevealCursor,
+  RoomState,
+} from "@repo/shared";
 import { Lock } from "lucide-react";
+import { useState } from "react";
 import { Screen } from "../layout/Screen";
+import { RoomPhoto } from "../photo/RoomPhoto";
+import { ReactionBar } from "../reaction/Reactions";
+import type { Room } from "../room";
+import { CommentCard } from "./CommentCard";
 
 type Props = {
-  onNext: () => void;
+  room: Room;
+  roomState: RoomState | null;
+  /** いまサーバーとつながっているか */
+  connected: boolean;
+  send: (message: ClientMessage) => void;
+  /** リアクションのボタンを押したとき */
+  onReact: (kind: ReactionKind) => void;
 };
 
+/** ホストのボタンの文。押すと、サーバーが全員の画面をそろえて 1 つ進める */
+function actionLabel(cursor: RevealCursor, lastPhoto: boolean): string {
+  if (cursor.openedComments < cursor.totalComments) {
+    return cursor.openedComments === 0 ? "コメントを開く" : "次のコメント";
+  }
+  if (!cursor.reasonRevealed) return "撮った理由をひっくり返す";
+  return lastPhoto ? "結果を見る" : "次の写真へ";
+}
+
 /**
- * ひっくり返し（reveal）。中身は #41 で作る。いまは画面の枠だけ。
- * 演出では光の点滅・強い画面の反転・急な場面転換を使わない（CLAUDE.md の判断の基準）
+ * ひっくり返し（reveal）。写真ごとに、コメントを 1 件ずつ開き、最後に撮った理由と撮った人をひっくり返す。
+ * 開くのはホストで、サーバーが全員の画面で同時に開く。みんなはリアクションを送れる。
+ * 演出では光の点滅・強い画面の反転・急な場面転換を使わず、ふわっと出す・ゆっくり回す（CLAUDE.md の判断の基準）
  */
-export function Reveal({ onNext }: Props) {
+export function Reveal({ room, roomState, connected, send, onReact }: Props) {
+  // 押したときの step。サーバーから次の状態が届くまで、ボタンを押せないようにする
+  const [pressedStep, setPressedStep] = useState<number | null>(null);
+  const cursor = roomState?.reveal ?? null;
+  const photos = roomState?.photos ?? [];
+  const photo = cursor ? photos[cursor.photoIndex] : undefined;
+
+  if (!roomState || !cursor || !photo) {
+    return (
+      <Screen>
+        <p className="placeholder">読み込んでいます…</p>
+      </Screen>
+    );
+  }
+
+  const nameOf = (id: PlayerId) =>
+    roomState.players.find((p) => p.id === id)?.name ?? "？";
+  const isHost = roomState.players.some(
+    (p) => p.id === room.playerId && p.isHost,
+  );
+  const lastPhoto = cursor.photoIndex === photos.length - 1;
+  // 写真の大きさ。コメントと理由のカードが増えるにつれて、ゆっくり小さくし、スマホでも 1 画面に収める
+  const photoSize = cursor.reasonRevealed
+    ? "small"
+    : cursor.openedComments > 0 && cursor.openedComments >= cursor.totalComments
+      ? "medium"
+      : "large";
+  const advance = () => {
+    setPressedStep(roomState.step);
+    send({ type: "advance", step: roomState.step });
+  };
+
   return (
     <Screen
       actions={
-        <button type="button" className="btn" onClick={onNext}>
-          コメントを開く
-        </button>
+        <>
+          <ReactionBar onReact={onReact} disabled={!connected} />
+          {isHost ? (
+            <button
+              type="button"
+              className="btn"
+              onClick={advance}
+              disabled={!connected || pressedStep === roomState.step}
+            >
+              {actionLabel(cursor, lastPhoto)}
+            </button>
+          ) : (
+            <button type="button" className="btn" disabled>
+              ホストが進めるのを待っています
+            </button>
+          )}
+        </>
       }
     >
-      <h1>みんなの視点をひらこう</h1>
-      <div className="photo-placeholder large">写真</div>
-      <p className="placeholder with-icon">
-        <Lock size={16} aria-hidden="true" />
-        みんなのコメントはまだ閉じています
-      </p>
+      <div className="reveal-head">
+        <span className="counter">
+          {cursor.photoIndex + 1} / {photos.length} 枚目
+        </span>
+        {/* 自分の写真だけは、ひっくり返す前から自分には分かる */}
+        {photo.authorId === room.playerId && !cursor.reasonRevealed && (
+          <span className="badge">あなたの写真</span>
+        )}
+      </div>
+      {/* 写真を変えたら作り直し、ふわっと出す */}
+      <RoomPhoto
+        key={photo.id}
+        room={room}
+        postId={photo.id}
+        alt={`${cursor.photoIndex + 1} 枚目の写真`}
+        className={`${photoSize} appear`}
+      />
+      <RevealBody
+        cursor={cursor}
+        photo={photo}
+        nameOf={nameOf}
+        me={room.playerId}
+      />
     </Screen>
+  );
+}
+
+type BodyProps = {
+  cursor: RevealCursor;
+  photo: Photo;
+  nameOf: (id: PlayerId) => string;
+  me: PlayerId;
+};
+
+/**
+ * 写真の下。コメントを開くあいだは、いま開いたコメントだけを大きく出す。
+ * 全部開いたら撮った理由のカード（まだ表）を出し、ひっくり返したら、コメントを一覧にする。
+ * 理由のカードは、ひっくり返す前とあとで同じ場所に置き、作り直さずにゆっくり回す
+ */
+function RevealBody({ cursor, photo, nameOf, me }: BodyProps) {
+  const allOpened = cursor.openedComments >= cursor.totalComments;
+  // いま開いたコメント（最後に開いたもの）
+  const current =
+    cursor.openedComments > 0
+      ? photo.comments[cursor.openedComments - 1]
+      : undefined;
+  return (
+    <>
+      {cursor.reasonRevealed ? (
+        photo.comments.length > 0 && (
+          // ひっくり返したあとは、理由のカードの下に出す（CSS の order）
+          <ul className="comments reveal-comments">
+            {photo.comments.map((c) => (
+              <li key={c.id}>
+                <CommentCard name={nameOf(c.authorId)} text={c.text} />
+              </li>
+            ))}
+          </ul>
+        )
+      ) : current ? (
+        <>
+          <p className="counter">
+            {cursor.openedComments} / {cursor.totalComments} 件目のコメント
+          </p>
+          <CommentCard
+            key={current.id}
+            big
+            name={nameOf(current.authorId)}
+            text={current.text}
+          />
+        </>
+      ) : cursor.totalComments > 0 ? (
+        <p className="placeholder with-icon">
+          <Lock size={16} aria-hidden="true" />
+          みんなのコメント（{cursor.totalComments} 件）は、まだ閉じています
+        </p>
+      ) : (
+        <p className="hint">この写真には、コメントがありませんでした。</p>
+      )}
+      {allOpened && (
+        <ReasonCard
+          revealed={cursor.reasonRevealed}
+          reason={photo.reason}
+          author={
+            photo.authorId === me
+              ? "あなた"
+              : photo.authorId
+                ? `${nameOf(photo.authorId)}さん`
+                : null
+          }
+        />
+      )}
+    </>
+  );
+}
+
+type ReasonCardProps = {
+  revealed: boolean;
+  reason: string | null;
+  /** 撮った人（「あおいさん」「あなた」）。ひっくり返すまでは null */
+  author: string | null;
+};
+
+/** 撮った理由のカード。ひっくり返すと、ゆっくり回って裏の理由と撮った人が出る */
+function ReasonCard({ revealed, reason, author }: ReasonCardProps) {
+  return (
+    <div className={revealed ? "flip flipped" : "flip"}>
+      <div className="flip-inner">
+        <div className="flip-face front" aria-hidden={revealed}>
+          撮った理由は…？
+        </div>
+        <div className="flip-face back" aria-hidden={!revealed}>
+          {revealed && (
+            <>
+              <div className="flip-label">{author}が撮った理由</div>
+              <div className="flip-reason">{reason}</div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

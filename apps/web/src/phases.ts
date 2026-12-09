@@ -10,9 +10,3 @@ export const PHASE_LABELS: Record<Phase, string> = {
 };
 
 export const PHASES = PhaseSchema.options;
-
-/** 次のフェーズ。result の次はない（result のまま） */
-export function nextPhase(phase: Phase): Phase {
-  const i = PHASES.indexOf(phase);
-  return PHASES[Math.min(i + 1, PHASES.length - 1)] ?? phase;
-}
