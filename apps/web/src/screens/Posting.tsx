@@ -113,7 +113,7 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
       }
     >
       <div className="screen-title">
-        <h1>写真と「撮った理由」を出そう</h1>
+        <h1>みんなのコメントから新しいミカタを見つけよう</h1>
         <Countdown deadline={roomState?.deadline ?? null} />
       </div>
       {prompt && (
@@ -142,7 +142,7 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
       )}
       <div>
         <label htmlFor="reason" className="field-label">
-          撮った理由
+          写真についてなんでも書いてみよう
         </label>
         <LimitedTextarea
           id="reason"
@@ -153,7 +153,7 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
         />
         <p className="hint with-icon">
           <Lock size={14} aria-hidden="true" />
-          理由は、ひっくり返しまであなた以外には見えません
+          書いたことは、ひっくり返しまであなた以外には見えません
         </p>
       </div>
     </Screen>
@@ -201,7 +201,7 @@ function PostingWait({
           />
           <p className="hint with-icon">
             <Lock size={14} aria-hidden="true" />
-            撮った理由: {myPost.reason}
+            あなたのコメント: {myPost.reason}
           </p>
         </>
       )}
