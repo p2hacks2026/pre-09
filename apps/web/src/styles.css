@@ -1,11 +1,11 @@
 /* 全画面で使う見た目。フォントや画像は外部の CDN から読み込まない（Discord Activity で使えないため）。 */
 
 /*
- * 色の役割（5 色）
- * - オレンジ #F98F1F（--accent）: 主なボタン・いまのフェーズ・強調する枠。オレンジの上の文字は白（--on-accent）にし、
- *   紺は使わない（青とオレンジは反対の色どうしで、ちらついて読みにくいため）。
+ * 色の役割（apps/web/CLAUDE.md の「色」）
+ * - オレンジ #F98F1F（--accent）: 主なボタン・いまのフェーズ・強調する枠。オレンジの上の文字は白（--on-accent）にする。
  *   オレンジは文字の色には使わない（明るい背景の上では読みにくいため）
- * - 紺 #0B206F（--ink）: 文字・見出し
+ * - 黒 #1F1D1A（--ink）: 文字・見出し。ロゴの黒と同じ色
+ * - 紺 #0B206F（--navy）: 今は使わない（色の候補として残しておく）
  * - 青緑 #137A8B（--teal）: 終わったこと（投稿済み など）・ホスト・撮った理由・フォーカスの枠
  * - 灰 #616264（--muted）: 補足の文字
  * - 赤茶 #A63211（--error）: エラー・注意（文字数の超過・残りわずか・キック）
@@ -13,7 +13,9 @@
 :root {
   --bg: #f6f4ef;
   --surface: #ffffff;
-  --ink: #0b206f;
+  --ink: #1f1d1a;
+  /* 今は使わない（色の候補として残しておく） */
+  --navy: #0b206f;
   --muted: #616264;
   --line: #e2e0da;
   --accent: #f98f1f;
@@ -497,18 +499,18 @@ button:focus-visible {
 .top-menu {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
-  max-width: 340px;
+  max-width: 300px;
 }
 
 .top-button {
   width: 100%;
-  min-height: 64px;
+  min-height: 52px;
   gap: 0.5em;
   padding: 0 1em;
   border-radius: var(--radius);
-  font-size: 20px;
+  font-size: 18px;
   white-space: nowrap;
 }
 
@@ -547,20 +549,20 @@ button:focus-visible {
   }
 
   .top-menu {
-    width: 74%;
+    width: 60%;
     max-width: none;
-    gap: 6dvh;
+    gap: 4dvh;
     /* ボタンの文字の大きさを、ボタンの幅に合わせて決める（cqi） */
     container-type: inline-size;
   }
 
   .top-button {
-    min-height: max(64px, 14dvh);
+    min-height: max(52px, 10dvh);
     gap: 0.7em;
     padding: 0 0.9em;
     border-radius: 0.45em;
     /* 左右の余白 1.8 ＋ アイコン 1 ＋ すき間 0.7 ＋「ルームを作成」6 ＝ 文字 9.5 個分が、ボタンの幅からはみ出さない大きさにする */
-    font-size: clamp(20px, min(10cqi, 5.6dvh), 64px);
+    font-size: clamp(18px, min(8.5cqi, 4dvh), 44px);
   }
 
   .top-button-icon {
@@ -1221,7 +1223,7 @@ button:focus-visible {
   transform: translateX(-50%);
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgb(11 32 111 / 0.8);
+  background: rgb(31 29 26 / 0.8);
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -1232,10 +1234,11 @@ button:focus-visible {
 /* 写真の上の虫眼鏡（photo/Magnifier.tsx）。レンズの中心（アイコンの 11/24）を、置いた場所に合わせる */
 .magnifier {
   position: absolute;
-  width: 36px;
-  height: 36px;
-  transform: translate(-45.83%, -45.83%);
-  color: var(--ink);
+  /* 絵（src/assets/magnifier.webp）の縦横比 */
+  width: 34px;
+  aspect-ratio: 1172 / 1779;
+  /* レンズの中心（絵の幅の 49.5%、高さの 32.6%）を、置いた場所に合わせる */
+  transform: translate(-49.5%, -32.6%);
   pointer-events: none;
   /* どんな写真の上でも見えるよう、白いふちを付ける */
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #fff)
@@ -1244,13 +1247,16 @@ button:focus-visible {
 
 .magnifier-icon {
   display: block;
+  width: 100%;
+  height: 100%;
 }
 
-/* 柄の先に、書いた人のアバターを小さく出す */
+/* 書いた人のアバターを、柄の先（絵の左下。幅の 17.7%、高さのいちばん下）の左に小さく出す。
+   柄と少しだけ重ねる */
 .magnifier-avatar {
   position: absolute;
-  right: -12px;
-  bottom: -12px;
+  left: calc(17.7% - 18px);
+  top: calc(100% - 12px);
   width: 20px;
   height: 20px;
 }
