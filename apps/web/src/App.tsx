@@ -4,6 +4,7 @@ import { leaveRoom } from "./api";
 import { DEV_STATE, DevPhaseSwitcher, isDevRoom } from "./dev/DevPhaseSwitcher";
 import { ExitButton } from "./layout/ExitButton";
 import { Header } from "./layout/Header";
+import { MODE_INFO } from "./modes";
 import { nextPhase } from "./phases";
 import type { Room } from "./room";
 import { Commenting } from "./screens/Commenting";
@@ -116,6 +117,7 @@ function PhaseScreen({
   onNext,
   onFinish,
 }: PhaseScreenProps) {
+  const mode = roomState?.mode ?? "casual";
   switch (phase) {
     case "lobby":
       return (
@@ -133,9 +135,20 @@ function PhaseScreen({
         />
       );
     case "posting":
-      return <Posting onSubmit={onNext} />;
+      return (
+        <Posting
+          // 仮: どのお題を出すか（なし・ホストが決める・ランダム）は #77 で決める。いまは候補の 1 つ目
+          prompt={MODE_INFO[mode].prompts[0] ?? null}
+          onSubmit={onNext}
+        />
+      );
     case "commenting":
-      return <Commenting onNext={onNext} />;
+      return (
+        <Commenting
+          question={MODE_INFO[mode].commentQuestion}
+          onNext={onNext}
+        />
+      );
     case "reveal":
       return <Reveal onNext={onNext} />;
     case "result":

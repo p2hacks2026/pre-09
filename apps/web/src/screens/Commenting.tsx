@@ -5,11 +5,13 @@ import { isOverLimit, LimitedTextarea } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
 
 type Props = {
+  /** モードごとの問いかけの文 */
+  question: string;
   onNext: () => void;
 };
 
 /** コメント（commenting）。中身は #41 で作る。いまは画面の枠だけ */
-export function Commenting({ onNext }: Props) {
+export function Commenting({ question, onNext }: Props) {
   const [comment, setComment] = useState("");
 
   return (
@@ -25,7 +27,7 @@ export function Commenting({ onNext }: Props) {
         </button>
       }
     >
-      <h1>この写真を見て、思ったことは？</h1>
+      <h1>{question}</h1>
       <div className="photo-placeholder">ほかの人の写真</div>
       <div>
         <label htmlFor="comment" className="field-label">

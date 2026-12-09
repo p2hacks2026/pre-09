@@ -7,11 +7,13 @@ import { PhotoPicker } from "../photo/PhotoPicker";
 import type { ProcessedPhoto } from "../photo/processPhoto";
 
 type Props = {
+  /** 撮影のお題。お題なしなら null */
+  prompt: string | null;
   onSubmit: () => void;
 };
 
 /** 投稿（posting）。写真 1 枚と「撮った理由」を出す。サーバーへの送信は #39・#41 で作る */
-export function Posting({ onSubmit }: Props) {
+export function Posting({ prompt, onSubmit }: Props) {
   const [photo, setPhoto] = useState<ProcessedPhoto | null>(null);
   const [reason, setReason] = useState("");
 
@@ -29,6 +31,12 @@ export function Posting({ onSubmit }: Props) {
       }
     >
       <h1>写真と「撮った理由」を出そう</h1>
+      {prompt && (
+        <p className="posting-prompt">
+          <span className="posting-prompt-label">お題</span>
+          {prompt}
+        </p>
+      )}
       <PhotoPicker onChange={setPhoto} />
       <div>
         <label htmlFor="reason" className="field-label">
