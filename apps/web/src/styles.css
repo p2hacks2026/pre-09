@@ -738,6 +738,8 @@ button:focus-visible {
   font-size: 40px;
   font-weight: 900;
   letter-spacing: 0.12em;
+  /* letter-spacing は最後の文字の後ろにも空きを足すので、そのままだと左に寄る。同じ幅を左にも足して真ん中にそろえる */
+  padding-left: 0.12em;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
