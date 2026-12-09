@@ -1,11 +1,11 @@
 import type { CommentPoint } from "@repo/shared";
-import { Search } from "lucide-react";
 import type { CSSProperties } from "react";
+import magnifierUrl from "../assets/magnifier.webp";
 import { Avatar } from "../avatar/Avatar";
 
 // 写真の一部分へのコメントで、写真の上に置く虫眼鏡。
-// 仮: 虫眼鏡の絵は、あとで画像ファイルにする。それまでは Lucide のアイコン（Search）を使う。
-// 画像にするときは、この部品の中だけを差し替える（レンズの中心が、置いた場所に来るようにする）
+// 絵はチームで描いたイラスト（src/assets/magnifier.webp）。レンズの中心が置いた場所に来るよう、
+// styles.css の .magnifier でずらしている。絵を描き直したら、そこの割合も直す
 
 type Props = {
   /** 置いた場所（写真の幅・高さに対する割合） */
@@ -26,10 +26,10 @@ export function Magnifier({ point, avatar, appear }: Props) {
       }
       aria-hidden="true"
     >
-      <Search
-        size={36}
-        strokeWidth={2.5}
-        fill="rgb(255 255 255 / 0.35)"
+      <img
+        src={magnifierUrl}
+        alt=""
+        draggable={false}
         className="magnifier-icon"
       />
       {avatar !== undefined && (
