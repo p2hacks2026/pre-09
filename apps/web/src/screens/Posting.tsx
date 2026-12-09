@@ -27,7 +27,18 @@ type Props = {
   send: (message: ClientMessage) => void;
 };
 
-/** 投稿（posting）。写真 1 枚と「撮った理由」を出す。出し終えたら、みんなを待つ */
+/**
+ * 文を書く欄の例文の候補。画面を開いたときに 1 つ選ぶ。
+ * 人によって違う例文が出るので、書き方が 1 つに寄りにくい。理由の形（〜から）にせず、どんな写真にも当てはまる文にする
+ */
+const PLACEHOLDERS = [
+  "いつもの景色が、今日はちょっと違って見えた",
+  "なんとなく目に入って、気になった",
+  "この色の組み合わせが好き",
+  "ふだんは気にしないけど、よく見るとおもしろい",
+] as const;
+
+/** 投稿（posting）。写真 1 枚と「本人のコメント」を出す。出し終えたら、みんなを待つ */
 export function Posting(props: Props) {
   const { roomState } = props;
   return roomState?.myPost ? (
@@ -48,6 +59,10 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
   const [upload, setUpload] = useState<Upload | null>(null);
   const [reason, setReason] = useState("");
   const [waiting, setWaiting] = useState(false);
+  // 書いているあいだは変わらないよう、開いたときに 1 回だけ選ぶ
+  const [placeholder] = useState(
+    () => PLACEHOLDERS[Math.floor(Math.random() * PLACEHOLDERS.length)],
+  );
   // 写真を選び直したら、前のアップロードの結果は画面に出さない
   const uploadIdRef = useRef(0);
   // 前のアップロードが終わってから次を送る（あとから選んだ写真が、サーバーに最後に届くように）
@@ -113,7 +128,7 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
       }
     >
       <div className="screen-title">
-        <h1>写真と「撮った理由」を出そう</h1>
+        <h1>みんなのコメントから新しいミカタを見つけよう</h1>
         <Countdown deadline={roomState?.deadline ?? null} />
       </div>
       {prompt && (
@@ -142,18 +157,18 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
       )}
       <div>
         <label htmlFor="reason" className="field-label">
-          撮った理由
+          写真についてなんでも書いてみよう
         </label>
         <LimitedTextarea
           id="reason"
           maxLength={REASON_MAX_LENGTH}
-          placeholder="例: アスファルトのすき間から咲いていて、たくましいと思ったから"
+          placeholder={`例: ${placeholder}`}
           value={reason}
           onChange={setReason}
         />
         <p className="hint with-icon">
           <Lock size={14} aria-hidden="true" />
-          理由は、ひっくり返しまであなた以外には見えません
+          書いたことは、ひっくり返しまであなた以外には見えません
         </p>
       </div>
     </Screen>
@@ -201,7 +216,7 @@ function PostingWait({
           />
           <p className="hint with-icon">
             <Lock size={14} aria-hidden="true" />
-            撮った理由: {myPost.reason}
+            あなたのコメント: {myPost.reason}
           </p>
         </>
       )}
