@@ -1,14 +1,16 @@
 import {
   type ClientMessage,
   COMMENT_MAX_LENGTH,
+  type CommentPoint,
   CommentTextSchema,
   type PostId,
   type RoomState,
 } from "@repo/shared";
-import { Lock } from "lucide-react";
+import { Image as ImageIcon, Lock, Search } from "lucide-react";
 import { useState } from "react";
 import { isOverLimit, LimitedTextarea } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
+import { Magnifier } from "../photo/Magnifier";
 import { RoomPhoto } from "../photo/RoomPhoto";
 import type { Room } from "../room";
 import { Countdown } from "./Countdown";
@@ -40,25 +42,56 @@ export function Commenting(props: Props) {
   );
 }
 
+/** 書いている途中のコメント（写真ごと）。まだ触っていないものは、サーバーに送ったコメントから始める */
+type Draft = {
+  text?: string;
+  /** 写真の一部分へのコメントにするか */
+  part?: boolean;
+  /** 虫眼鏡を置いた場所 */
+  point?: CommentPoint | null;
+};
+
 function CommentingForm({ roomState, room, connected, question, send }: Props) {
   const photos = roomState?.photos ?? [];
   const sent = roomState?.myComments ?? {};
   const [index, setIndex] = useState(0);
-  // 書いている途中のコメント（写真ごと）。まだ書いていない写真は、サーバーに送ったコメントから始める
-  const [drafts, setDrafts] = useState<Record<PostId, string>>({});
+  const [drafts, setDrafts] = useState<Record<PostId, Draft>>({});
 
   const i = Math.min(index, Math.max(0, photos.length - 1));
   const photo = photos[i];
   const last = i === photos.length - 1;
-  const text = photo ? (drafts[photo.id] ?? sent[photo.id] ?? "") : "";
+  const draft = photo ? (drafts[photo.id] ?? {}) : {};
+  const saved = photo ? sent[photo.id] : undefined;
+  const text = draft.text ?? saved?.text ?? "";
+  const point =
+    draft.point !== undefined ? draft.point : (saved?.point ?? null);
+  const part = draft.part ?? point !== null;
 
-  // 書いたコメントを送る。空なら送らない（コメントなしとして進む）。前に送ったものと同じなら送り直さない
+  const update = (patch: Draft) => {
+    if (!photo) return;
+    setDrafts((d) => ({ ...d, [photo.id]: { ...d[photo.id], ...patch } }));
+  };
+
+  // 書いたコメントを送る。空なら送らない（コメントなしとして進む）。前に送ったものと同じなら送り直さない。
+  // 一部分を選んでも虫眼鏡を置いていなければ、写真全体へのコメントにする
   const saveCurrent = () => {
     if (!photo) return;
     const parsed = CommentTextSchema.safeParse(text);
-    if (parsed.success && parsed.data !== sent[photo.id]) {
-      send({ type: "comment", postId: photo.id, text: parsed.data });
+    if (!parsed.success) return;
+    const sendPoint = part ? point : null;
+    if (
+      parsed.data === saved?.text &&
+      sendPoint?.x === saved?.point?.x &&
+      sendPoint?.y === saved?.point?.y
+    ) {
+      return;
     }
+    send({
+      type: "comment",
+      postId: photo.id,
+      text: parsed.data,
+      point: sendPoint,
+    });
   };
 
   const next = () => {
@@ -104,17 +137,53 @@ function CommentingForm({ roomState, room, connected, question, send }: Props) {
       </div>
       {photo ? (
         <>
-          <p className="counter">
-            {i + 1} / {photos.length} 枚目
-          </p>
+          <div className="comment-target-row">
+            <p className="counter">
+              {i + 1} / {photos.length} 枚目
+            </p>
+            <fieldset className="segmented" aria-label="コメントする場所">
+              <label>
+                <input
+                  type="radio"
+                  name="comment-target"
+                  checked={!part}
+                  onChange={() => update({ part: false })}
+                />
+                <ImageIcon size={14} aria-hidden="true" />
+                写真全体
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="comment-target"
+                  checked={part}
+                  onChange={() => update({ part: true })}
+                />
+                <Search size={14} aria-hidden="true" />
+                一部分
+              </label>
+            </fieldset>
+          </div>
           <RoomPhoto
             room={room}
             postId={photo.id}
             alt={`${i + 1} 枚目の写真`}
-          />
+            className={part ? "fill picking" : "fill"}
+            onPick={part ? (p) => update({ point: p }) : undefined}
+            pickLabel="写真の気になったところに虫眼鏡を置く"
+          >
+            {part &&
+              (point ? (
+                <Magnifier point={point} />
+              ) : (
+                <span className="pick-hint">気になったところを押そう</span>
+              ))}
+          </RoomPhoto>
           <div>
             <label htmlFor="comment" className="field-label">
-              この写真を見て思ったこと
+              {part && point
+                ? "虫眼鏡のところを見て思ったこと"
+                : "この写真を見て思ったこと"}
             </label>
             <LimitedTextarea
               // 写真を変えたら、入力欄も作り直す
@@ -123,7 +192,7 @@ function CommentingForm({ roomState, room, connected, question, send }: Props) {
               maxLength={COMMENT_MAX_LENGTH}
               placeholder="思ったことを書こう（書かずに進んでもよい）"
               value={text}
-              onChange={(v) => setDrafts((d) => ({ ...d, [photo.id]: v }))}
+              onChange={(v) => update({ text: v })}
             />
             <p className="hint with-icon">
               <Lock size={14} aria-hidden="true" />

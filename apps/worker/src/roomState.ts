@@ -1,5 +1,6 @@
 import type {
   CommentId,
+  CommentPoint,
   Mode,
   Phase,
   Photo,
@@ -16,6 +17,8 @@ export type PlayerRow = {
   token: string;
   name: string;
   isHost: boolean;
+  /** アバターのイラストの番号 */
+  avatar: number;
 };
 
 /** 投稿（写真 1 枚と撮った理由）。並び順は、サーバーがばらばらにした順 */
@@ -31,6 +34,8 @@ export type CommentRow = {
   postId: PostId;
   authorId: PlayerId;
   text: string;
+  /** 写真の一部分へのコメントなら、虫眼鏡を置いた場所 */
+  point: CommentPoint | null;
 };
 
 /** reveal でいまどこまで開いたか（totalComments は roomStateFor が数える） */
@@ -73,6 +78,7 @@ export function roomStateFor(viewerId: PlayerId, room: RoomData): RoomState {
       id: p.id,
       name: p.name,
       isHost: p.isHost,
+      avatar: p.avatar,
       connected: room.connectedIds.has(p.id),
       done: isDone(room, p.id),
     })),
@@ -85,7 +91,7 @@ export function roomStateFor(viewerId: PlayerId, room: RoomData): RoomState {
         ? Object.fromEntries(
             room.comments
               .filter((c) => c.authorId === viewerId)
-              .map((c) => [c.postId, c.text]),
+              .map((c) => [c.postId, { text: c.text, point: c.point }]),
           )
         : {},
     reveal:
@@ -142,7 +148,12 @@ function revealedPhoto(
     reason: reasonRevealed ? post.reason : photo.reason,
     comments: commentsOf(room, post.id)
       .slice(0, openedComments)
-      .map((c) => ({ id: c.id, authorId: c.authorId, text: c.text })),
+      .map((c) => ({
+        id: c.id,
+        authorId: c.authorId,
+        text: c.text,
+        point: c.point,
+      })),
   };
 }
 

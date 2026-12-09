@@ -209,7 +209,7 @@ function PostingWait({
         <PlayerProgress
           players={roomState.players}
           me={room.playerId}
-          doneLabel="投稿ずみ"
+          doneLabel="投稿済み"
           workingLabel="考え中…"
         />
       </section>

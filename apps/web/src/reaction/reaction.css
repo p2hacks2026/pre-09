@@ -2,22 +2,22 @@
 
 .reaction-button.heart,
 .floating-reaction.heart {
-  --c: #d6336c;
+  --c: #a63211;
 }
 
 .reaction-button.sparkle,
 .floating-reaction.sparkle {
-  --c: #e8a200;
+  --c: #f98f1f;
 }
 
 .reaction-button.surprise,
 .floating-reaction.surprise {
-  --c: #e8590c;
+  --c: #0b206f;
 }
 
 .reaction-button.question,
 .floating-reaction.question {
-  --c: #1c7ed6;
+  --c: #137a8b;
 }
 
 /* 下に固定するボタンの上に、1 行で並べる */
@@ -67,13 +67,13 @@
   }
 }
 
-/* アプリの列（最大 1040px）に合わせて重ねる。押したり読んだりの邪魔をしないよう、操作は下に通す */
+/* アプリの列（最大 --app-max）に合わせて重ねる。押したり読んだりの邪魔をしないよう、操作は下に通す */
 .reaction-layer {
   position: fixed;
   top: 0;
   bottom: 0;
   left: 50%;
-  width: min(100%, 1040px);
+  width: min(100%, var(--app-max));
   transform: translateX(-50%);
   overflow: hidden;
   pointer-events: none;

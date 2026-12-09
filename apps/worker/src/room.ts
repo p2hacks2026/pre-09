@@ -4,6 +4,7 @@ import {
   type ClientMessage,
   ClientMessageSchema,
   CloseCode,
+  type CommentPoint,
   type JoinResponse,
   type Mode,
   type Phase,
@@ -21,6 +22,7 @@ import {
   hasTimeLimit,
   nextRevealProgress,
   photosToComment,
+  pickAvatar,
   postingDeadline,
   shuffle,
 } from "./game";
@@ -129,6 +131,7 @@ type PlayerSqlRow = {
   token: string;
   name: string;
   is_host: number;
+  avatar: number;
 };
 type PostSqlRow = {
   author_id: string;
@@ -186,8 +189,16 @@ export class Room extends DurableObject<Env> {
           id TEXT NOT NULL UNIQUE,
           token TEXT NOT NULL UNIQUE,
           name TEXT NOT NULL,
-          is_host INTEGER NOT NULL
+          is_host INTEGER NOT NULL,
+          avatar INTEGER NOT NULL DEFAULT 0
         )`,
+      );
+      // avatar はアバターのイラストの番号。参加したときに、部屋の中でまだ使われていないものを選ぶ
+      addColumnIfMissing(
+        sql,
+        "players",
+        "avatar",
+        "INTEGER NOT NULL DEFAULT 0",
       );
       // 投稿は 1 人 1 行（1 人 1 枚）。写真の画像は R2 に置き、ここには R2 のキー（photo_key）だけを置く。
       // 写真を選び直したら、id（投稿 ID）と photo_key を新しくする。reason は撮った理由を受け取るまで NULL。
@@ -202,7 +213,8 @@ export class Room extends DurableObject<Env> {
         )`,
       );
       addColumnIfMissing(sql, "posts", "display_order", "INTEGER");
-      // コメントは、1 人が 1 枚の写真に 1 件（もう一度送ると書き直す）。seq は書かれた順
+      // コメントは、1 人が 1 枚の写真に 1 件（もう一度送ると書き直す）。seq は書かれた順。
+      // x・y は、写真の一部分へのコメントで虫眼鏡を置いた場所（写真の幅・高さに対する割合）。写真全体へのコメントは NULL
       sql.exec(
         `CREATE TABLE IF NOT EXISTS comments (
           seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -210,9 +222,13 @@ export class Room extends DurableObject<Env> {
           post_id TEXT NOT NULL,
           author_id TEXT NOT NULL,
           text TEXT NOT NULL,
+          x REAL,
+          y REAL,
           UNIQUE (post_id, author_id)
         )`,
       );
+      addColumnIfMissing(sql, "comments", "x", "REAL");
+      addColumnIfMissing(sql, "comments", "y", "REAL");
       // commenting で、最後の写真で「次へ」を押した参加者
       sql.exec(
         "CREATE TABLE IF NOT EXISTS commenting_done (player_id TEXT PRIMARY KEY)",
@@ -244,12 +260,14 @@ export class Room extends DurableObject<Env> {
     }
     const playerId = crypto.randomUUID();
     const token = randomToken();
+    const avatar = pickAvatar(this.readPlayers().map((p) => p.avatar));
     this.ctx.storage.sql.exec(
-      "INSERT INTO players (id, token, name, is_host) VALUES (?, ?, ?, ?)",
+      "INSERT INTO players (id, token, name, is_host, avatar) VALUES (?, ?, ?, ?, ?)",
       playerId,
       token,
       name,
       asHost ? 1 : 0,
+      avatar,
     );
     this.broadcastState();
     return { ok: true, value: { roomId, playerId, token } };
@@ -419,7 +437,7 @@ export class Room extends DurableObject<Env> {
         await this.post(ws, sender, parsed.reason);
         return;
       case "comment":
-        this.comment(ws, sender, parsed.postId, parsed.text);
+        this.comment(ws, sender, parsed.postId, parsed.text, parsed.point);
         return;
       case "finishCommenting":
         await this.finishCommenting(ws, sender);
@@ -429,6 +447,12 @@ export class Room extends DurableObject<Env> {
         return;
       case "reaction":
         this.reaction(sender, parsed.kind);
+        return;
+      case "returnToLobby":
+        await this.restart(ws, sender, "lobby");
+        return;
+      case "playAgain":
+        await this.restart(ws, sender, "posting");
         return;
     }
   }
@@ -481,6 +505,7 @@ export class Room extends DurableObject<Env> {
     sender: PlayerRow,
     postId: PostId,
     text: string,
+    point: CommentPoint | null,
   ) {
     if (this.readRoom()?.phase !== "commenting") {
       send(ws, { type: "error", error: "いまはコメントできません" });
@@ -492,12 +517,15 @@ export class Room extends DurableObject<Env> {
       return;
     }
     this.ctx.storage.sql.exec(
-      `INSERT INTO comments (id, post_id, author_id, text) VALUES (?, ?, ?, ?)
-       ON CONFLICT (post_id, author_id) DO UPDATE SET text = excluded.text`,
+      `INSERT INTO comments (id, post_id, author_id, text, x, y) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (post_id, author_id) DO UPDATE
+         SET text = excluded.text, x = excluded.x, y = excluded.y`,
       crypto.randomUUID(),
       postId,
       sender.id,
       text,
+      point?.x ?? null,
+      point?.y ?? null,
     );
     // 自分のコメント（myComments）が変わるので送る。ほかの人に届く状態は変わらない
     this.broadcastState();
@@ -565,6 +593,39 @@ export class Room extends DurableObject<Env> {
         return;
     }
     await this.commit();
+  }
+
+  /**
+   * result: ホストの「ルームに戻る」（to = lobby）と「もう一度」（to = posting。同じ参加者・モードで始める）。
+   * 前のゲームの写真・撮った理由・コメントは消す（R2 の写真も消す）
+   */
+  private async restart(
+    ws: WebSocket,
+    sender: PlayerRow,
+    to: "lobby" | "posting",
+  ) {
+    const room = this.readRoom();
+    if (room?.phase !== "result") {
+      send(ws, { type: "error", error: "ゲームが終わってから選べます" });
+      return;
+    }
+    if (!sender.isHost) {
+      send(ws, { type: "error", error: "ホストだけができます" });
+      return;
+    }
+    const keys = this.ctx.storage.sql
+      .exec<{ photo_key: string }>("SELECT photo_key FROM posts")
+      .toArray()
+      .map((r) => r.photo_key);
+    this.ctx.storage.sql.exec("DELETE FROM posts");
+    this.ctx.storage.sql.exec("DELETE FROM comments");
+    this.ctx.storage.sql.exec("DELETE FROM commenting_done");
+    this.setPhase(
+      to,
+      to === "posting" ? postingDeadline(room.mode, Date.now()) : null,
+    );
+    await this.commit();
+    for (const key of keys) await this.deletePhotoObject(key);
   }
 
   /**
@@ -902,22 +963,28 @@ export class Room extends DurableObject<Env> {
   /** コメント。書かれた順 */
   private readComments(): CommentRow[] {
     return this.ctx.storage.sql
-      .exec<{ id: string; post_id: string; author_id: string; text: string }>(
-        "SELECT id, post_id, author_id, text FROM comments ORDER BY seq",
-      )
+      .exec<{
+        id: string;
+        post_id: string;
+        author_id: string;
+        text: string;
+        x: number | null;
+        y: number | null;
+      }>("SELECT id, post_id, author_id, text, x, y FROM comments ORDER BY seq")
       .toArray()
       .map((r) => ({
         id: r.id,
         postId: r.post_id,
         authorId: r.author_id,
         text: r.text,
+        point: r.x !== null && r.y !== null ? { x: r.x, y: r.y } : null,
       }));
   }
 
   private readPlayers(): PlayerRow[] {
     return this.ctx.storage.sql
       .exec<PlayerSqlRow>(
-        "SELECT id, token, name, is_host FROM players ORDER BY seq",
+        "SELECT id, token, name, is_host, avatar FROM players ORDER BY seq",
       )
       .toArray()
       .map(toPlayerRow);
@@ -926,7 +993,7 @@ export class Room extends DurableObject<Env> {
   private findPlayerByToken(token: SessionToken): PlayerRow | null {
     const row = this.ctx.storage.sql
       .exec<PlayerSqlRow>(
-        "SELECT id, token, name, is_host FROM players WHERE token = ?",
+        "SELECT id, token, name, is_host, avatar FROM players WHERE token = ?",
         token,
       )
       .toArray()[0];
@@ -940,5 +1007,6 @@ function toPlayerRow(row: PlayerSqlRow): PlayerRow {
     token: row.token,
     name: row.name,
     isHost: row.is_host === 1,
+    avatar: row.avatar,
   };
 }

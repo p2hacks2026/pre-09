@@ -19,6 +19,7 @@ export const DEV_STATE: RoomState = {
       id: DEV_ROOM.playerId,
       name: "開発用",
       isHost: true,
+      avatar: 0,
       connected: true,
       done: false,
     },

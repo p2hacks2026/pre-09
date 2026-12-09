@@ -1,5 +1,6 @@
 import type { Phase } from "@repo/shared";
 import type { ReactNode } from "react";
+import logo from "../assets/logo.webp";
 import { PHASE_LABELS, PHASES } from "../phases";
 import { formatRoomId, type Room } from "../room";
 
@@ -10,29 +11,40 @@ type Props = {
   leading?: ReactNode;
 };
 
-/** 部屋に入っているあいだ、上に出すヘッダー。ルーム ID といまのフェーズを出す */
+/** 進み具合のバーに出すフェーズ。待機（lobby）はゲームの前なので出さない */
+const STEPS: readonly Phase[] = PHASES.filter((p) => p !== "lobby");
+
+/** 部屋に入っているあいだ、上に出すヘッダー。ルーム ID と、ゲーム中はいまのフェーズを出す */
 export function Header({ room, phase, leading }: Props) {
-  const current = PHASES.indexOf(phase);
+  const current = STEPS.indexOf(phase);
   return (
     <header className="app-header">
       <div className="app-header-row">
         {leading}
-        <span className="logo">ミカタ</span>
+        <img
+          src={logo}
+          alt="ミカタ！"
+          className="logo"
+          width={800}
+          height={320}
+        />
         <span className="room-label">
           ルーム ID <b>{formatRoomId(room.roomId)}</b>
         </span>
       </div>
-      <ol className="steps" aria-label="フェーズ">
-        {PHASES.map((p, i) => (
-          <li
-            key={p}
-            className={i < current ? "done" : i === current ? "now" : ""}
-            aria-current={i === current ? "step" : undefined}
-          >
-            {PHASE_LABELS[p]}
-          </li>
-        ))}
-      </ol>
+      {phase !== "lobby" && (
+        <ol className="steps" aria-label="フェーズ">
+          {STEPS.map((p, i) => (
+            <li
+              key={p}
+              className={i < current ? "done" : i === current ? "now" : ""}
+              aria-current={i === current ? "step" : undefined}
+            >
+              {PHASE_LABELS[p]}
+            </li>
+          ))}
+        </ol>
+      )}
     </header>
   );
 }

@@ -1,4 +1,4 @@
-import type { Mode, PlayerId } from "@repo/shared";
+import { AVATAR_COUNT, type Mode, type PlayerId } from "@repo/shared";
 import {
   COMMENTING_TIME_LIMIT_PER_PHOTO_MS,
   POSTING_TIME_LIMIT_MS,
@@ -76,4 +76,15 @@ export function shuffle<T>(items: readonly T[], random = Math.random): T[] {
     [result[i], result[j]] = [result[j] as T, result[i] as T];
   }
   return result;
+}
+
+/**
+ * 参加した人のアバターを選ぶ。同じ部屋の人と重ならないよう、まだ使われていないものから一番小さい番号を選ぶ。
+ * 全部使われていたら（定員と同じ数なので、ふつうは起きない）0
+ */
+export function pickAvatar(used: readonly number[]): number {
+  for (let i = 0; i < AVATAR_COUNT; i++) {
+    if (!used.includes(i)) return i;
+  }
+  return 0;
 }

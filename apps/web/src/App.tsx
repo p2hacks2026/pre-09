@@ -61,6 +61,11 @@ export function App() {
   // つながるまでは待機画面を出す（待機画面に「つないでいます…」が出る）
   const phase = roomState?.phase ?? "lobby";
 
+  // 結果から「ルームに戻る」「もう一度」で新しいゲームになったら、前のゲームの写真（サーバーでも消した）を捨てる
+  useEffect(() => {
+    if (phase === "lobby" || phase === "posting") clearRoomPhotos();
+  }, [phase]);
+
   // お知らせは、しばらくしたら消す
   useEffect(() => {
     if (!toast) return;
@@ -130,7 +135,6 @@ export function App() {
             send={send}
             phase={phase}
             onReact={react}
-            onFinish={() => backToTop()}
           />
         ) : (
           <Top onEnter={enter} notice={notice} />
@@ -155,7 +159,6 @@ type PhaseScreenProps = {
   send: (message: ClientMessage) => void;
   phase: Phase;
   onReact: (kind: ReactionKind) => void;
-  onFinish: () => void;
 };
 
 /** いまのフェーズの画面 */
@@ -166,7 +169,6 @@ function PhaseScreen({
   send,
   phase,
   onReact,
-  onFinish,
 }: PhaseScreenProps) {
   const mode = roomState?.mode ?? "casual";
   switch (phase) {
@@ -217,6 +219,13 @@ function PhaseScreen({
         />
       );
     case "result":
-      return <Result room={room} roomState={roomState} onFinish={onFinish} />;
+      return (
+        <Result
+          room={room}
+          roomState={roomState}
+          connected={connected}
+          send={send}
+        />
+      );
   }
 }

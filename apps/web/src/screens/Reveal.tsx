@@ -9,6 +9,7 @@ import type {
 import { Lock } from "lucide-react";
 import { useState } from "react";
 import { Screen } from "../layout/Screen";
+import { Magnifier } from "../photo/Magnifier";
 import { RoomPhoto } from "../photo/RoomPhoto";
 import { ReactionBar } from "../reaction/Reactions";
 import type { Room } from "../room";
@@ -53,13 +54,22 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
     );
   }
 
-  const nameOf = (id: PlayerId) =>
-    roomState.players.find((p) => p.id === id)?.name ?? "？";
+  const playerOf = (id: PlayerId) => {
+    const p = roomState.players.find((p) => p.id === id);
+    return { name: p?.name ?? "？", avatar: p?.avatar ?? 0 };
+  };
+  // 写真の上に置く虫眼鏡。コメントを開くあいだは、いま開いたコメントのものだけ。ひっくり返したら全部
+  const markers = cursor.reasonRevealed
+    ? photo.comments
+    : photo.comments.slice(
+        Math.max(0, cursor.openedComments - 1),
+        cursor.openedComments,
+      );
   const isHost = roomState.players.some(
     (p) => p.id === room.playerId && p.isHost,
   );
   const lastPhoto = cursor.photoIndex === photos.length - 1;
-  // 写真の大きさ。コメントと理由のカードが増えるにつれて、ゆっくり小さくし、スマホでも 1 画面に収める
+  // 写真の大きさ。コメントと理由のカードが増えるにつれて小さくし、スマホでも 1 画面に収める
   const photoSize = cursor.reasonRevealed
     ? "small"
     : cursor.openedComments > 0 && cursor.openedComments >= cursor.totalComments
@@ -108,11 +118,23 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
         postId={photo.id}
         alt={`${cursor.photoIndex + 1} 枚目の写真`}
         className={`${photoSize} appear`}
-      />
+      >
+        {markers.map(
+          (c) =>
+            c.point && (
+              <Magnifier
+                key={c.id}
+                point={c.point}
+                avatar={playerOf(c.authorId).avatar}
+                appear
+              />
+            ),
+        )}
+      </RoomPhoto>
       <RevealBody
         cursor={cursor}
         photo={photo}
-        nameOf={nameOf}
+        playerOf={playerOf}
         me={room.playerId}
       />
     </Screen>
@@ -122,7 +144,7 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
 type BodyProps = {
   cursor: RevealCursor;
   photo: Photo;
-  nameOf: (id: PlayerId) => string;
+  playerOf: (id: PlayerId) => { name: string; avatar: number };
   me: PlayerId;
 };
 
@@ -131,7 +153,7 @@ type BodyProps = {
  * 全部開いたら撮った理由のカード（まだ表）を出し、ひっくり返したら、コメントを一覧にする。
  * 理由のカードは、ひっくり返す前とあとで同じ場所に置き、作り直さずにゆっくり回す
  */
-function RevealBody({ cursor, photo, nameOf, me }: BodyProps) {
+function RevealBody({ cursor, photo, playerOf, me }: BodyProps) {
   const allOpened = cursor.openedComments >= cursor.totalComments;
   // いま開いたコメント（最後に開いたもの）
   const current =
@@ -146,7 +168,11 @@ function RevealBody({ cursor, photo, nameOf, me }: BodyProps) {
           <ul className="comments reveal-comments">
             {photo.comments.map((c) => (
               <li key={c.id}>
-                <CommentCard name={nameOf(c.authorId)} text={c.text} />
+                <CommentCard
+                  {...playerOf(c.authorId)}
+                  text={c.text}
+                  pointed={c.point !== null}
+                />
               </li>
             ))}
           </ul>
@@ -159,8 +185,9 @@ function RevealBody({ cursor, photo, nameOf, me }: BodyProps) {
           <CommentCard
             key={current.id}
             big
-            name={nameOf(current.authorId)}
+            {...playerOf(current.authorId)}
             text={current.text}
+            pointed={current.point !== null}
           />
         </>
       ) : cursor.totalComments > 0 ? (
@@ -179,7 +206,7 @@ function RevealBody({ cursor, photo, nameOf, me }: BodyProps) {
             photo.authorId === me
               ? "あなた"
               : photo.authorId
-                ? `${nameOf(photo.authorId)}さん`
+                ? `${playerOf(photo.authorId).name}さん`
                 : null
           }
         />

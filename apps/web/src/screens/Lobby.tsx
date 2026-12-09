@@ -18,6 +18,7 @@ import {
   UserX,
 } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
+import { Avatar } from "../avatar/Avatar";
 import { NameField } from "../form/NameField";
 import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
@@ -144,9 +145,7 @@ export function Lobby({
                   key={m.id}
                   className={m.id === room.playerId ? "member me" : "member"}
                 >
-                  <span className="avatar" aria-hidden="true">
-                    {m.name.slice(0, 1)}
-                  </span>
+                  <Avatar index={m.avatar} />
                   <span className="member-name">{m.name}</span>
                   {/* スマホの幅では、バッジはアイコンだけにする（文字は読み上げ用に残す） */}
                   {m.isHost && (
