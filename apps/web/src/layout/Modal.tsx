@@ -1,11 +1,14 @@
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { useBackdropClose } from "./useBackdropClose";
 
 type Props = {
   open: boolean;
-  /** × ボタンや Esc キーで閉じたとき */
+  /** × ボタン・Esc キー・外側を押して閉じたとき */
   onClose: () => void;
   title: string;
+  /** large: 長い文章を読むための大きなポップアップ（ライセンスなど）。中身は中でスクロールする */
+  size?: "normal" | "large";
   children: ReactNode;
 };
 
@@ -14,9 +17,16 @@ type Props = {
  * 開いたときは、入力欄ではなく × ボタンにフォーカスを置く。
  * スマホで、開いただけでキーボードが出てこないようにするため
  */
-export function Modal({ open, onClose, title, children }: Props) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  size = "normal",
+  children,
+}: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const backdrop = useBackdropClose(onClose);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -33,8 +43,10 @@ export function Modal({ open, onClose, title, children }: Props) {
   return (
     <dialog
       ref={ref}
-      className="modal"
+      className={size === "large" ? "modal large" : "modal"}
       aria-labelledby={titleId}
+      // 外側（暗くしたところ）を押しても閉じる
+      {...backdrop}
       // Esc キーで閉じたときも、開いているかどうかの状態をそろえる。
       // open が false になって自分から閉じたときにも close は届くので、そのときは何もしない
       // （すぐに別のポップアップを開いたとき、それまで閉じてしまわないように）

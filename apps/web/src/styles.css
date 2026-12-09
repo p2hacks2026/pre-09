@@ -130,6 +130,11 @@ select {
   flex-direction: column;
 }
 
+/* トップ画面は横に広げる */
+.app-main.wide {
+  max-width: 1600px;
+}
+
 .screen-body {
   flex: 1;
   min-height: 0;
@@ -310,6 +315,26 @@ button:focus-visible {
   border: 1px solid var(--line);
 }
 
+/* ボタンにマウスを乗せたら、色を少し暗くする（ボタンを足したら、ここか、そのボタンの CSS に必ず足す）。
+   PC だけにする: タッチの端末では、押したあとも hover の色が残ってしまうため */
+@media (hover: hover) and (pointer: fine) {
+  /* 色の付いたボタン */
+  .btn:not(.ghost):not(:disabled):hover,
+  .help-button:hover {
+    filter: brightness(0.9);
+  }
+
+  /* 背景が透明なボタン: うすく暗い色を敷く */
+  .btn.ghost:not(:disabled):hover,
+  .icon-button:not(:disabled):hover,
+  .member-action:hover,
+  .modal-close:hover,
+  .exit-button:hover,
+  .help-item:hover {
+    background-color: rgb(0 0 0 / 0.06);
+  }
+}
+
 .btn.small {
   min-height: 36px;
   padding: 6px 14px;
@@ -334,6 +359,20 @@ button:focus-visible {
   .screen-actions .btn {
     flex: none;
     min-width: 200px;
+  }
+}
+
+/* 待機画面の「はじめる」。ほかの下のボタンより少し大きくし、下にも余白を空ける */
+.screen-actions .start-button {
+  min-height: 56px;
+  margin-bottom: 12px;
+  font-size: 18px;
+}
+
+@media (min-width: 760px) {
+  .screen-actions .start-button {
+    min-width: 280px;
+    margin-bottom: 24px;
   }
 }
 
@@ -371,13 +410,31 @@ button:focus-visible {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 32px;
-  padding: 16px 0;
+  gap: 16px;
+  /* 下は、右下の「？」ボタンとボタンが重ならないように空ける */
+  padding: 16px 0 80px;
+}
+
+/* キャラクター（画像は src/assets/character.webp。縦横比 約 7:10）。
+   スマホで 1 画面に収まるよう、画面の高さに合わせて小さくする */
+.top-character {
+  display: block;
+  width: auto;
+  height: min(30dvh, 360px);
+}
+
+/* ロゴとボタン */
+.top-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  width: 100%;
 }
 
 /* ロゴ（画像は src/assets/logo.webp。縦横比 5:2） */
 .brand-title {
-  width: min(100%, 360px);
+  width: min(100%, 400px);
   margin: 0;
   line-height: 0;
 }
@@ -392,15 +449,198 @@ button:focus-visible {
 .top-menu {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
-  max-width: 320px;
+  max-width: 340px;
 }
 
 .top-button {
   width: 100%;
-  min-height: 56px;
+  min-height: 64px;
+  gap: 0.5em;
+  padding: 0 1em;
+  border-radius: var(--radius);
+  font-size: 20px;
+  white-space: nowrap;
+}
+
+.top-button-icon {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+/* PC・横向きのタブレットでは、左にキャラクター、右にロゴとボタンを並べる。
+   大きな画面でも小さく見えないよう、画面の幅と高さに合わせて大きくする */
+@media (min-width: 720px) and (orientation: landscape) {
+  /* 大きさは、トップ画面の枠の幅（cqi）と画面の高さ（dvh）から決める。
+     キャラクター 約 32% ＋ すき間 5% ＋ ロゴとボタン 46.5% にして、左右に 1 割弱ずつ余白を残す */
+  .top {
+    container-type: inline-size;
+    flex-direction: row;
+    gap: 5cqi;
+    padding: 16px 0;
+  }
+
+  /* 縦横比 約 7:10 なので、高さ 46cqi で幅が 32cqi になる。
+     上下にも 1 割ほど余白を残すよう、高さは画面の 72% まで */
+  .top-character {
+    height: min(72dvh, 46cqi);
+  }
+
+  .top-main {
+    flex: none;
+    width: 46.5cqi;
+    gap: 10dvh;
+  }
+
+  .brand-title {
+    width: 100%;
+  }
+
+  .top-menu {
+    width: 74%;
+    max-width: none;
+    gap: 6dvh;
+    /* ボタンの文字の大きさを、ボタンの幅に合わせて決める（cqi） */
+    container-type: inline-size;
+  }
+
+  .top-button {
+    min-height: max(64px, 14dvh);
+    gap: 0.7em;
+    padding: 0 0.9em;
+    border-radius: 0.45em;
+    /* 左右の余白 1.8 ＋ アイコン 1 ＋ すき間 0.7 ＋「ルームを作成」6 ＝ 文字 9.5 個分が、ボタンの幅からはみ出さない大きさにする */
+    font-size: clamp(20px, min(10cqi, 5.6dvh), 64px);
+  }
+
+  .top-button-icon {
+    width: 1em;
+    height: 1em;
+  }
+}
+
+/* ---- 右下の「？」ボタンと、遊び方・ライセンスの吹き出し ---- */
+
+/* 「？」ボタンの大きさと、画面の端からの距離。吹き出しの位置もここから決める */
+:root {
+  --help-size: 56px;
+  --help-right: calc(16px + env(safe-area-inset-right));
+  --help-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
+.help-button {
+  position: fixed;
+  right: var(--help-right);
+  bottom: var(--help-bottom);
+  z-index: 21;
+  display: grid;
+  place-items: center;
+  width: var(--help-size);
+  height: var(--help-size);
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+}
+
+.help-button-icon {
+  width: 50%;
+  height: 50%;
+}
+
+/* 吹き出しと「？」ボタン以外を暗くする。ふわっと出す（点滅や強い反転はしない） */
+.help-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgb(0 0 0 / 0.45);
+}
+
+/* 幕と吹き出しは、開くときも閉じるときもふわっと出し入れする。
+   閉じるときは、薄くなり終わってから visibility を hidden にして、押せない・フォーカスできないようにする */
+.help-overlay,
+.help-bubble {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s ease-out,
+    visibility 0s linear 0.2s;
+}
+
+.help-overlay.open,
+.help-bubble.open {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s ease-out;
+}
+
+/* 「？」ボタンの上に出す吹き出し */
+.help-bubble {
+  position: fixed;
+  right: var(--help-right);
+  /* 「？」ボタンの高さと、しっぽの分を空ける */
+  bottom: calc(var(--help-bottom) + var(--help-size) + 16px);
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 200px;
+  padding: 8px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.2);
+}
+
+/* 吹き出しのしっぽ。「？」ボタンの真ん中を指す */
+.help-bubble::after {
+  content: "";
+  position: absolute;
+  right: calc(var(--help-size) / 2 - 8px);
+  bottom: -8px;
+  border-width: 8px 8px 0;
+  border-style: solid;
+  border-color: var(--surface) transparent transparent;
+}
+
+.help-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
   font-size: 17px;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.help-item:focus-visible {
+  background: var(--accent-soft);
+}
+
+.help-item-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+}
+
+/* PC では「？」ボタンを画面の高さに合わせて大きくする */
+@media (min-width: 720px) and (orientation: landscape) {
+  :root {
+    --help-size: clamp(64px, 10.5dvh, 96px);
+    --help-right: calc(max(24px, 2.2vw) + env(safe-area-inset-right));
+    --help-bottom: calc(max(24px, 3dvh) + env(safe-area-inset-bottom));
+  }
 }
 
 .room-id-input[type="text"] {
@@ -524,6 +764,13 @@ button:focus-visible {
   font-size: 13px;
 }
 
+/* 空いている枠の人のアイコン。参加済みの人の頭文字の丸（.avatar）と同じ大きさ */
+.member-empty-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
 @media (min-width: 900px) and (orientation: landscape) {
   .members {
     grid-template-columns: 1fr;
@@ -628,11 +875,6 @@ button:focus-visible {
   cursor: pointer;
 }
 
-.member-action:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
 /* ホストの「…」のポップアップ: 操作を縦に並べる */
 .menu-actions {
   display: flex;
@@ -666,6 +908,7 @@ button:focus-visible {
   padding: 2px 4px;
   border: 0;
   background: transparent;
+  border-radius: 8px;
   color: var(--muted);
   font-size: 11px;
   line-height: 1.2;
@@ -683,6 +926,36 @@ button:focus-visible {
   color: var(--ink);
   padding: 20px;
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
+}
+
+/* 長い文章を読むための大きなポップアップ（ライセンスなど）。
+   見出しと × ボタンは上に残し、中身だけをスクロールする。
+   [open] を付けるのは、閉じているときの display: none（ブラウザの標準）を消さないため */
+.modal.large {
+  width: min(960px, calc(100vw - 32px));
+  height: calc(100dvh - 32px);
+}
+
+.modal.large[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.license-text {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  /* 英語のライセンス文は等幅で読むことが多いので、端末に入っている等幅フォントで出す（外部から読み込まない） */
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* 後ろを暗くするだけにする（点滅や強い反転はしない） */

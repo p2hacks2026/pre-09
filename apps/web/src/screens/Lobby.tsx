@@ -10,6 +10,7 @@ import {
 import {
   ChevronLeft,
   ChevronRight,
+  CircleUserRound,
   Crown,
   Ellipsis,
   Pencil,
@@ -70,11 +71,12 @@ export function Lobby({
       actionsAlign="center"
       actions={
         isHost ? (
-          <button type="button" className="btn" onClick={onStart}>
+          <button type="button" className="btn start-button" onClick={onStart}>
             はじめる
           </button>
         ) : (
-          <button type="button" className="btn" disabled>
+          // ホストでない人の画面でも、同じ大きさにしてそろえる
+          <button type="button" className="btn start-button" disabled>
             ホストが始めるのを待っています
           </button>
         )
@@ -178,6 +180,11 @@ export function Lobby({
               ) : (
                 // biome-ignore lint/suspicious/noArrayIndexKey: 枠の位置そのものが key
                 <li key={i} className="member empty">
+                  {/* 参加済みの人の頭文字の丸と同じ大きさにする */}
+                  <CircleUserRound
+                    className="member-empty-icon"
+                    aria-hidden="true"
+                  />
                   待機中…
                 </li>
               ),
