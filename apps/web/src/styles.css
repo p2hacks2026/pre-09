@@ -2,8 +2,9 @@
 
 /*
  * 色の役割（5 色）
- * - オレンジ #F98F1F（--accent）: 主なボタン・いまのフェーズ・強調する枠。オレンジの上の文字は紺（--on-accent）にする
- *   （白い文字だと読みにくいため）。オレンジは文字の色には使わない（明るい背景の上では読みにくいため）
+ * - オレンジ #F98F1F（--accent）: 主なボタン・いまのフェーズ・強調する枠。オレンジの上の文字は白（--on-accent）にし、
+ *   紺は使わない（青とオレンジは反対の色どうしで、ちらついて読みにくいため）。
+ *   オレンジは文字の色には使わない（明るい背景の上では読みにくいため）
  * - 紺 #0B206F（--ink）: 文字・見出し
  * - 青緑 #137A8B（--teal）: 終わったこと（投稿済み など）・ホスト・撮った理由・フォーカスの枠
  * - 灰 #616264（--muted）: 補足の文字
@@ -17,7 +18,7 @@
   --line: #e2e0da;
   --accent: #f98f1f;
   --accent-soft: #fef0df;
-  --on-accent: #0b206f;
+  --on-accent: #ffffff;
   --teal: #137a8b;
   --teal-soft: #e3f1f3;
   --error: #a63211;
@@ -342,14 +343,24 @@ button:focus-visible {
 }
 
 .btn:disabled {
-  opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* 色の付いたボタンが押せないとき。「ホストが始めるのを待っています」のような案内にも使うので、
+   薄くはせず（白い文字が読めなくなるため）、薄いオレンジの上に灰色の文字で出す */
+.btn:disabled:where(:not(.ghost)) {
+  background: var(--accent-soft);
+  color: var(--muted);
 }
 
 .btn.ghost {
   background: transparent;
   color: var(--ink);
   border: 1px solid var(--line);
+}
+
+.btn.ghost:disabled {
+  opacity: 0.4;
 }
 
 /* ボタンにマウスを乗せたら、色を少し暗くする（ボタンを足したら、ここか、そのボタンの CSS に必ず足す）。
