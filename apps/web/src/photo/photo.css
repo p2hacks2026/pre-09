@@ -108,6 +108,18 @@
   cursor: pointer;
 }
 
+/* マウスを乗せたら色を少し暗くする（PC だけ。styles.css の「ボタンにマウスを乗せたら」と同じ） */
+@media (hover: hover) and (pointer: fine) {
+  .photo-drop:not(:disabled):hover {
+    background-color: rgb(0 0 0 / 0.04);
+  }
+
+  /* 文字だけのボタンなので、文字の色を濃くする */
+  .crop-cancel:not(:disabled):hover {
+    color: var(--ink);
+  }
+}
+
 /* 写真が縦に長い端末でも、ボタンが画面の外に出ないように、写真の高さを残りの高さに収める */
 .crop-stage {
   flex: 1;

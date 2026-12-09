@@ -1,0 +1,125 @@
+import { CircleQuestionMark, FileText, QuestionMark } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Modal } from "./Modal";
+
+/**
+ * 画面の右下の「？」ボタン。押すと、ボタンの上に吹き出しで「遊び方」「ライセンス」を出す。
+ * 開いている間は、吹き出しと「？」ボタン以外を暗くする。暗いところを押すか Esc キーで閉じる。
+ * 「ライセンス」を押すと、大きなポップアップでライセンスの全文を出す
+ */
+export function HelpMenu() {
+  const [open, setOpen] = useState(false);
+  const [licenseOpen, setLicenseOpen] = useState(false);
+  const menuId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const firstItemRef = useRef<HTMLButtonElement>(null);
+
+  // 閉じたら、フォーカスを「？」ボタンに戻す（吹き出しの中にあったフォーカスが行き場をなくさないように）
+  const close = () => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    // 開いたら最初の項目にフォーカスを移し、キーボードでもすぐ選べるようにする
+    firstItemRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // 上の close と同じ（effect の依存に関数を入れないよう、ここに直接書く）
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  return (
+    <>
+      {/* 幕と吹き出しは閉じても消さずに置いておき、CSS でふわっと出し入れする（閉じるときもフェードアウトさせるため） */}
+      {/* 暗くする幕。押すと閉じる（キーボードでは Esc キーで閉じる） */}
+      <div
+        className={open ? "help-overlay open" : "help-overlay"}
+        aria-hidden="true"
+        onClick={close}
+      />
+      {/* 閉じている間は visibility: hidden にするので、フォーカスも読み上げも届かない */}
+      <div id={menuId} className={open ? "help-bubble open" : "help-bubble"}>
+        {/* TODO: 遊び方で何を出すかを決めて、押したときの動きを足す */}
+        <button ref={firstItemRef} type="button" className="help-item">
+          <CircleQuestionMark className="help-item-icon" aria-hidden="true" />
+          遊び方
+        </button>
+        <button
+          type="button"
+          className="help-item"
+          onClick={() => {
+            // 先に吹き出しを閉じて「？」ボタンにフォーカスを戻す。ポップアップを閉じたとき、フォーカスがそこに戻る
+            close();
+            setLicenseOpen(true);
+          }}
+        >
+          <FileText className="help-item-icon" aria-hidden="true" />
+          ライセンス
+        </button>
+      </div>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="help-button"
+        aria-label="ヘルプ"
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <QuestionMark className="help-button-icon" aria-hidden="true" />
+      </button>
+      <Modal
+        open={licenseOpen}
+        onClose={() => setLicenseOpen(false)}
+        title="ライセンス"
+        size="large"
+      >
+        {/* 開いたときだけ読み込む */}
+        {licenseOpen && <LicenseText />}
+      </Modal>
+    </>
+  );
+}
+
+/** ライセンスの全文の置き場所（apps/web/public から、そのまま配信している） */
+const LICENSE_URL = "/third-party-licenses.txt";
+
+/** ライセンスの全文。ファイルを読み込んで、そのまま出す */
+function LicenseText() {
+  const [text, setText] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch(LICENSE_URL)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.text();
+      })
+      .then((t) => {
+        if (active) setText(t);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (failed) {
+    return (
+      <p className="error" role="alert">
+        ライセンスを読み込めませんでした。もう一度開いてください。
+      </p>
+    );
+  }
+  if (text === null) return <p className="hint">読み込んでいます…</p>;
+  return <pre className="license-text">{text}</pre>;
+}

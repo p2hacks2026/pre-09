@@ -76,7 +76,8 @@ export function App() {
           leading={phase === "lobby" ? <ExitButton onExit={exit} /> : undefined}
         />
       )}
-      <main className="app-main">
+      {/* トップ画面は、PC で大きく見せたいので横に広げる */}
+      <main className={room ? "app-main" : "app-main wide"}>
         {room ? (
           <PhaseScreen
             room={room}
