@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  acceptReaction,
   ClientMessageSchema,
   COMMENT_MAX_LENGTH,
   CommentTextSchema,
   PLAYER_NAME_MAX_LENGTH,
   PlayerNameSchema,
+  REACTION_LIMIT_PER_SECOND,
   REASON_MAX_LENGTH,
   ReasonTextSchema,
   RoomIdSchema,
@@ -90,5 +92,34 @@ describe("ClientMessageSchema", () => {
     ["ない種類のメッセージ", { type: "cheat" }],
   ])("%s は受け付けない", (_, message) => {
     expect(ClientMessageSchema.safeParse(message).success).toBe(false);
+  });
+});
+
+const NOW = 1_000_000;
+
+describe("acceptReaction", () => {
+  it("1 秒に上限の数までは受け付け、超えた分は null", () => {
+    let history: number[] = [];
+    for (let i = 0; i < REACTION_LIMIT_PER_SECOND; i++) {
+      const next = acceptReaction(history, NOW + i);
+      expect(next).not.toBe(null);
+      history = next ?? [];
+    }
+    expect(acceptReaction(history, NOW + 999)).toBe(null);
+  });
+
+  it("1 秒たったら、また受け付ける", () => {
+    const history = Array.from(
+      { length: REACTION_LIMIT_PER_SECOND },
+      (_, i) => NOW + i,
+    );
+    // いちばん古い NOW から 1 秒たつと、1 つ空く
+    expect(acceptReaction(history, NOW + 1000)).toHaveLength(
+      REACTION_LIMIT_PER_SECOND,
+    );
+  });
+
+  it("古い時刻は履歴から捨てる", () => {
+    expect(acceptReaction([NOW - 5000, NOW - 2000], NOW)).toEqual([NOW]);
   });
 });

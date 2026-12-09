@@ -1,6 +1,7 @@
 import {
   type ClientMessage,
   CloseCode,
+  type ReactionKind,
   type RoomState,
   type ServerMessage,
   ServerMessageSchema,
@@ -11,6 +12,16 @@ import type { Room } from "./room";
 
 /** 部屋に戻れなくなった理由 */
 export type ConnectionEnd = "invalid" | "replaced" | "kicked";
+
+/** サーバーから届くもののうち、部屋の状態のほかに画面で受け取るもの */
+export type ConnectionHandlers = {
+  /** 部屋に戻れなくなったとき（トークンが通らない・部屋がなくなった など） */
+  onEnd: (reason: ConnectionEnd) => void;
+  /** ほかの人が押したリアクションが届いたとき */
+  onReaction: (kind: ReactionKind) => void;
+  /** 送ったメッセージを、サーバーが受け付けなかったとき */
+  onError: (message: string) => void;
+};
 
 /** つなぎ直すまでの待ち時間の上限 */
 const MAX_RETRY_DELAY_MS = 10_000;
@@ -27,12 +38,12 @@ function parseServerMessage(data: unknown): ServerMessage | null {
 
 /**
  * 部屋の WebSocket につなぎ、サーバーから届く部屋の状態を返す。
- * 切れたら少しずつ間をあけてつなぎ直す。トークンが通らない・部屋がなくなったときは onEnd を呼ぶ。
+ * 切れたら少しずつ間をあけてつなぎ直す。トークンが通らない・部屋がなくなったときは handlers.onEnd を呼ぶ。
  * room が null のあいだはつながない。send はつながっているときだけ送る（つながっていなければ捨てる）
  */
 export function useRoomConnection(
   room: Room | null,
-  onEnd: (reason: ConnectionEnd) => void,
+  handlers: ConnectionHandlers,
 ): {
   state: RoomState | null;
   connected: boolean;
@@ -40,10 +51,10 @@ export function useRoomConnection(
 } {
   const [state, setState] = useState<RoomState | null>(null);
   const [connected, setConnected] = useState(false);
-  // onEnd が変わるたびにつなぎ直さないよう、最新の onEnd を ref に入れておく
-  const onEndRef = useRef(onEnd);
+  // handlers が変わるたびにつなぎ直さないよう、最新の handlers を ref に入れておく
+  const handlersRef = useRef(handlers);
   useEffect(() => {
-    onEndRef.current = onEnd;
+    handlersRef.current = handlers;
   });
 
   const socketRef = useRef<WebSocket | null>(null);
@@ -62,7 +73,7 @@ export function useRoomConnection(
 
     const end = (reason: ConnectionEnd) => {
       stopped = true;
-      onEndRef.current(reason);
+      handlersRef.current.onEnd(reason);
     };
 
     const retry = async () => {
@@ -89,10 +100,18 @@ export function useRoomConnection(
       };
       socket.onmessage = (e) => {
         const message = parseServerMessage(e.data);
-        if (message?.type === "state") {
-          attempt = 0;
-          setState(message.state);
-          setConnected(true);
+        switch (message?.type) {
+          case "state":
+            attempt = 0;
+            setState(message.state);
+            setConnected(true);
+            break;
+          case "reaction":
+            handlersRef.current.onReaction(message.kind);
+            break;
+          case "error":
+            handlersRef.current.onError(message.error);
+            break;
         }
       };
       socket.onclose = (e) => {

@@ -41,7 +41,7 @@ type Props = {
 
 /**
  * 開発用: 画面を直接切り替える。開発サーバーでだけ出す（デプロイした画面には出さない）。
- * サーバーからフェーズを受け取るようになったら（#40・#41）、消すか作り直す
+ * 仮の部屋（DEV_STATE）はサーバーにつながないので、画面の形を見るだけに使う（写真は読み込めない）
  */
 export function DevPhaseSwitcher({ room, phase, onChange }: Props) {
   return (

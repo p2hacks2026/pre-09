@@ -1,21 +1,103 @@
-import { REASON_MAX_LENGTH } from "@repo/shared";
+import {
+  type ClientMessage,
+  REASON_MAX_LENGTH,
+  ReasonTextSchema,
+  type RoomState,
+} from "@repo/shared";
 import { Lock } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { ApiError, uploadPhoto } from "../api";
 import { isOverLimit, LimitedTextarea } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
 import { PhotoPicker } from "../photo/PhotoPicker";
 import type { ProcessedPhoto } from "../photo/processPhoto";
+import { RoomPhoto } from "../photo/RoomPhoto";
+import type { Room } from "../room";
+import { Countdown } from "./Countdown";
+import { HostSkipButton } from "./HostSkipButton";
+import { PlayerProgress } from "./PlayerProgress";
 
 type Props = {
+  room: Room;
+  roomState: RoomState | null;
+  /** いまサーバーとつながっているか */
+  connected: boolean;
   /** 撮影のお題。お題なしなら null */
   prompt: string | null;
-  onSubmit: () => void;
+  send: (message: ClientMessage) => void;
 };
 
-/** 投稿（posting）。写真 1 枚と「撮った理由」を出す。サーバーへの送信は #39・#41 で作る */
-export function Posting({ prompt, onSubmit }: Props) {
+/** 投稿（posting）。写真 1 枚と「撮った理由」を出す。出し終えたら、みんなを待つ */
+export function Posting(props: Props) {
+  const { roomState } = props;
+  return roomState?.myPost ? (
+    <PostingWait {...props} roomState={roomState} />
+  ) : (
+    <PostingForm {...props} />
+  );
+}
+
+/** 写真のアップロードの様子 */
+type Upload =
+  | { status: "uploading"; done: Promise<boolean> }
+  | { status: "done" }
+  | { status: "error"; message: string; blob: Blob };
+
+function PostingForm({ room, roomState, connected, prompt, send }: Props) {
   const [photo, setPhoto] = useState<ProcessedPhoto | null>(null);
+  const [upload, setUpload] = useState<Upload | null>(null);
   const [reason, setReason] = useState("");
+  const [waiting, setWaiting] = useState(false);
+  // 写真を選び直したら、前のアップロードの結果は画面に出さない
+  const uploadIdRef = useRef(0);
+  // 前のアップロードが終わってから次を送る（あとから選んだ写真が、サーバーに最後に届くように）
+  const lastUploadRef = useRef<Promise<unknown>>(Promise.resolve());
+
+  // 写真は選んだらすぐ送っておき、撮った理由を書いているあいだに送り終える
+  const startUpload = (blob: Blob) => {
+    const id = ++uploadIdRef.current;
+    const done = lastUploadRef.current
+      .catch(() => {})
+      .then(() => uploadPhoto(room, blob))
+      .then(
+        () => {
+          if (id === uploadIdRef.current) setUpload({ status: "done" });
+          return true;
+        },
+        (e: unknown) => {
+          if (id === uploadIdRef.current) {
+            setUpload({
+              status: "error",
+              message:
+                e instanceof ApiError
+                  ? e.message
+                  : "写真を送れませんでした。もう一度試してください。",
+              blob,
+            });
+          }
+          return false;
+        },
+      );
+    lastUploadRef.current = done;
+    setUpload({ status: "uploading", done });
+  };
+
+  const submit = async () => {
+    const parsed = ReasonTextSchema.safeParse(reason);
+    if (!upload || upload.status === "error" || !parsed.success) return;
+    setWaiting(true);
+    const ok = upload.status === "done" || (await upload.done);
+    setWaiting(false);
+    // 部屋の状態に自分の投稿（myPost）が入ったら、待ち画面に変わる
+    if (ok) send({ type: "post", reason: parsed.data });
+  };
+
+  const canSubmit =
+    photo !== null &&
+    upload?.status !== "error" &&
+    ReasonTextSchema.safeParse(reason).success &&
+    connected &&
+    !waiting;
 
   return (
     <Screen
@@ -23,21 +105,41 @@ export function Posting({ prompt, onSubmit }: Props) {
         <button
           type="button"
           className="btn"
-          onClick={onSubmit}
-          disabled={!photo || isOverLimit(reason, REASON_MAX_LENGTH)}
+          onClick={() => void submit()}
+          disabled={!canSubmit || isOverLimit(reason, REASON_MAX_LENGTH)}
         >
-          投稿する
+          {waiting ? "写真を送っています…" : "投稿する"}
         </button>
       }
     >
-      <h1>写真と「撮った理由」を出そう</h1>
+      <div className="screen-title">
+        <h1>写真と「撮った理由」を出そう</h1>
+        <Countdown deadline={roomState?.deadline ?? null} />
+      </div>
       {prompt && (
         <p className="posting-prompt">
           <span className="posting-prompt-label">お題</span>
           {prompt}
         </p>
       )}
-      <PhotoPicker onChange={setPhoto} />
+      <PhotoPicker
+        onChange={(p) => {
+          setPhoto(p);
+          startUpload(p.blob);
+        }}
+      />
+      {upload?.status === "error" && (
+        <div className="upload-error" role="alert">
+          <p className="error">{upload.message}</p>
+          <button
+            type="button"
+            className="btn ghost small"
+            onClick={() => startUpload(upload.blob)}
+          >
+            もう一度送る
+          </button>
+        </div>
+      )}
       <div>
         <label htmlFor="reason" className="field-label">
           撮った理由
@@ -54,6 +156,63 @@ export function Posting({ prompt, onSubmit }: Props) {
           理由は、ひっくり返しまであなた以外には見えません
         </p>
       </div>
+    </Screen>
+  );
+}
+
+function PostingWait({
+  room,
+  roomState,
+  send,
+}: Props & { roomState: RoomState }) {
+  const myPost = roomState.myPost;
+  const isHost = roomState.players.some(
+    (p) => p.id === room.playerId && p.isHost,
+  );
+  const ideahack = roomState.mode === "ideahack";
+  return (
+    <Screen
+      actions={
+        ideahack && isHost ? (
+          <HostSkipButton
+            someoneWorking={roomState.players.some((p) => !p.done)}
+            confirmText="待たずに進むと、その人の写真は出ません。"
+            onAdvance={() => send({ type: "advance", step: roomState.step })}
+          />
+        ) : undefined
+      }
+    >
+      <div className="screen-title">
+        <h1>投稿しました</h1>
+        <Countdown deadline={roomState.deadline} />
+      </div>
+      <p className="lead">
+        {ideahack
+          ? "全員がそろうか、ホストが進めると、コメントに進みます。"
+          : "全員がそろうか、時間になると、コメントに進みます。"}
+      </p>
+      {myPost && (
+        <>
+          <RoomPhoto
+            room={room}
+            postId={myPost.id}
+            alt="あなたの写真"
+            className="small"
+          />
+          <p className="hint with-icon">
+            <Lock size={14} aria-hidden="true" />
+            撮った理由: {myPost.reason}
+          </p>
+        </>
+      )}
+      <section className="card">
+        <PlayerProgress
+          players={roomState.players}
+          me={room.playerId}
+          doneLabel="投稿ずみ"
+          workingLabel="考え中…"
+        />
+      </section>
     </Screen>
   );
 }
