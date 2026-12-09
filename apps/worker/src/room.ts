@@ -8,11 +8,13 @@ import {
   type Phase,
   type PlayerId,
   type PlayerName,
+  type PostId,
   ROOM_CAPACITY,
   type RoomId,
   type ServerMessage,
   type SessionToken,
 } from "@repo/shared";
+import { canViewPhoto, newPhotoKey } from "./photo";
 import { type PlayerRow, type RoomData, roomStateFor } from "./roomState";
 
 /** WebSocket の attachment（2KB まで）。参加者 ID だけを入れる */
@@ -26,6 +28,16 @@ export type JoinResult =
   | { ok: false; reason: JoinFailure };
 
 export type LeaveResult = "ok" | "invalid" | "started";
+
+/** 写真のアップロードの結果。invalid はトークンが正しくない、closed は posting ではない */
+export type UploadPhotoResult =
+  | { ok: true; postId: PostId }
+  | { ok: false; reason: "invalid" | "closed" };
+
+/** 写真を探した結果。見せてはいけない写真は、あるかどうかも教えず notFound にする */
+export type FindPhotoResult =
+  | { ok: true; key: string }
+  | { ok: false; reason: "invalid" | "notFound" };
 
 /** 受け取ったメッセージを、JSON として読んでから Zod で確かめる */
 function parseClientMessage(
@@ -67,6 +79,11 @@ type PlayerSqlRow = {
   name: string;
   is_host: number;
 };
+type PostSqlRow = {
+  author_id: string;
+  photo_key: string;
+  reason: string | null;
+};
 
 /**
  * 1 つの部屋。参加者と、参加者の WebSocket 接続を持つ。
@@ -104,6 +121,16 @@ export class Room extends DurableObject<Env> {
           token TEXT NOT NULL UNIQUE,
           name TEXT NOT NULL,
           is_host INTEGER NOT NULL
+        )`,
+      );
+      // 投稿は 1 人 1 行（1 人 1 枚）。写真の画像は R2 に置き、ここには R2 のキー（photo_key）だけを置く。
+      // 写真を選び直したら、id（投稿 ID）と photo_key を新しくする。reason は撮った理由を受け取るまで NULL
+      ctx.storage.sql.exec(
+        `CREATE TABLE IF NOT EXISTS posts (
+          author_id TEXT PRIMARY KEY,
+          id TEXT NOT NULL UNIQUE,
+          photo_key TEXT NOT NULL,
+          reason TEXT
         )`,
       );
     });
@@ -151,6 +178,98 @@ export class Room extends DurableObject<Env> {
     if (!this.inLobby()) return "started";
     this.deletePlayer(player, CloseCode.InvalidSession, "退出しました");
     return "ok";
+  }
+
+  /**
+   * 写真を R2 に保存し、送った人の投稿の写真にする（posting のあいだだけ）。
+   * 1 人 1 枚なので、選び直したら前の写真と置き換え、前の写真は R2 から消す。
+   * JPEG か・大きさが上限以下かは、呼ぶ前に Worker（index.ts）で確かめておく
+   */
+  async uploadPhoto(
+    token: SessionToken,
+    photo: Uint8Array,
+  ): Promise<UploadPhotoResult> {
+    const before = this.uploader(token);
+    if (!before.ok) return before;
+    const key = newPhotoKey(this.ctx.id.toString());
+    await this.env.PHOTOS.put(key, photo, {
+      httpMetadata: { contentType: "image/jpeg" },
+    });
+    // R2 に書いているあいだに、ほかの処理（フェーズが進む・退出など）が動いているかもしれないので、もう一度確かめる
+    const after = this.uploader(token);
+    if (!after.ok) {
+      await this.deletePhotoObject(key);
+      return after;
+    }
+    // ここから SQLite を書き換えるまでは await を挟まないので、同じ人が続けて送っても、前の写真を取りこぼさない
+    const old = this.ctx.storage.sql
+      .exec<{ photo_key: string }>(
+        "SELECT photo_key FROM posts WHERE author_id = ?",
+        after.player.id,
+      )
+      .toArray()[0];
+    const postId = crypto.randomUUID();
+    this.ctx.storage.sql.exec(
+      `INSERT INTO posts (author_id, id, photo_key) VALUES (?, ?, ?)
+       ON CONFLICT (author_id) DO UPDATE SET id = excluded.id, photo_key = excluded.photo_key`,
+      after.player.id,
+      postId,
+      key,
+    );
+    // 撮った理由まで投稿したあとに選び直したら、自分の投稿（myPost）の ID が変わるので知らせる
+    this.broadcastState();
+    if (old) await this.deletePhotoObject(old.photo_key);
+    return { ok: true, postId };
+  }
+
+  /** 写真を受け取る人に、その写真を見せてよいか確かめ、R2 のキーを返す */
+  async findPhoto(
+    token: SessionToken,
+    postId: PostId,
+  ): Promise<FindPhotoResult> {
+    const viewer = this.findPlayerByToken(token);
+    if (!viewer) return { ok: false, reason: "invalid" };
+    const room = this.readRoom();
+    const post = this.ctx.storage.sql
+      .exec<PostSqlRow>(
+        "SELECT author_id, photo_key, reason FROM posts WHERE id = ?",
+        postId,
+      )
+      .toArray()[0];
+    if (
+      !room ||
+      !post ||
+      !canViewPhoto(room.phase, viewer.id, {
+        authorId: post.author_id,
+        reason: post.reason,
+      })
+    ) {
+      return { ok: false, reason: "notFound" };
+    }
+    return { ok: true, key: post.photo_key };
+  }
+
+  /** 写真をアップロードしてよい参加者か。トークンが正しく、posting のときだけ */
+  private uploader(
+    token: SessionToken,
+  ):
+    | { ok: true; player: PlayerRow }
+    | { ok: false; reason: "invalid" | "closed" } {
+    const player = this.findPlayerByToken(token);
+    if (!player) return { ok: false, reason: "invalid" };
+    if (this.readRoom()?.phase !== "posting") {
+      return { ok: false, reason: "closed" };
+    }
+    return { ok: true, player };
+  }
+
+  /** R2 の写真を消す。消せなくても、部屋の後片付け（#42）で部屋ごと消えるので、エラーにはしない */
+  private async deletePhotoObject(key: string) {
+    try {
+      await this.env.PHOTOS.delete(key);
+    } catch (e) {
+      console.error("写真を R2 から消せませんでした", key, e);
+    }
   }
 
   /**

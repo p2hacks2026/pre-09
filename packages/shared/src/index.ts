@@ -110,10 +110,27 @@ export type Player = z.infer<typeof PlayerSchema>;
 
 // ---- 写真とコメント ----
 
-/** 投稿（写真 1 枚と撮った理由）の ID。サーバーが乱数で発行する。投稿者が分かる情報は入れない */
+/**
+ * 投稿（写真 1 枚と撮った理由）の ID。サーバーが乱数で発行する。投稿者が分かる情報は入れない。
+ * 写真を選び直すたびに新しくする（同じ ID の写真は変わらないので、画面やブラウザが写真をキャッシュしてよい）
+ */
 export const PostIdSchema = z.string().min(1).max(64);
 
 export type PostId = z.infer<typeof PostIdSchema>;
+
+/** 写真の大きさの上限（バイト）。サーバーは、これを超える写真を受け付けない（apps/worker/CLAUDE.md の「写真」） */
+export const PHOTO_MAX_BYTES = 3 * 1024 * 1024;
+
+/**
+ * POST /api/rooms/:roomId/photos（写真をアップロードする）のレスポンス。
+ * 本文は JPEG のバイト列そのもので送り、トークンは Authorization ヘッダーで送る
+ */
+export const UploadPhotoResponseSchema = z.object({
+  /** アップロードした写真の投稿 ID。GET /api/rooms/:roomId/photos/:postId で写真を受け取れる */
+  postId: PostIdSchema,
+});
+
+export type UploadPhotoResponse = z.infer<typeof UploadPhotoResponseSchema>;
 
 /** コメントの ID。サーバーが乱数で発行する */
 export const CommentIdSchema = z.string().min(1).max(64);
@@ -131,7 +148,7 @@ export const RevealedCommentSchema = z.object({
 export type RevealedComment = z.infer<typeof RevealedCommentSchema>;
 
 /**
- * 部屋の状態に入れる写真。画像は GET /api/rooms/:roomId/photos/:postId で受け取る（#39）。
+ * 部屋の状態に入れる写真。画像は GET /api/rooms/:roomId/photos/:postId で、トークンを付けて受け取る。
  * 投稿者・撮った理由・コメントは、明かされるまで本人以外には入れない（CLAUDE.md の「判断の基準」）
  */
 export const PhotoSchema = z.object({
@@ -231,7 +248,7 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("setMode"), mode: ModeSchema }),
   // lobby: ホストが「はじめる」を押す（posting に進む）
   z.object({ type: z.literal("start") }),
-  // posting: 撮った理由を送って投稿を終える。写真は先に HTTP でアップロードしておく（#39）
+  // posting: 撮った理由を送って投稿を終える。写真は先に HTTP（POST /api/rooms/:roomId/photos）でアップロードしておく
   z.object({ type: z.literal("post"), reason: ReasonTextSchema }),
   // commenting: 写真にコメントを書く（同じ写真にもう一度送ると書き直す）。書かずに「次へ」を押した写真には送らない
   z.object({

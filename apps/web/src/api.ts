@@ -1,8 +1,11 @@
 import {
   ErrorResponseSchema,
   JoinResponseSchema,
+  PHOTO_MAX_BYTES,
   type PlayerName,
+  type PostId,
   type RoomId,
+  UploadPhotoResponseSchema,
 } from "@repo/shared";
 import type { Room } from "./room";
 
@@ -68,6 +71,46 @@ export async function leaveRoom(room: Room): Promise<void> {
     method: "DELETE",
     headers: { Authorization: `Bearer ${room.token}` },
   });
+}
+
+/**
+ * 写真（processPhoto で作った JPEG）をアップロードする（posting のあいだだけ）。
+ * 1 人 1 枚なので、もう一度送ると前の写真と置き換わる。写真の投稿 ID を返す
+ */
+export async function uploadPhoto(room: Room, photo: Blob): Promise<PostId> {
+  if (photo.size > PHOTO_MAX_BYTES) {
+    throw new ApiError("写真が大きすぎます。別の写真を選んでください。");
+  }
+  const res = await request(`/api/rooms/${room.roomId}/photos`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${room.token}`,
+      "Content-Type": "image/jpeg",
+    },
+    body: photo,
+  });
+  if (!res.ok) {
+    const message = await serverMessage(res);
+    throw new ApiError(
+      message
+        ? `${message}。`
+        : "写真を送れませんでした。もう一度試してください。",
+    );
+  }
+  return UploadPhotoResponseSchema.parse(await res.json()).postId;
+}
+
+/**
+ * 写真を受け取る。画面に出すときは URL.createObjectURL で object URL にし、いらなくなったら解放する
+ * （<img src> に API の URL を入れると、トークンを送れないため）
+ */
+export async function fetchPhoto(room: Room, postId: PostId): Promise<Blob> {
+  const res = await request(
+    `/api/rooms/${room.roomId}/photos/${encodeURIComponent(postId)}`,
+    { headers: { Authorization: `Bearer ${room.token}` } },
+  );
+  if (!res.ok) throw new ApiError("写真を読み込めませんでした。");
+  return res.blob();
 }
 
 /** ルーム ID の部屋があるか確かめる */

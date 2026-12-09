@@ -2,14 +2,19 @@ import {
   type ErrorResponse,
   JoinRequestSchema,
   type JoinResponse,
+  PHOTO_MAX_BYTES,
   PhaseSchema,
+  PostIdSchema,
   ROOM_CAPACITY,
   type RoomId,
   RoomIdSchema,
   type RoomResponse,
+  type SessionToken,
   SessionTokenSchema,
+  type UploadPhotoResponse,
 } from "@repo/shared";
 import { type Context, Hono } from "hono";
+import { isJpeg, readBodyUpTo } from "./photo";
 import type { JoinFailure } from "./room";
 
 export { Room } from "./room";
@@ -31,6 +36,9 @@ const error = (message: string): ErrorResponse => ({ error: message });
 const INVALID_ROOM_ID = "ルーム ID は 0 から始まらない 6 桁の数字です";
 const ROOM_NOT_FOUND = "この部屋は見つかりません";
 const INVALID_NAME = "名前を入れてください";
+const NOT_A_PLAYER = "この部屋の参加者ではありません";
+const PHOTO_TOO_LARGE = `写真が大きすぎます（${PHOTO_MAX_BYTES / 1024 / 1024}MB まで）`;
+const PHOTO_NOT_FOUND = "この写真は見つかりません";
 
 const JOIN_FAILURE_MESSAGES: Record<JoinFailure, string> = {
   full: `この部屋はいっぱいです（${ROOM_CAPACITY} 人まで）`,
@@ -46,6 +54,14 @@ async function findRoom(
   const objectId = await registry(c.env).find(roomId.data);
   if (!objectId) return c.json(error(ROOM_NOT_FOUND), 404);
   return { roomId: roomId.data, objectId };
+}
+
+/** Authorization ヘッダーのトークンを読む（トークンは URL には入れない）。形が正しくなければ null */
+function readToken(c: AppContext): SessionToken | null {
+  const result = SessionTokenSchema.safeParse(
+    c.req.header("Authorization")?.replace(/^Bearer /, ""),
+  );
+  return result.success ? result.data : null;
 }
 
 /** リクエストの本文から名前を読む。正しくなければ null */
@@ -104,23 +120,79 @@ app.post("/api/rooms/:roomId/players", async (c) => {
 app.delete("/api/rooms/:roomId/players/me", async (c) => {
   const room = await findRoom(c);
   if (room instanceof Response) return room;
-  const token = SessionTokenSchema.safeParse(
-    c.req.header("Authorization")?.replace(/^Bearer /, ""),
-  );
-  if (!token.success) {
-    return c.json(error("この部屋の参加者ではありません"), 401);
-  }
-  const result = await roomObject(c.env, room.objectId).removePlayer(
-    token.data,
-  );
+  const token = readToken(c);
+  if (!token) return c.json(error(NOT_A_PLAYER), 401);
+  const result = await roomObject(c.env, room.objectId).removePlayer(token);
   switch (result) {
     case "ok":
       return c.body(null, 204);
     case "invalid":
-      return c.json(error("この部屋の参加者ではありません"), 401);
+      return c.json(error(NOT_A_PLAYER), 401);
     case "started":
       return c.json(error("ゲームが始まったあとは退出できません"), 409);
   }
+});
+
+// 写真をアップロードする（posting のあいだだけ）。本文は JPEG のバイト列そのもの（multipart にしない）。
+// トークンは Authorization ヘッダーで送る。1 人 1 枚なので、選び直したら前の写真と置き換わる。
+// 写真を受け取るときに使う投稿 ID を返す
+app.post("/api/rooms/:roomId/photos", async (c) => {
+  const room = await findRoom(c);
+  if (room instanceof Response) return room;
+  const token = readToken(c);
+  if (!token) return c.json(error(NOT_A_PLAYER), 401);
+  // Content-Length で大きすぎると分かれば、本文を読まずに断る
+  if (Number(c.req.header("Content-Length")) > PHOTO_MAX_BYTES) {
+    return c.json(error(PHOTO_TOO_LARGE), 413);
+  }
+  const photo = await readBodyUpTo(c.req.raw.body, PHOTO_MAX_BYTES);
+  if (!photo) return c.json(error(PHOTO_TOO_LARGE), 413);
+  // 形式は Content-Type ではなく、ファイルの先頭のバイトで確かめる
+  if (!isJpeg(photo)) return c.json(error("JPEG の画像を送ってください"), 415);
+  const result = await roomObject(c.env, room.objectId).uploadPhoto(
+    token,
+    photo,
+  );
+  if (!result.ok) {
+    return result.reason === "invalid"
+      ? c.json(error(NOT_A_PLAYER), 401)
+      : c.json(error("いまは写真を出せません"), 409);
+  }
+  return c.json({ postId: result.postId } satisfies UploadPhotoResponse, 201);
+});
+
+// 写真を返す。同じ部屋の参加者だけが見られる。自分の写真はいつでも、ほかの人の写真は commenting から。
+// トークンは Authorization ヘッダーで送る（画面は fetch で受け取り、object URL にして出す）
+app.get("/api/rooms/:roomId/photos/:postId", async (c) => {
+  const room = await findRoom(c);
+  if (room instanceof Response) return room;
+  const token = readToken(c);
+  if (!token) return c.json(error(NOT_A_PLAYER), 401);
+  const postId = PostIdSchema.safeParse(c.req.param("postId"));
+  if (!postId.success) return c.json(error(PHOTO_NOT_FOUND), 404);
+  const result = await roomObject(c.env, room.objectId).findPhoto(
+    token,
+    postId.data,
+  );
+  if (!result.ok) {
+    return result.reason === "invalid"
+      ? c.json(error(NOT_A_PLAYER), 401)
+      : c.json(error(PHOTO_NOT_FOUND), 404);
+  }
+  const object = await c.env.PHOTOS.get(result.key);
+  if (!object) return c.json(error(PHOTO_NOT_FOUND), 404);
+  return new Response(object.body, {
+    headers: {
+      "Content-Type": "image/jpeg",
+      // 投稿 ID は写真を選び直すたびに変わるので、同じ URL の写真は変わらない。そのためブラウザにキャッシュさせる。
+      // private: 共有のキャッシュ（CDN など）には置かせない。
+      // Vary: 同じブラウザの別のタブ（別の参加者）には、キャッシュから返さず、サーバーで確かめる
+      "Cache-Control": "private, max-age=86400, immutable",
+      Vary: "Authorization",
+      // 先頭だけ JPEG に見せかけたファイルを、ブラウザがほかの形式（HTML など）として読まないようにする
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 });
 
 // 部屋の WebSocket につなぐ。つないだら最初に hello でトークンを送る
