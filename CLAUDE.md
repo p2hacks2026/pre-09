@@ -210,6 +210,7 @@ biome.json           リント・フォーマット（Biome）の設定
 - 各ファイルの役割は、ファイルの中のコメントとコードを見る。API のルートは `apps/worker/src/index.ts`、WebSocket のメッセージは `packages/shared` の `ClientMessageSchema` / `ServerMessageSchema` を見る。
 - `apps/web/public/` のファイルは、ビルドでそのまま `dist` に写され、同じパスで配信される。
   - `third-party-licenses.txt`: ブラウザに配信しているライブラリとフォントのライセンスの全文（`/third-party-licenses.txt` で見られる）。下の「作業のルール」のとおり、ライブラリを足したら更新する
+  - `favicon.ico`・`apple-touch-icon.png`: ファビコンと、スマホのホーム画面に追加したときのアイコン（作り方は `apps/web/CLAUDE.md` の「ファビコン」）
 
 ### 作業のルール
 
