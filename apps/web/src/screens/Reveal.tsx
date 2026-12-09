@@ -30,7 +30,7 @@ function actionLabel(cursor: RevealCursor, lastPhoto: boolean): string {
   if (cursor.openedComments < cursor.totalComments) {
     return cursor.openedComments === 0 ? "コメントを開く" : "次のコメント";
   }
-  if (!cursor.reasonRevealed) return "撮った理由をひっくり返す";
+  if (!cursor.reasonRevealed) return "本人のコメントをひっくり返す";
   return lastPhoto ? "結果を見る" : "次の写真へ";
 }
 
@@ -228,12 +228,12 @@ function ReasonCard({ revealed, reason, author }: ReasonCardProps) {
     <div className={revealed ? "flip flipped" : "flip"}>
       <div className="flip-inner">
         <div className="flip-face front" aria-hidden={revealed}>
-          撮った理由は…？
+          本人のコメントは…？
         </div>
         <div className="flip-face back" aria-hidden={!revealed}>
           {revealed && (
             <>
-              <div className="flip-label">{author}が撮った理由</div>
+              <div className="flip-label">{author}のコメント</div>
               <div className="flip-reason">{reason}</div>
             </>
           )}

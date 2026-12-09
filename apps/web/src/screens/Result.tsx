@@ -94,7 +94,7 @@ export function Result({ room, roomState, connected, send }: Props) {
                   : `${author.name}さんの写真`}
               </p>
               <p className="reason-box">
-                <span className="reason-box-label">撮った理由</span>
+                <span className="reason-box-label">本人のコメント</span>
                 {photo.reason}
               </p>
               {photo.comments.length === 0 ? (
