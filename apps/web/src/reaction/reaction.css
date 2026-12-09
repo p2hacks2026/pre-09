@@ -1,25 +1,5 @@
 /* リアクションのボタンと、浮かぶマーク。点滅はさせず、ゆっくり浮かんで薄くなって消える（CLAUDE.md の「判断の基準」） */
 
-.reaction-button.heart,
-.floating-reaction.heart {
-  --c: #d6336c;
-}
-
-.reaction-button.sparkle,
-.floating-reaction.sparkle {
-  --c: #e8a200;
-}
-
-.reaction-button.surprise,
-.floating-reaction.surprise {
-  --c: #e8590c;
-}
-
-.reaction-button.question,
-.floating-reaction.question {
-  --c: #1c7ed6;
-}
-
 /* 下に固定するボタンの上に、1 行で並べる */
 .screen-actions:has(.reaction-bar) {
   flex-wrap: wrap;
@@ -45,10 +25,16 @@
   border: 1px solid var(--line);
   border-radius: 50%;
   background: var(--surface);
-  color: var(--c);
   cursor: pointer;
   /* 連打しても、ダブルタップで画面が拡大されないようにする */
   touch-action: manipulation;
+}
+
+.reaction-button img {
+  width: 28px;
+  height: 28px;
+  /* 押したときにイラストではなくボタンが押されるよう、画像は操作を受けない */
+  pointer-events: none;
 }
 
 .reaction-button:disabled {
@@ -84,7 +70,8 @@
   position: absolute;
   left: var(--x);
   bottom: 150px;
-  color: var(--c);
+  width: 44px;
+  height: 44px;
   opacity: 0;
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.15));
   animation: reaction-float 2.8s ease-out forwards;
