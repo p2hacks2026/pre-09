@@ -1,9 +1,13 @@
 import {
+  CustomPromptSchema,
   type Mode,
   type Player,
   type PlayerId,
   type PlayerName,
   PlayerNameSchema,
+  PROMPT_MAX_LENGTH,
+  type PromptStyle,
+  PromptStyleSchema,
   ROOM_CAPACITY,
   type RoomState,
 } from "@repo/shared";
@@ -17,12 +21,13 @@ import {
   Unplug,
   UserX,
 } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Avatar } from "../avatar/Avatar";
+import { isOverLimit } from "../form/LimitedTextarea";
 import { NameField } from "../form/NameField";
 import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
-import { MODE_INFO, shiftMode } from "../modes";
+import { MODE_INFO, PROMPT_STYLE_LABEL, shiftMode } from "../modes";
 import { formatRoomId, type Room } from "../room";
 
 type Props = {
@@ -40,7 +45,67 @@ type Props = {
   onKick: (playerId: PlayerId) => void;
   /** ホストが、モードを選ぶ */
   onSetMode: (mode: Mode) => void;
+  /** ホストが、お題の出し方を選ぶ */
+  onSetPromptStyle: (style: PromptStyle) => void;
+  /** ホストが、お題を書く（打つのが止まってから送る） */
+  onSetCustomPrompt: (text: string) => void;
 };
+
+/** お題を打つのが止まってから、サーバーに送るまでの時間 */
+const CUSTOM_PROMPT_SEND_DELAY_MS = 500;
+
+/**
+ * ホストが書いているお題。手元の文を正にし、サーバーから届いた文で、打っている途中の文を上書きしない
+ * （日本語入力の変換中に文字が消えないように）。サーバーの文を使うのは、はじめに出すときと、ホストを譲られたときだけ。
+ * 打つのが止まってから送り、上限を超えている文は送らない。flush は送っていない文をすぐ送る（「はじめる」の前に使う）
+ */
+function useCustomPromptDraft(
+  serverText: string | null,
+  isHost: boolean,
+  onSend: (text: string) => void,
+) {
+  // null は、まだ手元で打っていない（サーバーの文を出す）
+  const [draft, setDraft] = useState<string | null>(null);
+  // ホストでなくなったら手元の文を捨て、次にホストになったらサーバーの文から始める
+  const [wasHost, setWasHost] = useState(isHost);
+  if (wasHost !== isHost) {
+    setWasHost(isHost);
+    setDraft(null);
+  }
+
+  const pending = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const sendRef = useRef(onSend);
+  sendRef.current = onSend;
+
+  const flush = () => {
+    clearTimeout(timer.current);
+    if (pending.current !== null) sendRef.current(pending.current);
+    pending.current = null;
+  };
+
+  // 画面を離れるときは、送らずに捨てる（ゲームを始めるときは、先に flush している）
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  // ホストを譲ったら、送っていない文は捨てる（ホストでなくなったあとに送ると、サーバーがエラーを返すため）
+  useEffect(() => {
+    if (isHost) return;
+    clearTimeout(timer.current);
+    pending.current = null;
+  }, [isHost]);
+
+  const change = (value: string) => {
+    setDraft(value);
+    clearTimeout(timer.current);
+    const parsed = CustomPromptSchema.safeParse(value);
+    pending.current = parsed.success ? parsed.data : null;
+    if (pending.current !== null) {
+      timer.current = setTimeout(flush, CUSTOM_PROMPT_SEND_DELAY_MS);
+    }
+  };
+
+  return { text: draft ?? serverText ?? "", change, flush };
+}
 
 /** ホストを一番上にし、そのあとは入った順のまま並べる */
 const hostFirst = (players: Player[]) =>
@@ -59,22 +124,54 @@ export function Lobby({
   onTransferHost,
   onKick,
   onSetMode,
+  onSetPromptStyle,
+  onSetCustomPrompt,
 }: Props) {
-  // モードはサーバーが持ち、ホストが切り替えると全員の画面がそろって変わる
+  // モードとお題の出し方はサーバーが持ち、ホストが切り替えると全員の画面がそろって変わる
   const mode = roomState?.mode ?? "casual";
   const info = MODE_INFO[mode];
+  const promptStyle = roomState?.promptStyle ?? "none";
   const members = hostFirst(roomState?.players ?? []);
   const isHost = members.some((m) => m.id === room.playerId && m.isHost);
   const slots = Array.from({ length: ROOM_CAPACITY }, (_, i) => members[i]);
+  const customPrompt = useCustomPromptDraft(
+    roomState?.customPrompt ?? null,
+    isHost,
+    onSetCustomPrompt,
+  );
+  // 「はじめる」を押せるかは、手元の文で決める（30 文字を超えた文はサーバーが受け付けず、古い文のまま始まってしまうため）
+  const promptProblem =
+    promptStyle !== "host"
+      ? null
+      : isOverLimit(customPrompt.text.trim(), PROMPT_MAX_LENGTH)
+        ? `お題を ${PROMPT_MAX_LENGTH} 文字までにしてください`
+        : customPrompt.text.trim() === ""
+          ? "お題を入れてください"
+          : null;
 
   return (
     <Screen
       actionsAlign="center"
       actions={
         isHost ? (
-          <button type="button" className="btn start-button" onClick={onStart}>
-            はじめる
-          </button>
+          promptProblem ? (
+            // 押せない理由を、ボタンの中に出す（ボタンの高さを変えないため）
+            <button type="button" className="btn start-button" disabled>
+              {promptProblem}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn start-button"
+              onClick={() => {
+                // 送っていないお題を先に送る。WebSocket は順番どおり届くので、サーバーは新しいお題で始める
+                customPrompt.flush();
+                onStart();
+              }}
+            >
+              はじめる
+            </button>
+          )
         ) : (
           // ホストでない人の画面でも、同じ大きさにしてそろえる
           <button type="button" className="btn start-button" disabled>
@@ -125,6 +222,13 @@ export function Lobby({
           </div>
           {/* 説明の長さが変わっても、枠の高さは変えない */}
           <p className="mode-description">{info.description}</p>
+          <PromptStyleField
+            style={promptStyle}
+            isHost={isHost}
+            text={customPrompt.text}
+            onChangeStyle={onSetPromptStyle}
+            onChangeText={customPrompt.change}
+          />
         </section>
 
         <section className="card lobby-members" aria-labelledby="members-title">
@@ -192,6 +296,87 @@ export function Lobby({
         </section>
       </div>
     </Screen>
+  );
+}
+
+type PromptStyleFieldProps = {
+  style: PromptStyle;
+  isHost: boolean;
+  /** ホストが書いているお題（手元の文） */
+  text: string;
+  onChangeStyle: (style: PromptStyle) => void;
+  onChangeText: (text: string) => void;
+};
+
+/**
+ * お題の出し方の切り替え（なし・ランダム・ホストが決める）と、その下の 1 行。
+ * ホスト以外は切り替えを押せず、いまの出し方が見えるだけ。ホストが書いたお題は、ホストにしか出さない。
+ * 下の 1 行は、出し方が変わっても高さを変えない
+ */
+function PromptStyleField({
+  style,
+  isHost,
+  text,
+  onChangeStyle,
+  onChangeText,
+}: PromptStyleFieldProps) {
+  const over = isOverLimit(text.trim(), PROMPT_MAX_LENGTH);
+  return (
+    <div className="lobby-prompt">
+      <div className="lobby-prompt-head">
+        <span id="prompt-style-title" className="lobby-prompt-title">
+          お題
+        </span>
+        <fieldset
+          className="segmented"
+          aria-labelledby="prompt-style-title"
+          disabled={!isHost}
+        >
+          {PromptStyleSchema.options.map((s) => (
+            <label key={s}>
+              <input
+                type="radio"
+                name="prompt-style"
+                checked={style === s}
+                onChange={() => onChangeStyle(s)}
+              />
+              {PROMPT_STYLE_LABEL[s]}
+            </label>
+          ))}
+        </fieldset>
+      </div>
+      <div className="lobby-prompt-body">
+        {style === "host" && isHost ? (
+          <div className="prompt-input">
+            <input
+              type="text"
+              aria-label="お題"
+              aria-describedby="prompt-count"
+              aria-invalid={over}
+              placeholder="お題を入れてください"
+              // 上限を超えても少しは打てるようにし、日本語入力の変換中に文字が消えないようにする（LimitedTextarea と同じ）
+              maxLength={PROMPT_MAX_LENGTH + 15}
+              value={text}
+              onChange={(e) => onChangeText(e.target.value)}
+            />
+            <span
+              id="prompt-count"
+              className={`char-count${over ? " over" : ""}`}
+            >
+              {text.trim().length} / {PROMPT_MAX_LENGTH}
+            </span>
+          </div>
+        ) : (
+          <p className="lobby-prompt-note">
+            {style === "host"
+              ? "ホストがお題を決めます。はじめると出ます。"
+              : style === "random"
+                ? "お題をランダムに選びます"
+                : "お題はなし！好きな写真を選ぼう！"}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 

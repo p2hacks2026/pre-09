@@ -8,6 +8,10 @@ const base: RoomData = {
   roomId: "482915",
   phase: "lobby",
   mode: "casual",
+  promptStyle: "host",
+  customPrompt: "お題-ホストが書いた",
+  // lobby では prompt は使わない（始めたときに決める）。lobby で送らないことを確かめるため、入れておく
+  prompt: "お題-決まった",
   players: [
     {
       id: "p1",
@@ -142,6 +146,46 @@ describe("roomStateFor: どのフェーズでも", () => {
       },
     ]);
   });
+});
+
+describe("roomStateFor: お題", () => {
+  it("lobby では、ホストが書いたお題をホストにだけ送る", () => {
+    expect(stateFor("p1", {}).customPrompt).toBe("お題-ホストが書いた");
+    for (const viewer of ["p2", "p3"]) {
+      const json = jsonFor(viewer, {});
+      expect(json).not.toContain("お題-ホストが書いた");
+      expect(stateFor(viewer, {}).customPrompt).toBeNull();
+    }
+  });
+
+  it("お題の出し方は全員に送る", () => {
+    for (const viewer of viewers) {
+      expect(stateFor(viewer, {}).promptStyle).toBe("host");
+    }
+  });
+
+  it("lobby では、決まったお題を送らない", () => {
+    for (const viewer of viewers) {
+      expect(stateFor(viewer, {}).prompt).toBeNull();
+    }
+  });
+
+  it.each(["posting", "commenting", "reveal", "result"] as const)(
+    "%s では、全員に同じお題を送り、ホストが書きかけたお題は送らない",
+    (phase) => {
+      for (const viewer of viewers) {
+        const state = stateFor(viewer, {
+          phase,
+          reveal:
+            phase === "reveal"
+              ? { photoIndex: 0, openedComments: 0, reasonRevealed: false }
+              : null,
+        });
+        expect(state.prompt).toBe("お題-決まった");
+        expect(state.customPrompt).toBeNull();
+      }
+    },
+  );
 });
 
 describe.each(["lobby", "posting", "commenting"] as const)(

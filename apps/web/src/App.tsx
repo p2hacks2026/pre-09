@@ -185,6 +185,8 @@ function PhaseScreen({
           }
           onKick={(playerId) => send({ type: "kick", playerId })}
           onSetMode={(mode) => send({ type: "setMode", mode })}
+          onSetPromptStyle={(style) => send({ type: "setPromptStyle", style })}
+          onSetCustomPrompt={(text) => send({ type: "setCustomPrompt", text })}
         />
       );
     case "posting":
@@ -193,8 +195,8 @@ function PhaseScreen({
           room={room}
           roomState={roomState}
           connected={connected}
-          // 仮: どのお題を出すか（なし・ホストが決める・ランダム）は #77 で決める。いまは候補の 1 つ目
-          prompt={MODE_INFO[mode].prompts[0] ?? null}
+          // お題はサーバーが始めたときに決め、全員に同じものを送る。「なし」なら null で、出さない
+          prompt={roomState?.prompt ?? null}
           send={send}
         />
       );
