@@ -1,4 +1,5 @@
 import type { Phase, PlayerId } from "@repo/shared";
+import { roomPhotoPrefix } from "./cleanup";
 
 // 写真のアップロードと配信で使う関数。部屋の Durable Object（room.ts）と Worker（index.ts）から使う。
 // 決まりごとは apps/worker/CLAUDE.md の「写真」にある
@@ -47,7 +48,7 @@ export async function readBodyUpTo(
  * 誰が撮ったかが分かる情報（参加者 ID など）は入れない
  */
 export function newPhotoKey(roomObjectId: string): string {
-  return `rooms/${roomObjectId}/${crypto.randomUUID()}.jpg`;
+  return `${roomPhotoPrefix(roomObjectId)}${crypto.randomUUID()}.jpg`;
 }
 
 /** 写真を見せてよいかを決めるのに使う、投稿の中身 */

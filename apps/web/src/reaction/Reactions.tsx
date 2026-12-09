@@ -1,32 +1,32 @@
 import { REACTION_MAX_FLOATING, type ReactionKind } from "@repo/shared";
-import {
-  CircleAlert,
-  CircleQuestionMark,
-  Heart,
-  type LucideIcon,
-  Sparkles,
-} from "lucide-react";
 import { type CSSProperties, useCallback, useRef, useState } from "react";
+import heart from "../assets/reactions/heart.webp";
+import question from "../assets/reactions/question.webp";
+import sparkle from "../assets/reactions/sparkle.webp";
+import surprise from "../assets/reactions/surprise.webp";
 import "./reaction.css";
 
 // リアクション（CLAUDE.md の「判断の基準」）。ひっくり返しのあいだ、押したマークが全員の画面に浮かんで消える。
 // 押した人の名前も数も出さず、保存もしない。点滅はさせず、下から上へゆっくり浮かんで薄くなる
 
-/** 4 種類のリアクションの名前とアイコン。並びはボタンの順 */
+/**
+ * 4 種類のリアクションの名前とイラスト。並びはボタンの順。
+ * イラストはチームで描いたもの（apps/web/CLAUDE.md の「アイコン」の例外）
+ */
 export const REACTIONS: readonly {
   kind: ReactionKind;
   label: string;
-  Icon: LucideIcon;
+  image: string;
 }[] = [
-  { kind: "heart", label: "ハート", Icon: Heart },
-  { kind: "sparkle", label: "きらきら", Icon: Sparkles },
-  { kind: "surprise", label: "びっくり", Icon: CircleAlert },
-  { kind: "question", label: "はてな", Icon: CircleQuestionMark },
+  { kind: "heart", label: "ハート", image: heart },
+  { kind: "sparkle", label: "きらきら", image: sparkle },
+  { kind: "surprise", label: "びっくり", image: surprise },
+  { kind: "question", label: "はてな", image: question },
 ];
 
-const ICONS = Object.fromEntries(
-  REACTIONS.map((r) => [r.kind, r.Icon]),
-) as Record<ReactionKind, LucideIcon>;
+const IMAGES = Object.fromEntries(
+  REACTIONS.map((r) => [r.kind, r.image]),
+) as Record<ReactionKind, string>;
 
 /** 浮かんでいるマーク 1 つ */
 type Floating = {
@@ -72,21 +72,19 @@ type LayerProps = {
 export function ReactionLayer({ items, onDone }: LayerProps) {
   return (
     <div className="reaction-layer" aria-hidden="true">
-      {items.map((f) => {
-        const Icon = ICONS[f.kind];
-        return (
-          <span
-            key={f.id}
-            className={`floating-reaction ${f.kind}`}
-            style={
-              { "--x": `${f.x}%`, "--drift": `${f.drift}px` } as CSSProperties
-            }
-            onAnimationEnd={() => onDone(f.id)}
-          >
-            <Icon size={34} fill="currentColor" fillOpacity={0.25} />
-          </span>
-        );
-      })}
+      {items.map((f) => (
+        <img
+          key={f.id}
+          className="floating-reaction"
+          src={IMAGES[f.kind]}
+          alt=""
+          draggable={false}
+          style={
+            { "--x": `${f.x}%`, "--drift": `${f.drift}px` } as CSSProperties
+          }
+          onAnimationEnd={() => onDone(f.id)}
+        />
+      ))}
     </div>
   );
 }
@@ -105,15 +103,15 @@ export function ReactionBar({ onReact, disabled }: BarProps) {
       aria-label="リアクション"
       disabled={disabled}
     >
-      {REACTIONS.map(({ kind, label, Icon }) => (
+      {REACTIONS.map(({ kind, label, image }) => (
         <button
           key={kind}
           type="button"
-          className={`reaction-button ${kind}`}
+          className="reaction-button"
           aria-label={label}
           onClick={() => onReact(kind)}
         >
-          <Icon size={22} aria-hidden="true" />
+          <img src={image} alt="" draggable={false} />
         </button>
       ))}
     </fieldset>

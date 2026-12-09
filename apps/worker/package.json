@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
+    "r2:lifecycle": "wrangler r2 bucket lifecycle set mikata-photos --file r2-lifecycle.json --force",
     "types": "wrangler types",
     "typecheck": "wrangler types && tsc --noEmit"
   },

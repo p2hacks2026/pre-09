@@ -1,0 +1,20 @@
+{
+  "rules": [
+    {
+      "id": "delete-room-photos-after-1-day",
+      "enabled": true,
+      "conditions": { "prefix": "rooms/" },
+      "deleteObjectsTransition": {
+        "condition": { "type": "Age", "maxAge": 86400 }
+      }
+    },
+    {
+      "id": "default-multipart-abort-rule",
+      "enabled": true,
+      "conditions": { "prefix": "" },
+      "abortMultipartUploadsTransition": {
+        "condition": { "type": "Age", "maxAge": 604800 }
+      }
+    }
+  ]
+}

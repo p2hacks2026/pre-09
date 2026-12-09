@@ -83,3 +83,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm deploy:worker
+
+      # 部屋の後片付けが動かなかったときの保険。保存してから 1 日たった写真を R2 が消す。
+      # 設定は apps/worker/r2-lifecycle.json。set はバケットのルールを丸ごと置き換えるので、毎回実行しても同じになる。
+      # Worker のデプロイが先に終わるよう、デプロイのあとに置く
+      - name: R2 のライフサイクルのルールを設定する
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @repo/worker r2:lifecycle
