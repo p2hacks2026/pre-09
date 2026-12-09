@@ -9,13 +9,30 @@ import {
   type PlayerId,
   type PlayerName,
   type PostId,
+  type ReactionKind,
   ROOM_CAPACITY,
   type RoomId,
   type ServerMessage,
   type SessionToken,
 } from "@repo/shared";
+import {
+  acceptReaction,
+  commentingDeadline,
+  hasTimeLimit,
+  nextRevealProgress,
+  photosToComment,
+  postingDeadline,
+  shuffle,
+} from "./game";
 import { canViewPhoto, newPhotoKey } from "./photo";
-import { type PlayerRow, type RoomData, roomStateFor } from "./roomState";
+import {
+  type CommentRow,
+  type PlayerRow,
+  type PostRow,
+  type RevealProgress,
+  type RoomData,
+  roomStateFor,
+} from "./roomState";
 
 /** WebSocket の attachment（2KB まで）。参加者 ID だけを入れる */
 type Attachment = { playerId: PlayerId };
@@ -72,7 +89,41 @@ function randomToken(): SessionToken {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-type RoomRow = { room_id: string; phase: string; mode: string };
+/** 前に作った部屋（デプロイ済みの部屋）のテーブルに、あとから足した列がなければ足す */
+function addColumnIfMissing(
+  sql: SqlStorage,
+  table: string,
+  column: string,
+  definition: string,
+) {
+  const columns = sql
+    .exec<{ name: string }>(`PRAGMA table_info(${table})`)
+    .toArray();
+  if (!columns.some((c) => c.name === column)) {
+    sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+/** 部屋の 1 行 */
+type RoomInfo = {
+  roomId: RoomId;
+  phase: Phase;
+  mode: Mode;
+  step: number;
+  deadline: number | null;
+  reveal: RevealProgress;
+};
+
+type RoomRow = {
+  room_id: string;
+  phase: string;
+  mode: string;
+  step: number;
+  deadline: number | null;
+  reveal_photo_index: number;
+  reveal_opened: number;
+  reveal_reason_revealed: number;
+};
 type PlayerSqlRow = {
   id: string;
   token: string;
@@ -92,26 +143,41 @@ type PostSqlRow = {
  * そのため状態はメモリに置かず、部屋と参加者は SQLite に、接続ごとの参加者 ID は attachment に置く。
  */
 export class Room extends DurableObject<Env> {
+  /**
+   * 参加者ごとの、1 秒以内に送ったリアクションの時刻。連打の回数を数えるだけなので、メモリに置く
+   * （CLAUDE.md の「状態はメモリに置かない」の例外。Hibernation で消えても、回数が 0 に戻るだけ）
+   */
+  private reactionHistory = new Map<PlayerId, number[]>();
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
-      // 部屋は 1 行だけ
-      ctx.storage.sql.exec(
+      const sql = ctx.storage.sql;
+      // 部屋は 1 行だけ。
+      // step は部屋の状態が進んだ回数、deadline はいまのフェーズの締め切り（UNIX 時間のミリ秒。なければ NULL）、
+      // reveal_* は reveal でいまどこまで開いたか
+      sql.exec(
         `CREATE TABLE IF NOT EXISTS room (
           id INTEGER PRIMARY KEY CHECK (id = 1),
           room_id TEXT NOT NULL,
           phase TEXT NOT NULL,
-          mode TEXT NOT NULL DEFAULT 'casual'
+          mode TEXT NOT NULL DEFAULT 'casual',
+          step INTEGER NOT NULL DEFAULT 0,
+          deadline INTEGER,
+          reveal_photo_index INTEGER NOT NULL DEFAULT 0,
+          reveal_opened INTEGER NOT NULL DEFAULT 0,
+          reveal_reason_revealed INTEGER NOT NULL DEFAULT 0
         )`,
       );
-      // mode の列を足す前に作った部屋（デプロイ済みの部屋）にも、列を足す
-      const columns = ctx.storage.sql
-        .exec<{ name: string }>("PRAGMA table_info(room)")
-        .toArray();
-      if (!columns.some((c) => c.name === "mode")) {
-        ctx.storage.sql.exec(
-          "ALTER TABLE room ADD COLUMN mode TEXT NOT NULL DEFAULT 'casual'",
-        );
+      addColumnIfMissing(sql, "room", "mode", "TEXT NOT NULL DEFAULT 'casual'");
+      addColumnIfMissing(sql, "room", "step", "INTEGER NOT NULL DEFAULT 0");
+      addColumnIfMissing(sql, "room", "deadline", "INTEGER");
+      for (const column of [
+        "reveal_photo_index",
+        "reveal_opened",
+        "reveal_reason_revealed",
+      ]) {
+        addColumnIfMissing(sql, "room", column, "INTEGER NOT NULL DEFAULT 0");
       }
       // seq は参加した順
       ctx.storage.sql.exec(
@@ -124,14 +190,32 @@ export class Room extends DurableObject<Env> {
         )`,
       );
       // 投稿は 1 人 1 行（1 人 1 枚）。写真の画像は R2 に置き、ここには R2 のキー（photo_key）だけを置く。
-      // 写真を選び直したら、id（投稿 ID）と photo_key を新しくする。reason は撮った理由を受け取るまで NULL
+      // 写真を選び直したら、id（投稿 ID）と photo_key を新しくする。reason は撮った理由を受け取るまで NULL。
+      // display_order は見せる順で、commenting に進むときに、撮った理由まで投稿し終えた写真にだけ、ばらばらに付ける
       ctx.storage.sql.exec(
         `CREATE TABLE IF NOT EXISTS posts (
           author_id TEXT PRIMARY KEY,
           id TEXT NOT NULL UNIQUE,
           photo_key TEXT NOT NULL,
-          reason TEXT
+          reason TEXT,
+          display_order INTEGER
         )`,
+      );
+      addColumnIfMissing(sql, "posts", "display_order", "INTEGER");
+      // コメントは、1 人が 1 枚の写真に 1 件（もう一度送ると書き直す）。seq は書かれた順
+      sql.exec(
+        `CREATE TABLE IF NOT EXISTS comments (
+          seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          id TEXT NOT NULL UNIQUE,
+          post_id TEXT NOT NULL,
+          author_id TEXT NOT NULL,
+          text TEXT NOT NULL,
+          UNIQUE (post_id, author_id)
+        )`,
+      );
+      // commenting で、最後の写真で「次へ」を押した参加者
+      sql.exec(
+        "CREATE TABLE IF NOT EXISTS commenting_done (player_id TEXT PRIMARY KEY)",
       );
     });
   }
@@ -320,18 +404,309 @@ export class Room extends DurableObject<Env> {
       send(ws, { type: "error", error: "先に hello を送ってください" });
       return;
     }
-    // 名前の変更・ホストの譲渡・キックは、待機画面でだけできる
     switch (parsed.type) {
+      // 名前の変更・ホストの譲渡・キック・モードの切り替えは、待機画面でだけできる
       case "rename":
       case "transferHost":
       case "kick":
       case "setMode":
         this.lobbyAction(ws, sender, parsed);
         return;
-      default:
-        // はじめる・投稿・コメント・次へ・リアクションは、ゲームの進行（#40）で受け付けるようにする
-        send(ws, { type: "error", error: "この操作はまだ使えません" });
+      case "start":
+        await this.start(ws, sender);
+        return;
+      case "post":
+        await this.post(ws, sender, parsed.reason);
+        return;
+      case "comment":
+        this.comment(ws, sender, parsed.postId, parsed.text);
+        return;
+      case "finishCommenting":
+        await this.finishCommenting(ws, sender);
+        return;
+      case "advance":
+        await this.advance(ws, sender, parsed.step);
+        return;
+      case "reaction":
+        this.reaction(sender, parsed.kind);
+        return;
     }
+  }
+
+  // ---- ゲームの進行（CLAUDE.md の「フェーズの進め方」） ----
+
+  /** lobby: ホストが「はじめる」を押した */
+  private async start(ws: WebSocket, sender: PlayerRow) {
+    const room = this.readRoom();
+    if (room?.phase !== "lobby") {
+      send(ws, { type: "error", error: "もう始まっています" });
+      return;
+    }
+    if (!sender.isHost) {
+      send(ws, { type: "error", error: "ホストだけができます" });
+      return;
+    }
+    this.setPhase("posting", postingDeadline(room.mode, Date.now()));
+    await this.commit();
+  }
+
+  /** posting: 撮った理由を受け取り、投稿を終える（もう一度送ると書き直す）。写真は先に HTTP でアップロードしておく */
+  private async post(ws: WebSocket, sender: PlayerRow, reason: string) {
+    const room = this.readRoom();
+    if (room?.phase !== "posting") {
+      send(ws, { type: "error", error: "いまは投稿できません" });
+      return;
+    }
+    const hasPhoto =
+      this.ctx.storage.sql
+        .exec("SELECT 1 FROM posts WHERE author_id = ?", sender.id)
+        .toArray().length > 0;
+    if (!hasPhoto) {
+      send(ws, { type: "error", error: "先に写真を送ってください" });
+      return;
+    }
+    this.ctx.storage.sql.exec(
+      "UPDATE posts SET reason = ? WHERE author_id = ?",
+      reason,
+      sender.id,
+    );
+    // 全員（切断中の人も含む）が投稿し終えたら、制限時間を待たずに進む
+    if (this.allPostingDone()) this.enterCommenting(room);
+    await this.commit();
+  }
+
+  /** commenting: ほかの人の写真にコメントする（同じ写真にもう一度送ると書き直す） */
+  private comment(
+    ws: WebSocket,
+    sender: PlayerRow,
+    postId: PostId,
+    text: string,
+  ) {
+    if (this.readRoom()?.phase !== "commenting") {
+      send(ws, { type: "error", error: "いまはコメントできません" });
+      return;
+    }
+    const post = this.readGamePosts().find((p) => p.id === postId);
+    if (!post || post.authorId === sender.id) {
+      send(ws, { type: "error", error: "その写真にはコメントできません" });
+      return;
+    }
+    this.ctx.storage.sql.exec(
+      `INSERT INTO comments (id, post_id, author_id, text) VALUES (?, ?, ?, ?)
+       ON CONFLICT (post_id, author_id) DO UPDATE SET text = excluded.text`,
+      crypto.randomUUID(),
+      postId,
+      sender.id,
+      text,
+    );
+    // 自分のコメント（myComments）が変わるので送る。ほかの人に届く状態は変わらない
+    this.broadcastState();
+  }
+
+  /** commenting: 最後の写真で「次へ」を押した */
+  private async finishCommenting(ws: WebSocket, sender: PlayerRow) {
+    if (this.readRoom()?.phase !== "commenting") {
+      send(ws, { type: "error", error: "いまはコメントのときではありません" });
+      return;
+    }
+    this.ctx.storage.sql.exec(
+      "INSERT OR IGNORE INTO commenting_done (player_id) VALUES (?)",
+      sender.id,
+    );
+    // 全員（切断中の人も含む）が終えたら、制限時間を待たずに進む
+    if (this.allCommentingDone()) this.enterReveal();
+    await this.commit();
+  }
+
+  /**
+   * ホストの「次へ」。step は、押したときに画面に出ていた部屋の状態の step。
+   * いまの step と違えば（2 回押した・ほかの理由で先に進んだ）、何もしない
+   */
+  private async advance(ws: WebSocket, sender: PlayerRow, step: number) {
+    const room = this.readRoom();
+    if (!room) return;
+    if (!sender.isHost) {
+      send(ws, { type: "error", error: "ホストだけができます" });
+      return;
+    }
+    if (step !== room.step) return;
+    switch (room.phase) {
+      case "posting":
+      case "commenting":
+        // 終わっていない人がいてもホストが進められるのは、制限時間のないアイデアハックだけ
+        if (hasTimeLimit(room.mode)) {
+          send(ws, {
+            type: "error",
+            error: "全員が終わるか、制限時間が来ると進みます",
+          });
+          return;
+        }
+        if (room.phase === "posting") this.enterCommenting(room);
+        else this.enterReveal();
+        break;
+      case "reveal": {
+        const posts = this.readGamePosts();
+        const post = posts[room.reveal.photoIndex];
+        const totalComments = this.readComments().filter(
+          (c) => c.postId === post?.id,
+        ).length;
+        const next = nextRevealProgress(
+          room.reveal,
+          totalComments,
+          posts.length,
+        );
+        if (next) this.setRevealProgress(next);
+        else this.setPhase("result", null);
+        break;
+      }
+      case "lobby":
+      case "result":
+        send(ws, { type: "error", error: "いまは次へ進めません" });
+        return;
+    }
+    await this.commit();
+  }
+
+  /**
+   * reveal: リアクションを、押した人以外の全員に送る。保存はしない。誰が押したかも送らない。
+   * 1 人が 1 秒に送れる数を超えた分や、reveal 以外で届いた分は、エラーも返さずに捨てる
+   */
+  private reaction(sender: PlayerRow, kind: ReactionKind) {
+    if (this.readRoom()?.phase !== "reveal") return;
+    const history = acceptReaction(
+      this.reactionHistory.get(sender.id) ?? [],
+      Date.now(),
+    );
+    if (!history) return;
+    this.reactionHistory.set(sender.id, history);
+    for (const ws of this.ctx.getWebSockets()) {
+      const playerId = attachmentOf(ws)?.playerId;
+      if (playerId && playerId !== sender.id) {
+        send(ws, { type: "reaction", kind });
+      }
+    }
+  }
+
+  /** フェーズの締め切り（制限時間）が来た */
+  async alarm() {
+    const room = this.readRoom();
+    if (!room || room.deadline === null) return;
+    // 締め切りより早く動いたら、締め切りに合わせ直す
+    if (Date.now() < room.deadline) {
+      await this.syncAlarm();
+      return;
+    }
+    // 終わっていない人がいても進む（写真なし・コメントなしとして扱う）
+    if (room.phase === "posting") this.enterCommenting(room);
+    else if (room.phase === "commenting") this.enterReveal();
+    else return;
+    await this.commit();
+  }
+
+  /**
+   * commenting に進む。撮った理由まで投稿し終えた写真だけをゲームに出し、見せる順をばらばらにする
+   * （写真の並び順で投稿者が分からないように）
+   */
+  private enterCommenting(room: RoomInfo) {
+    const finished = this.ctx.storage.sql
+      .exec<{ id: string }>("SELECT id FROM posts WHERE reason IS NOT NULL")
+      .toArray();
+    shuffle(finished).forEach((post, i) => {
+      this.ctx.storage.sql.exec(
+        "UPDATE posts SET display_order = ? WHERE id = ?",
+        i,
+        post.id,
+      );
+    });
+    const posts = this.readGamePosts();
+    const players = this.readPlayers();
+    this.setPhase(
+      "commenting",
+      commentingDeadline(
+        room.mode,
+        Date.now(),
+        players.map((p) => p.id),
+        posts,
+      ),
+    );
+    // コメントする写真がない人（ほかの人の写真がない人）は、はじめから終えたことにする
+    for (const player of players) {
+      if (photosToComment(posts, player.id) === 0) {
+        this.ctx.storage.sql.exec(
+          "INSERT OR IGNORE INTO commenting_done (player_id) VALUES (?)",
+          player.id,
+        );
+      }
+    }
+    if (this.allCommentingDone()) this.enterReveal();
+  }
+
+  /** reveal に進む。見せる写真が 1 枚もなければ、result に進む */
+  private enterReveal() {
+    if (this.readGamePosts().length === 0) this.setPhase("result", null);
+    else this.setPhase("reveal", null);
+  }
+
+  /** フェーズを変える。step を 1 つ進め、reveal の位置ははじめに戻す */
+  private setPhase(phase: Phase, deadline: number | null) {
+    this.ctx.storage.sql.exec(
+      `UPDATE room SET phase = ?, deadline = ?, step = step + 1,
+         reveal_photo_index = 0, reveal_opened = 0, reveal_reason_revealed = 0
+       WHERE id = 1`,
+      phase,
+      deadline,
+    );
+  }
+
+  /** reveal でいまどこまで開いたかを変える。step を 1 つ進める */
+  private setRevealProgress(progress: RevealProgress) {
+    this.ctx.storage.sql.exec(
+      `UPDATE room SET step = step + 1,
+         reveal_photo_index = ?, reveal_opened = ?, reveal_reason_revealed = ?
+       WHERE id = 1`,
+      progress.photoIndex,
+      progress.openedComments,
+      progress.reasonRevealed ? 1 : 0,
+    );
+  }
+
+  /** 部屋の状態を変えたあとに呼ぶ。Alarm を締め切りに合わせ、全員に部屋の状態を送る */
+  private async commit() {
+    await this.syncAlarm();
+    this.broadcastState();
+  }
+
+  /**
+   * Alarm を、いまのフェーズの締め切りに合わせる。Alarm は 1 つしかないので、締め切りは SQLite の deadline を正とする。
+   * 部屋の後片付け（#42）で Alarm を使うときは、ここで近いほうの時刻に合わせる
+   */
+  private async syncAlarm() {
+    const deadline = this.readRoom()?.deadline ?? null;
+    if (deadline === null) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(deadline);
+  }
+
+  /** 全員（切断中の人も含む）が、写真と撮った理由を投稿し終えたか */
+  private allPostingDone(): boolean {
+    return (
+      this.ctx.storage.sql
+        .exec(
+          `SELECT 1 FROM players WHERE id NOT IN
+             (SELECT author_id FROM posts WHERE reason IS NOT NULL)`,
+        )
+        .toArray().length === 0
+    );
+  }
+
+  /** 全員（切断中の人も含む）が、最後の写真で「次へ」を押したか */
+  private allCommentingDone(): boolean {
+    return (
+      this.ctx.storage.sql
+        .exec(
+          "SELECT 1 FROM players WHERE id NOT IN (SELECT player_id FROM commenting_done)",
+        )
+        .toArray().length === 0
+    );
   }
 
   /** 待機画面でだけできる操作 */
@@ -456,13 +831,17 @@ export class Room extends DurableObject<Env> {
       mode: room.mode,
       players: this.readPlayers(),
       connectedIds: new Set(sockets.map((s) => s.playerId)),
-      // 仮: フェーズの進行・投稿・コメントは、ゲームの進行（#40）で SQLite に持つ。それまでは空
-      step: 0,
-      deadline: null,
-      posts: [],
-      comments: [],
-      commentingDoneIds: new Set(),
-      reveal: null,
+      step: room.step,
+      deadline: room.deadline,
+      posts: this.readGamePosts(),
+      comments: this.readComments(),
+      commentingDoneIds: new Set(
+        this.ctx.storage.sql
+          .exec<{ player_id: string }>("SELECT player_id FROM commenting_done")
+          .toArray()
+          .map((r) => r.player_id),
+      ),
+      reveal: room.phase === "reveal" ? room.reveal : null,
     };
     for (const { ws, playerId } of sockets) {
       send(ws, { type: "state", state: roomStateFor(playerId, data) });
@@ -482,17 +861,57 @@ export class Room extends DurableObject<Env> {
     return this.readPlayers().find((p) => p.id === playerId) ?? null;
   }
 
-  private readRoom(): { roomId: RoomId; phase: Phase; mode: Mode } | null {
+  private readRoom(): RoomInfo | null {
     const row = this.ctx.storage.sql
-      .exec<RoomRow>("SELECT room_id, phase, mode FROM room WHERE id = 1")
+      .exec<RoomRow>(
+        `SELECT room_id, phase, mode, step, deadline,
+           reveal_photo_index, reveal_opened, reveal_reason_revealed
+         FROM room WHERE id = 1`,
+      )
       .toArray()[0];
     return row
       ? {
           roomId: row.room_id,
           phase: row.phase as Phase,
           mode: row.mode as Mode,
+          step: row.step,
+          deadline: row.deadline,
+          reveal: {
+            photoIndex: row.reveal_photo_index,
+            openedComments: row.reveal_opened,
+            reasonRevealed: row.reveal_reason_revealed === 1,
+          },
         }
       : null;
+  }
+
+  /**
+   * ゲームに出す投稿（撮った理由まで投稿し終えたもの）。commenting からは見せる順（ばらばらにした順）に並ぶ。
+   * 写真だけで終わった投稿は入れない
+   */
+  private readGamePosts(): PostRow[] {
+    return this.ctx.storage.sql
+      .exec<{ id: string; author_id: string; reason: string }>(
+        `SELECT id, author_id, reason FROM posts
+         WHERE reason IS NOT NULL ORDER BY display_order`,
+      )
+      .toArray()
+      .map((r) => ({ id: r.id, authorId: r.author_id, reason: r.reason }));
+  }
+
+  /** コメント。書かれた順 */
+  private readComments(): CommentRow[] {
+    return this.ctx.storage.sql
+      .exec<{ id: string; post_id: string; author_id: string; text: string }>(
+        "SELECT id, post_id, author_id, text FROM comments ORDER BY seq",
+      )
+      .toArray()
+      .map((r) => ({
+        id: r.id,
+        postId: r.post_id,
+        authorId: r.author_id,
+        text: r.text,
+      }));
   }
 
   private readPlayers(): PlayerRow[] {

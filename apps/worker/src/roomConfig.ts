@@ -8,3 +8,12 @@ export const ROOM_ID_RESERVATION_MS = 24 * 60 * 60 * 1000;
 
 /** 空いているルーム ID を探すときに、何回まで乱数を引き直すか */
 export const ROOM_ID_MAX_ATTEMPTS = 20;
+
+// 仮: 制限時間（CLAUDE.md の「フェーズの進め方」）。実際に遊んで調整する。
+// アイデアハックでは使わない（制限時間を設けない）
+
+/** posting の制限時間 */
+export const POSTING_TIME_LIMIT_MS = 3 * 60 * 1000;
+
+/** commenting の制限時間の、写真 1 枚あたりの時間 */
+export const COMMENTING_TIME_LIMIT_PER_PHOTO_MS = 60 * 1000;
