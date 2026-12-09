@@ -1,0 +1,128 @@
+/* リアクションのボタンと、浮かぶマーク。点滅はさせず、ゆっくり浮かんで薄くなって消える（CLAUDE.md の「判断の基準」） */
+
+.reaction-button.heart,
+.floating-reaction.heart {
+  --c: #d6336c;
+}
+
+.reaction-button.sparkle,
+.floating-reaction.sparkle {
+  --c: #e8a200;
+}
+
+.reaction-button.surprise,
+.floating-reaction.surprise {
+  --c: #e8590c;
+}
+
+.reaction-button.question,
+.floating-reaction.question {
+  --c: #1c7ed6;
+}
+
+/* 下に固定するボタンの上に、1 行で並べる */
+.screen-actions:has(.reaction-bar) {
+  flex-wrap: wrap;
+}
+
+.reaction-bar {
+  /* fieldset の枠と余白を消す */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  flex-basis: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.reaction-button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--c);
+  cursor: pointer;
+  /* 連打しても、ダブルタップで画面が拡大されないようにする */
+  touch-action: manipulation;
+}
+
+.reaction-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.reaction-button:not(:disabled):active {
+  transform: scale(0.92);
+}
+
+/* マウスを乗せたら、色を少し暗くする（PC だけ） */
+@media (hover: hover) and (pointer: fine) {
+  .reaction-button:not(:disabled):hover {
+    background-color: rgb(0 0 0 / 0.06);
+  }
+}
+
+/* アプリの列（最大 1040px）に合わせて重ねる。押したり読んだりの邪魔をしないよう、操作は下に通す */
+.reaction-layer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: min(100%, 1040px);
+  transform: translateX(-50%);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.floating-reaction {
+  position: absolute;
+  left: var(--x);
+  bottom: 150px;
+  color: var(--c);
+  opacity: 0;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.15));
+  animation: reaction-float 2.8s ease-out forwards;
+}
+
+@keyframes reaction-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.8);
+  }
+  15% {
+    opacity: 0.95;
+    transform: translate(-50%, -5vh) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--drift)), -40vh) scale(1.05);
+  }
+}
+
+/* 動きを減らす設定のときは、その場でふわっと出して消すだけにする */
+@media (prefers-reduced-motion: reduce) {
+  .floating-reaction {
+    animation: reaction-fade 1.6s ease-out forwards;
+  }
+
+  @keyframes reaction-fade {
+    0% {
+      opacity: 0;
+      transform: translateX(-50%);
+    }
+    30% {
+      opacity: 0.9;
+      transform: translateX(-50%);
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(-50%);
+    }
+  }
+}
