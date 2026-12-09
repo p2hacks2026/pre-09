@@ -70,6 +70,18 @@ export class RoomRegistry extends DurableObject<Env> {
     throw new Error("空いているルーム ID が見つかりませんでした");
   }
 
+  /**
+   * 部屋の後片付けで、ルーム ID を解放してほかの部屋に使い回せるようにする。
+   * 予約の期限切れで、同じルーム ID がすでに別の部屋に使われていたら、そちらは消さない
+   */
+  async release(roomId: RoomId, objectId: string): Promise<void> {
+    this.ctx.storage.sql.exec(
+      "DELETE FROM rooms WHERE room_id = ? AND object_id = ?",
+      roomId,
+      objectId,
+    );
+  }
+
   /** ルーム ID の部屋の Durable Object の ID を返す。部屋がなければ null */
   async find(roomId: RoomId): Promise<string | null> {
     const row = this.ctx.storage.sql

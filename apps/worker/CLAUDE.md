@@ -40,7 +40,8 @@
 - **次のどちらかになったら、部屋の Durable Object のデータ（`deleteAll`）と R2 の写真を消し、ルーム ID を解放する。** 時刻は Alarm で見る（下の「Durable Objects の注意点」のとおり、Alarm は 1 つなので、近いほうの時刻に合わせる）。
   - `result` になってから 1 時間たったとき
   - 部屋の全員の接続が切れてから 30 分たったとき（`lobby` のまま放っておかれた部屋も含む）
-- 保険として、R2 のバケットに、保存してから 1 日たった写真を消すライフサイクルのルールを置く。
+- 待ち時間は `src/roomConfig.ts` の `RESULT_CLEANUP_DELAY_MS`・`EMPTY_ROOM_CLEANUP_DELAY_MS`。
+- 保険として、R2 のバケットに、保存してから 1 日たった写真を消すライフサイクルのルールを置く。ルールは `r2-lifecycle.json` に書き、CI の `deploy` が `main` に入るたびに設定する（`pnpm --filter @repo/worker r2:lifecycle`）。ダッシュボードで直接変えると、次のデプロイで `r2-lifecycle.json` の内容に戻る。
 
 ## Durable Objects の注意点
 
