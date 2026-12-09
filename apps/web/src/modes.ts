@@ -8,9 +8,9 @@ type ModeInfo = {
   label: string;
   /** 待機画面で出すモードの説明 */
   description: string;
-  /** 投稿画面で出す撮影のお題の候補。仮の文（#57）。どれを出すかは #77 で決める */
+  /** 投稿画面で出す撮影のお題の候補。どれを出すかは #77 で決める */
   prompts: readonly string[];
-  /** コメント画面の問いかけの文。仮の文（#57） */
+  /** コメント画面の問いかけの文。*/
   commentQuestion: string;
 };
 
