@@ -1,15 +1,22 @@
-import { CircleQuestionMark, FileText, QuestionMark } from "lucide-react";
+import {
+  CircleQuestionMark,
+  FileText,
+  QuestionMark,
+  ShieldCheck,
+} from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Modal } from "./Modal";
+import { PrivacyPolicy } from "./PrivacyPolicy";
 
 /**
- * 画面の右下の「？」ボタン。押すと、ボタンの上に吹き出しで「遊び方」「ライセンス」を出す。
+ * 画面の右下の「？」ボタン。押すと、ボタンの上に吹き出しで「遊び方」「プライバシーポリシー」「ライセンス」を出す。
  * 開いている間は、吹き出しと「？」ボタン以外を暗くする。暗いところを押すか Esc キーで閉じる。
- * 「ライセンス」を押すと、大きなポップアップでライセンスの全文を出す
+ * 「プライバシーポリシー」「ライセンス」を押すと、大きなポップアップで全文を出す
  */
 export function HelpMenu() {
   const [open, setOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const menuId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const firstItemRef = useRef<HTMLButtonElement>(null);
@@ -56,6 +63,18 @@ export function HelpMenu() {
           onClick={() => {
             // 先に吹き出しを閉じて「？」ボタンにフォーカスを戻す。ポップアップを閉じたとき、フォーカスがそこに戻る
             close();
+            setPrivacyOpen(true);
+          }}
+        >
+          <ShieldCheck className="help-item-icon" aria-hidden="true" />
+          プライバシーポリシー
+        </button>
+        <button
+          type="button"
+          className="help-item"
+          onClick={() => {
+            // 「プライバシーポリシー」と同じく、先に吹き出しを閉じる
+            close();
             setLicenseOpen(true);
           }}
         >
@@ -74,6 +93,14 @@ export function HelpMenu() {
       >
         <QuestionMark className="help-button-icon" aria-hidden="true" />
       </button>
+      <Modal
+        open={privacyOpen}
+        onClose={() => setPrivacyOpen(false)}
+        title="プライバシーポリシー"
+        size="large"
+      >
+        <PrivacyPolicy />
+      </Modal>
       <Modal
         open={licenseOpen}
         onClose={() => setLicenseOpen(false)}
