@@ -171,11 +171,24 @@ describe("shuffle", () => {
 });
 
 describe("pickAvatar", () => {
-  it("まだ使われていない、一番小さい番号を選ぶ", () => {
-    expect(pickAvatar([])).toBe(0);
-    expect(pickAvatar([0, 1, 3])).toBe(2);
-    // 抜けた人の番号は、次に入った人が使う
-    expect(pickAvatar([1, 2])).toBe(0);
+  it("まだ使われていない番号から、乱数に合わせて選ぶ", () => {
+    // 使われていないのは 2・4・5。乱数が 0 なら最初、0.99 なら最後
+    expect(pickAvatar([0, 1, 3], () => 0)).toBe(2);
+    expect(pickAvatar([0, 1, 3], () => 0.5)).toBe(4);
+    expect(pickAvatar([0, 1, 3], () => 0.99)).toBe(5);
+  });
+
+  it("何度選んでも、使われている番号は選ばない", () => {
+    const used = [0, 2, 4];
+    for (let i = 0; i < 100; i++) {
+      expect(used).not.toContain(pickAvatar(used));
+    }
+  });
+
+  it("1 人ずつ入っていくと、6 人全員が違う番号になる", () => {
+    const used: number[] = [];
+    for (let i = 0; i < 6; i++) used.push(pickAvatar(used));
+    expect([...used].sort()).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
   it("全部使われていたら 0 にする", () => {

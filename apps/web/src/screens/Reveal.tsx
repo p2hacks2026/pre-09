@@ -6,8 +6,9 @@ import type {
   RevealCursor,
   RoomState,
 } from "@repo/shared";
-import { Lock } from "lucide-react";
+import { CircleUserRound, Lock } from "lucide-react";
 import { useState } from "react";
+import { Avatar } from "../avatar/Avatar";
 import { Screen } from "../layout/Screen";
 import { Magnifier } from "../photo/Magnifier";
 import { RoomPhoto } from "../photo/RoomPhoto";
@@ -189,6 +190,7 @@ function RevealBody({ cursor, photo, playerOf, me }: BodyProps) {
               ? `${playerOf(photo.authorId).name}さん`
               : null
         }
+        avatar={photo.authorId ? playerOf(photo.authorId) : null}
       />
       {opened.length > 0 ? (
         <>
@@ -228,21 +230,42 @@ type ReasonCardProps = {
   reason: string | null;
   /** 撮った人（「あおいさん」「あなた」）。ひっくり返すまでは null */
   author: string | null;
+  /** 撮った人のアバター。ひっくり返すまでは null */
+  avatar: { avatar: number; avatarUrl: string | null } | null;
 };
 
-/** 撮った理由のカード。ひっくり返すと、ゆっくり回って裏の理由と撮った人が出る */
-function ReasonCard({ revealed, reason, author }: ReasonCardProps) {
+/**
+ * 撮った理由（本人のコメント）のカード。ほかの人のコメントと同じく、左にアバターを置く（大きさは styles.css の .reason-avatar）。
+ * ひっくり返す前は、撮った人を隠したまま、人の形のアイコンと「本人のコメントは…？」を出す。
+ * 文は、アイコンを除いた残りの幅の真ん中に置く（枠の幅の真ん中ではない）。
+ * ひっくり返すと、ゆっくり回って裏の撮った人のアバター・名前・理由が出る
+ */
+function ReasonCard({ revealed, reason, author, avatar }: ReasonCardProps) {
   return (
     <div className={revealed ? "flip flipped" : "flip"}>
       <div className="flip-inner">
         <div className="flip-face front" aria-hidden={revealed}>
-          本人のコメントは…？
+          {/* 撮った人は、ひっくり返すまで隠す（CLAUDE.md の判断の基準）。誰でもない人の形のアイコンを出す */}
+          <CircleUserRound
+            className="reason-avatar unknown"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <span className="flip-question">本人のコメントは…？</span>
         </div>
         <div className="flip-face back" aria-hidden={!revealed}>
           {revealed && (
             <>
-              <div className="flip-label">{author}のコメント</div>
-              <div className="flip-reason">{reason}</div>
+              <Avatar
+                index={avatar?.avatar ?? 0}
+                url={avatar?.avatarUrl}
+                size={48}
+                className="reason-avatar"
+              />
+              <div className="flip-body">
+                <div className="flip-label">{author}のコメント</div>
+                <div className="flip-reason">{reason}</div>
+              </div>
             </>
           )}
         </div>
