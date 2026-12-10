@@ -93,14 +93,17 @@ export function shuffle<T>(items: readonly T[], random = Math.random): T[] {
 }
 
 /**
- * 参加した人のアバターを選ぶ。同じ部屋の人と重ならないよう、まだ使われていないものから一番小さい番号を選ぶ。
- * 全部使われていたら（定員と同じ数なので、ふつうは起きない）0
+ * 参加した人のアバターを選ぶ。同じ部屋の人と重ならないよう、まだ使われていないものからランダムに選ぶ。
+ * 全部使われていたら（定員と同じ数なので、ふつうは起きない）0。random はテストで差し替える
  */
-export function pickAvatar(used: readonly number[]): number {
-  for (let i = 0; i < AVATAR_COUNT; i++) {
-    if (!used.includes(i)) return i;
-  }
-  return 0;
+export function pickAvatar(
+  used: readonly number[],
+  random = Math.random,
+): number {
+  const free = Array.from({ length: AVATAR_COUNT }, (_, i) => i).filter(
+    (i) => !used.includes(i),
+  );
+  return free[Math.floor(random() * free.length)] ?? 0;
 }
 
 /**

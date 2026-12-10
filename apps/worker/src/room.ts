@@ -322,7 +322,7 @@ export class Room extends DurableObject<Env> {
           avatar INTEGER NOT NULL DEFAULT 0
         )`,
       );
-      // avatar はアバターのイラストの番号。参加したときに、部屋の中でまだ使われていないものを選ぶ
+      // avatar はアバターのイラストの番号。参加したときに、部屋の中でまだ使われていないものからランダムに選ぶ
       addColumnIfMissing(
         sql,
         "players",

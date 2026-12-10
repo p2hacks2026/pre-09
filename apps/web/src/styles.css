@@ -1590,6 +1590,8 @@ button:focus-visible {
 }
 
 .comment {
+  /* 名前の行の高さ。アバターの大きさをこれとコメント 1 行の高さから決める */
+  --comment-who-height: 17px;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -1598,7 +1600,16 @@ button:focus-visible {
   border: 1px solid var(--line);
   border-radius: 12px;
   font-size: 14px;
+  line-height: 1.55;
   overflow-wrap: anywhere;
+}
+
+/* アバターは、名前の行とコメント 1 行を合わせた高さにする（1 行のときに上下の余白がそろう）。
+   コメントが 2 行以上になっても大きくしない（コメントどうしで大きさをそろえるため）。
+   1.55em はコメント 1 行の高さ（大きいコメントでは、文字に合わせて少し大きくなる） */
+.comment > .avatar {
+  width: calc(var(--comment-who-height) + 1.55em);
+  height: calc(var(--comment-who-height) + 1.55em);
 }
 
 .comment-body {
@@ -1606,9 +1617,13 @@ button:focus-visible {
 }
 
 .comment-who {
+  display: flex;
+  align-items: center;
+  min-height: var(--comment-who-height);
   color: var(--muted);
   font-size: 11px;
   font-weight: 700;
+  line-height: 1.2;
 }
 
 /* いま開いたコメント。大きく出す */
@@ -1617,11 +1632,6 @@ button:focus-visible {
   font-size: 16px;
   font-weight: 700;
   border-color: var(--accent);
-}
-
-.comment.big .avatar {
-  width: 36px;
-  height: 36px;
 }
 
 /*
@@ -1667,11 +1677,39 @@ button:focus-visible {
   padding: 12px 16px;
   border-radius: var(--radius);
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
+  align-items: flex-start;
+  gap: 12px;
   backface-visibility: hidden;
+}
+
+/* 本人のコメントのアバター（ひっくり返す前は人の形のアイコン）。左に置く。
+   大きさは、カードの高さ（76px）から上下の余白と枠を引いた 48px。ほかの人のコメントのアバターより少し大きい。
+   理由が 2 行以上になっても大きくしない */
+.flip-face .reason-avatar {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+.flip-face .reason-avatar.unknown {
+  color: var(--muted);
+}
+
+/* ひっくり返す前の文。アイコンを除いた残りの幅の真ん中に置く */
+.flip-question {
+  flex: 1;
+  align-self: center;
+  text-align: center;
+}
+
+/* ひっくり返したあとの名前と理由。理由が 1 行のときはアバターと上下の真ん中をそろえ、2 行以上なら上からそろえる */
+.flip-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .flip-face.front {
