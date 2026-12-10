@@ -279,6 +279,7 @@ app.post("/api/discord/rooms", async (c) => {
       name: playerNameOf(user, member),
       avatarUrl: avatarUrlOf(user, member, guildId),
       channelId: instance.location.channel_id,
+      guildId,
       // VC のチャットに送れるのは、サーバーのチャンネル（gc）だけ。DM・グループ DM の通話（pc）では送れない
       canPost: instance.location.kind === "gc" && guildId !== null,
     });

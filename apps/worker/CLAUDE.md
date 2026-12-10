@@ -52,6 +52,7 @@
 - **部屋の ID:** Discord の部屋は、`d` と 32 桁の 16 進数（`DiscordRoomIdSchema`）。台帳（`RoomRegistry`）の `discord_instances` が、インスタンス ID と部屋の ID の対応を持つ。推測できない ID なので、Web 版から入ったり、部屋があるかを確かめたりはできない（`POST /api/rooms/:roomId/players` は 6 桁の ID だけを受け付ける）。後片付けで部屋の ID を解放したら、対応も消す（次に開いたら新しい部屋になる）。
 - **参加者は Discord のユーザー ID で見分ける。** 同じ人が開き直したら、同じ参加者に戻し、トークンを返し直す（画面は `sessionStorage` に保存しない）。
 - **観戦する人は、`watchers` の表に、参加者とは別に置く。** トークンでつなぎ、部屋の状態は `watching: true` で送る。写真は `reveal` と `result` だけ返し、`commenting` でも返さない。参加者にするときは、同じ ID とトークンのまま `players` に移す（つなぎ直さなくてよい）。つながっていない観戦者は、そのときに消す。
+- **Bot がサーバーに入っているかは、Bot のトークンでサーバーを読んで確かめる**（`fetchBotInGuild`。403・404 なら入っていない）。人が入ったときと、画面から `checkDiscordBot` が届いたとき（「アプリをサーバーに追加」を押したあとなど）に、待機中だけ確かめる。Discord の API に送りすぎないよう、部屋ごとに一定の間隔をあける（`src/roomConfig.ts` の `DISCORD_BOT_CHECK_INTERVAL_MS`。最後に確かめた時刻はメモリに置く）。
 - **VC のチャットへの送信は、ゲームを止めない。** `ctx.waitUntil` で送り、失敗したらログに出すだけ。メンションは送らない（`allowed_mentions: { parse: [] }`）。名前やコメントの Markdown は打ち消してから入れる。
 
 ## Durable Objects の注意点

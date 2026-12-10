@@ -405,7 +405,7 @@ describe("roomStateFor: 観戦している人（Discord でゲームの途中に
 
 describe("roomStateFor: Discord の部屋", () => {
   it("Discord の部屋の設定を、そのまま送る。Web 版の部屋では null", () => {
-    const discord = { canPost: true, postToChannel: false };
+    const discord = { canPost: true, postToChannel: false, botInGuild: false };
     expect(stateFor("p2", { discord }).discord).toEqual(discord);
     expect(stateFor("p2", {}).discord).toBeNull();
   });

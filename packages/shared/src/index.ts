@@ -185,6 +185,34 @@ export const DiscordJoinRequestSchema = z.object({
   instanceId: z.string().min(1).max(256),
 });
 
+/**
+ * Bot に求める権限（チャンネルを見る・メッセージを送信・埋め込みリンク・ファイルを添付）。
+ * VC のチャットに、写真付きの Embed を送るのに要る。Discord の権限のビットを足したもの
+ */
+export const DISCORD_BOT_PERMISSIONS =
+  (1 << 10) | (1 << 11) | (1 << 14) | (1 << 15);
+
+/**
+ * Bot（このアプリ）をサーバーに追加する Discord の画面の URL。
+ * サーバーを選ばせず、いまのサーバーに、上の権限で追加する
+ */
+export function discordBotInstallUrl(clientId: string, guildId: string) {
+  // packages/shared はブラウザの型（URLSearchParams）を使わないので、自分でつなぐ
+  const params: [string, string][] = [
+    ["client_id", clientId],
+    ["permissions", String(DISCORD_BOT_PERMISSIONS)],
+    // 0: サーバーに追加する
+    ["integration_type", "0"],
+    ["scope", "bot applications.commands"],
+    ["guild_id", guildId],
+    ["disable_guild_select", "true"],
+  ];
+  const query = params
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join("&");
+  return `https://discord.com/oauth2/authorize?${query}`;
+}
+
 /** 部屋の状態に入れる参加者。トークンは入れない */
 export const PlayerSchema = z.object({
   id: PlayerIdSchema,
@@ -350,6 +378,11 @@ export const RoomStateSchema = z.object({
       canPost: z.boolean(),
       /** 本人のコメントをひっくり返したときに、写真とコメントを VC のチャットに送るか。ホストが待機画面で選ぶ */
       postToChannel: z.boolean(),
+      /**
+       * Bot（このアプリ）がサーバーに入っているか。入っていないと VC のチャットに送れない。
+       * まだ確かめていないときと、Discord に確かめられなかったときは null
+       */
+      botInGuild: z.boolean().nullable(),
     })
     .nullable(),
   mode: ModeSchema,
@@ -412,6 +445,9 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("setCustomPrompt"), text: CustomPromptSchema }),
   // lobby: Discord の部屋で、ホストが VC のチャットに送るかを選ぶ
   z.object({ type: z.literal("setChannelPost"), enabled: z.boolean() }),
+  // lobby: Discord の部屋で、Bot がサーバーに入ったかを確かめ直してもらう（追加の画面から戻ったときなど）。
+  // 誰でも送れる。サーバーは短い間に何度も確かめない
+  z.object({ type: z.literal("checkDiscordBot") }),
   // lobby: ホストが「はじめる」を押す（posting に進む）
   z.object({ type: z.literal("start") }),
   // posting: 撮った理由を送って投稿を終える。写真は先に HTTP（POST /api/rooms/:roomId/photos）でアップロードしておく

@@ -2,6 +2,7 @@ import type { DiscordSDK } from "@discord/embedded-app-sdk";
 import {
   DiscordConfigResponseSchema,
   DiscordTokenResponseSchema,
+  discordBotInstallUrl,
   ErrorResponseSchema,
   JoinResponseSchema,
   ROOM_CAPACITY,
@@ -35,6 +36,8 @@ const SCOPES = [
 /** SDK の準備と認可が済んだ Discord とのつながり */
 export type DiscordSession = {
   sdk: DiscordSDK;
+  /** このアプリの Client ID（Bot をサーバーに追加する URL に使う） */
+  clientId: string;
   /** Discord のアクセストークン。部屋に入るときにサーバーに送る（サーバーは保存しない） */
   accessToken: string;
 };
@@ -104,7 +107,7 @@ export async function startDiscord(): Promise<DiscordSession> {
     await tokenRes.json(),
   );
   await sdk.commands.authenticate({ access_token: accessToken });
-  return { sdk, accessToken };
+  return { sdk, clientId, accessToken };
 }
 
 /**
@@ -188,6 +191,18 @@ export function useDiscordEntry(onEnter: (room: Room) => void) {
   );
 
   return { session, gate, enter, fail };
+}
+
+/**
+ * Bot（このアプリ）を、いまのサーバーに追加する Discord の画面を開く。
+ * アクティビティの中からは、SDK の openExternalLink で開く（Discord が開いてよいかを聞く）
+ */
+export async function openBotInstall(session: DiscordSession): Promise<void> {
+  const guildId = session.sdk.guildId;
+  if (!guildId) return;
+  await session.sdk.commands
+    .openExternalLink({ url: discordBotInstallUrl(session.clientId, guildId) })
+    .catch(() => {});
 }
 
 /** Discord の CDN（アイコンの画像）の URL を、アクティビティの中で読める URL にする */

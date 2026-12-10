@@ -170,6 +170,35 @@ export async function fetchActivityInstance(
 }
 
 /**
+ * Bot のトークンでサーバーを読んだときの HTTP のステータスから、Bot がサーバーに入っているかを決める。
+ * 入っていなければ Discord は 403（Missing Access）か 404（Unknown Guild）を返す。
+ * それ以外の失敗（Discord の不調など）は、分からないので null
+ */
+export function botInGuildOf(status: number): boolean | null {
+  if (status >= 200 && status < 300) return true;
+  if (status === 403 || status === 404) return false;
+  return null;
+}
+
+/** Bot（このアプリ）がサーバーに入っているか。確かめられなければ null */
+export async function fetchBotInGuild(
+  config: DiscordConfig,
+  guildId: string,
+): Promise<boolean | null> {
+  try {
+    const res = await fetch(`${DISCORD_API}/guilds/${guildId}`, {
+      headers: {
+        Authorization: `Bot ${config.botToken}`,
+        "User-Agent": BOT_USER_AGENT,
+      },
+    });
+    return botInGuildOf(res.status);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Bot としてチャンネルにメッセージを送る（写真を 1 枚付ける）。
  * VC のチャットには、VC のチャンネル ID に送る。Bot がそのサーバーに入っていて、
  * 「チャンネルを見る」「メッセージを送信」「埋め込みリンク」「ファイルを添付」を持っている必要がある

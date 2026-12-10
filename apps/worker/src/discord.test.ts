@@ -2,6 +2,7 @@ import { PLAYER_NAME_MAX_LENGTH, PlayerNameSchema } from "@repo/shared";
 import { describe, expect, it } from "vitest";
 import {
   avatarUrlOf,
+  botInGuildOf,
   buildRevealMessage,
   discordConfig,
   escapeMarkdown,
@@ -147,5 +148,19 @@ describe("buildRevealMessage", () => {
       value: "コメントはありませんでした",
     });
     expect(embed?.footer.text).toBe("ミカタ！");
+  });
+});
+
+describe("botInGuildOf", () => {
+  it.each([200, 204])("%s: 入っている", (status) => {
+    expect(botInGuildOf(status)).toBe(true);
+  });
+
+  it.each([403, 404])("%s: 入っていない", (status) => {
+    expect(botInGuildOf(status)).toBe(false);
+  });
+
+  it.each([401, 429, 500, 502])("%s: 分からない", (status) => {
+    expect(botInGuildOf(status)).toBeNull();
   });
 });

@@ -378,7 +378,8 @@ button:focus-visible {
 @media (hover: hover) and (pointer: fine) {
   /* 色の付いたボタン */
   .btn:not(.ghost):not(:disabled):hover,
-  .help-button:hover {
+  .help-button:hover,
+  .toggle:not(:disabled):hover {
     filter: brightness(0.9);
   }
 
@@ -1846,19 +1847,102 @@ button:focus-visible {
   object-fit: cover;
 }
 
-/* VC のチャットに送るかの切り替え。待機画面の、Web 版ではルーム ID を出す場所に置く */
-.lobby-channel {
+/* Discord 設定。待機画面の、Web 版ではルーム ID を出す場所に置く */
+.lobby-discord {
   display: grid;
   gap: 8px;
   text-align: left;
 }
 
-.lobby-channel .card-title {
+.lobby-discord .card-title {
   margin: 0;
 }
 
-.lobby-channel .hint {
+.lobby-discord .hint {
   margin: 0;
+}
+
+/* 設定の名前と、右端のトグルを 1 行に並べる */
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setting-label {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Bot（アプリ）がサーバーに入っているとき。終わったことなので青緑 */
+.bot-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.bot-status-icon {
+  flex: none;
+}
+
+.bot-add {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.bot-add .btn {
+  gap: 6px;
+}
+
+/* ---- トグル（src/form/Toggle.tsx） ---- */
+
+/* オンはオレンジ、オフは灰色。つまみの中に、チェックかバツを出す */
+.toggle {
+  flex: none;
+  position: relative;
+  width: 56px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.toggle.on {
+  background: var(--accent);
+}
+
+/* ホスト以外は押せない。いまの設定が分かるよう、色は薄くしない */
+.toggle:disabled {
+  cursor: default;
+}
+
+.toggle-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--muted);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: transform 0.2s ease;
+}
+
+.toggle.on .toggle-knob {
+  transform: translateX(24px);
+  color: var(--accent);
 }
 
 /* 部屋に入るまでの画面と、観戦して待つ画面。中身を真ん中にまとめる */

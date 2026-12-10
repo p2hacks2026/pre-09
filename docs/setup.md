@@ -126,7 +126,7 @@ Discord のボイスチャンネルで、アクティビティとして遊べる
    - `/` → `mikata.hiraganas.workers.dev`（画面と API。Worker がそのまま返す）
    - `/discord-cdn` → `cdn.discordapp.com`（参加者のアイコン。アクティビティの中では、外のサイトから直接読み込めないため）
 3. **OAuth2 > Redirects** に `https://127.0.0.1` を入れる（Discord の決まりで、何か 1 つ要る。実際には使わない）。
-4. **Installation** の Guild Install に、スコープ `applications.commands`・`bot` と、Bot の権限 View Channels・Send Messages・Embed Links・Attach Files を入れる。そのリンクから、遊ぶ Discord サーバーにアプリを入れる（Bot が VC のチャットに写真を送るため）。
+4. **Installation** の Guild Install に、スコープ `applications.commands`・`bot` と、Bot の権限 View Channels・Send Messages・Embed Links・Attach Files を入れる。そのリンクから、遊ぶ Discord サーバーにアプリを入れる（Bot が VC のチャットに写真を送るため）。アプリの待機画面の「アプリをサーバーに追加」からも、同じ権限で入れられる。
 5. 秘密情報を Worker に登録する。値は OAuth2 の Client ID・Client Secret と、Bot の Token（**Reset Token** で出す）。Cloudflare にログインして、`apps/worker` で次を実行し、聞かれた値を貼る。
 
    ```sh
