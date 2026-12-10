@@ -209,9 +209,9 @@ export function discordCdnUrl(url: string): string {
 export type Presence = {
   /** 1 行目: いまの進み具合 */
   details: string;
-  /** 2 行目: モード。うしろに Discord が「(3 of 6)」と人数を付ける */
+  /** 2 行目: モード。うしろに Discord が Party の人数（「(3 of 6)」など）を付ける */
   state: string;
-  /** 参加者の数と定員 */
+  /** Party の人数: 参加者の数（観戦している人は数えない）と定員 */
   partySize: [number, number];
 };
 
@@ -261,7 +261,9 @@ export function useDiscordPresence(
           type: 0,
           details: presence.details,
           state: presence.state,
-          party: { size: presence.partySize },
+          // Party: 同じインスタンス（同じ VC で開いた人たち）を 1 つのパーティーにし、
+          // 人数を「（3 / 6）」のように出す。ID にはインスタンスの ID を使う（部屋の ID は出さない）
+          party: { id: session.sdk.instanceId, size: presence.partySize },
         },
       })
       .catch(() => {
