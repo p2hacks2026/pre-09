@@ -25,3 +25,11 @@ export const RESULT_CLEANUP_DELAY_MS = 60 * 60 * 1000;
 
 /** 部屋の全員の接続が切れてから、部屋を片付けるまでの時間 */
 export const EMPTY_ROOM_CLEANUP_DELAY_MS = 30 * 60 * 1000;
+
+// Discord Activity（apps/worker/CLAUDE.md の「Discord Activity」）
+
+/**
+ * 仮: Bot がサーバーに入っているかを、部屋ごとに確かめ直す間隔の下限。
+ * 画面は「アプリを追加」を押したあと、しばらく確かめ直しを頼むので、Discord の API に送りすぎないようにする
+ */
+export const DISCORD_BOT_CHECK_INTERVAL_MS = 5 * 1000;

@@ -9,7 +9,12 @@ import { Unplug } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { leaveRoom } from "./api";
 import { DEV_STATE, DevPhaseSwitcher, isDevRoom } from "./dev/DevPhaseSwitcher";
-import { IN_DISCORD, useDiscordEntry, useDiscordPresence } from "./discord";
+import {
+  IN_DISCORD,
+  openBotInstall,
+  useDiscordEntry,
+  useDiscordPresence,
+} from "./discord";
 import { ExitButton } from "./layout/ExitButton";
 import { Header } from "./layout/Header";
 import { HeaderHelpButton } from "./layout/HelpMenu";
@@ -189,6 +194,9 @@ export function App() {
             send={send}
             phase={phase}
             onReact={react}
+            onAddDiscordBot={() => {
+              if (discord.session) void openBotInstall(discord.session);
+            }}
           />
         ) : IN_DISCORD ? (
           <DiscordGate
@@ -218,6 +226,8 @@ type PhaseScreenProps = {
   send: (message: ClientMessage) => void;
   phase: Phase;
   onReact: (kind: ReactionKind) => void;
+  /** Discord の部屋で、Bot（このアプリ）をサーバーに追加する Discord の画面を開く */
+  onAddDiscordBot: () => void;
 };
 
 /** いまのフェーズの画面 */
@@ -228,6 +238,7 @@ function PhaseScreen({
   send,
   phase,
   onReact,
+  onAddDiscordBot,
 }: PhaseScreenProps) {
   const mode = roomState?.mode ?? "casual";
   // 観戦している人（Discord でゲームの途中に開いた人）は、ひっくり返しが始まるまで待つ
@@ -256,6 +267,8 @@ function PhaseScreen({
           onSetChannelPost={(enabled) =>
             send({ type: "setChannelPost", enabled })
           }
+          onAddDiscordBot={onAddDiscordBot}
+          onCheckDiscordBot={() => send({ type: "checkDiscordBot" })}
         />
       );
     case "posting":

@@ -170,13 +170,15 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
           <Lock size={14} aria-hidden="true" />
           書いたことは、ひっくり返しまであなた以外には見えません
         </p>
-        {/* Discord の部屋で、ホストが「VC のチャットに送る」をオンにしているとき */}
-        {roomState?.discord?.canPost && roomState.discord.postToChannel && (
-          <p className="hint with-icon">
-            <Send size={14} aria-hidden="true" />
-            ひっくり返したあと、写真とコメントは VC のチャットにも送られます
-          </p>
-        )}
+        {/* Discord の部屋で、ホストが「チャットに写真とコメントを残す」をオンにしていて、Bot がサーバーにいるとき */}
+        {roomState?.discord?.canPost &&
+          roomState.discord.postToChannel &&
+          roomState.discord.botInGuild !== false && (
+            <p className="hint with-icon">
+              <Send size={14} aria-hidden="true" />
+              ひっくり返したあと、写真とコメントは VC のチャットにも残ります
+            </p>
+          )}
       </div>
     </Screen>
   );

@@ -7,7 +7,9 @@ import {
   CommentTextSchema,
   CustomPromptSchema,
   DEFAULT_PROMPT_STYLE,
+  DISCORD_BOT_PERMISSIONS,
   DiscordRoomIdSchema,
+  discordBotInstallUrl,
   MODE_PROMPTS,
   ModeSchema,
   PLAYER_NAME_MAX_LENGTH,
@@ -120,6 +122,7 @@ describe("ClientMessageSchema", () => {
     ["ルームに戻る", { type: "returnToLobby" }],
     ["もう一度", { type: "playAgain" }],
     ["VC のチャットに送る", { type: "setChannelPost", enabled: false }],
+    ["Bot の確かめ直し", { type: "checkDiscordBot" }],
   ])("%s を受け付ける", (_, message) => {
     expect(ClientMessageSchema.safeParse(message).success).toBe(true);
   });
@@ -223,5 +226,19 @@ describe("acceptReaction", () => {
 
   it("古い時刻は履歴から捨てる", () => {
     expect(acceptReaction([NOW - 5000, NOW - 2000], NOW)).toEqual([NOW]);
+  });
+});
+
+describe("discordBotInstallUrl", () => {
+  it("いまのサーバーに、決めた権限で Bot を追加する URL を作る", () => {
+    expect(discordBotInstallUrl("111", "222")).toBe(
+      "https://discord.com/oauth2/authorize?client_id=111" +
+        `&permissions=${DISCORD_BOT_PERMISSIONS}&integration_type=0` +
+        "&scope=bot%20applications.commands&guild_id=222&disable_guild_select=true",
+    );
+  });
+
+  it("権限は、チャンネルを見る・メッセージを送信・埋め込みリンク・ファイルを添付", () => {
+    expect(DISCORD_BOT_PERMISSIONS).toBe(1024 + 2048 + 16384 + 32768);
   });
 });
