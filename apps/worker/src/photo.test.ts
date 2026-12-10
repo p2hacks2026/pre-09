@@ -82,4 +82,14 @@ describe("canViewPhoto", () => {
       expect(canViewPhoto(phase, "p2", photoOnly)).toBe(false);
     }
   });
+
+  it("観戦している人は、reveal からほかの人の写真を見られる（commenting では見られない）", () => {
+    for (const phase of ["lobby", "posting", "commenting"] as const) {
+      expect(canViewPhoto(phase, "w1", finished, true)).toBe(false);
+    }
+    for (const phase of ["reveal", "result"] as const) {
+      expect(canViewPhoto(phase, "w1", finished, true)).toBe(true);
+      expect(canViewPhoto(phase, "w1", photoOnly, true)).toBe(false);
+    }
+  });
 });

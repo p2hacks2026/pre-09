@@ -18,6 +18,8 @@ const DEV_ROOM: Room = {
 export const DEV_STATE: RoomState = {
   roomId: DEV_ROOM.roomId,
   phase: "lobby",
+  watching: false,
+  discord: null,
   mode: "casual",
   promptStyle: "none",
   customPrompt: null,
@@ -29,6 +31,7 @@ export const DEV_STATE: RoomState = {
       name: "開発用",
       isHost: true,
       avatar: 0,
+      avatarUrl: null,
       connected: true,
       done: false,
     },

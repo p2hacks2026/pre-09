@@ -100,7 +100,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: calc(12px + env(safe-area-inset-top)) 16px 4px;
+  padding: calc(12px + var(--sait)) 16px 4px;
 }
 
 .crop-title {
@@ -149,12 +149,7 @@
 /* 写真の高さの上限は .ReactCrop に付ける。中の img は react-image-crop の CSS で max-height: inherit になっていて、
    img に直接付けても効かないため。200px は見出しとボタンの高さのぶん */
 .crop-dialog .ReactCrop {
-  max-height: calc(
-    100dvh -
-    200px -
-    env(safe-area-inset-top) -
-    env(safe-area-inset-bottom)
-  );
+  max-height: calc(100dvh - 200px - var(--sait) - var(--saib));
 }
 
 .crop-actions {
@@ -164,7 +159,7 @@
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
-  padding: 4px 16px calc(12px + env(safe-area-inset-bottom));
+  padding: 4px 16px calc(12px + var(--saib));
 }
 
 .crop-actions .btn {

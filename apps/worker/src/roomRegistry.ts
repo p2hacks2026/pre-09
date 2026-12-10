@@ -6,6 +6,12 @@ import { ROOM_ID_MAX_ATTEMPTS, ROOM_ID_RESERVATION_MS } from "./roomConfig";
 const ROOM_ID_MIN = 100_000;
 const ROOM_ID_COUNT = 900_000;
 
+/** Discord の部屋の ID（"d" と 32 桁の 16 進数。DiscordRoomIdSchema の形） */
+function randomDiscordRoomId(): RoomId {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return `d${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** 100000〜999999 の乱数を、ルーム ID の文字列にする */
 function randomRoomId(): RoomId {
   // 2^32 を ROOM_ID_COUNT で割り切れる範囲だけを使い、偏りが出ないようにする
@@ -24,6 +30,9 @@ function randomRoomId(): RoomId {
  * ルーム ID ごとに、部屋の Durable Object の ID（newUniqueId で毎回新しく作る）を持つ。
  * ルーム ID をそのまま idFromName に使うと、同じルーム ID を使い回したときに前の部屋の
  * Durable Object（とデータ）に当たってしまうため、台帳で対応を持つ形にしている。
+ *
+ * Discord の部屋も、同じ rooms に入れる（ルーム ID の代わりに、推測できない Discord の部屋の ID を使う）。
+ * そのうえで、アクティビティのインスタンスごとに部屋を 1 つ持つよう、インスタンスと部屋の対応も持つ。
  */
 export class RoomRegistry extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -36,7 +45,61 @@ export class RoomRegistry extends DurableObject<Env> {
           created_at INTEGER NOT NULL
         )`,
       );
+      // Discord のアクティビティのインスタンス（instanceId）と、その部屋
+      ctx.storage.sql.exec(
+        `CREATE TABLE IF NOT EXISTS discord_instances (
+          instance_id TEXT PRIMARY KEY,
+          room_id TEXT NOT NULL
+        )`,
+      );
     });
+  }
+
+  /** 予約の期限が切れたルーム ID を消して、使い回せるようにする（仮） */
+  private purgeExpired(now: number) {
+    this.ctx.storage.sql.exec(
+      "DELETE FROM rooms WHERE created_at < ?",
+      now - ROOM_ID_RESERVATION_MS,
+    );
+    this.ctx.storage.sql.exec(
+      "DELETE FROM discord_instances WHERE room_id NOT IN (SELECT room_id FROM rooms)",
+    );
+  }
+
+  /**
+   * Discord のアクティビティのインスタンスの部屋を返す。まだなければ作る。
+   * 同じインスタンスの人が同時に開いても、ここには await がないので、部屋が 2 つできることはない
+   */
+  async findOrCreateDiscord(
+    instanceId: string,
+  ): Promise<{ roomId: RoomId; objectId: string }> {
+    const now = Date.now();
+    this.purgeExpired(now);
+    const found = this.ctx.storage.sql
+      .exec<{ room_id: string; object_id: string }>(
+        `SELECT r.room_id, r.object_id FROM discord_instances d
+         JOIN rooms r ON r.room_id = d.room_id WHERE d.instance_id = ?`,
+        instanceId,
+      )
+      .toArray()[0];
+    if (found) {
+      return { roomId: found.room_id, objectId: found.object_id };
+    }
+    const roomId = randomDiscordRoomId();
+    const objectId = this.env.ROOMS.newUniqueId().toString();
+    this.ctx.storage.sql.exec(
+      "INSERT INTO rooms (room_id, object_id, created_at) VALUES (?, ?, ?)",
+      roomId,
+      objectId,
+      now,
+    );
+    this.ctx.storage.sql.exec(
+      `INSERT INTO discord_instances (instance_id, room_id) VALUES (?, ?)
+       ON CONFLICT (instance_id) DO UPDATE SET room_id = excluded.room_id`,
+      instanceId,
+      roomId,
+    );
+    return { roomId, objectId };
   }
 
   /**
@@ -45,11 +108,7 @@ export class RoomRegistry extends DurableObject<Env> {
    */
   async create(): Promise<{ roomId: RoomId; objectId: string }> {
     const now = Date.now();
-    // 予約の期限が切れたルーム ID は消して、使い回せるようにする（仮）
-    this.ctx.storage.sql.exec(
-      "DELETE FROM rooms WHERE created_at < ?",
-      now - ROOM_ID_RESERVATION_MS,
-    );
+    this.purgeExpired(now);
     // Durable Object の中の処理は 1 つずつ順に動き、ここには await がないので、
     // 「空いているか確かめる」と「登録する」のあいだに、ほかの作成が割り込むことはない
     for (let i = 0; i < ROOM_ID_MAX_ATTEMPTS; i++) {
@@ -79,6 +138,10 @@ export class RoomRegistry extends DurableObject<Env> {
       "DELETE FROM rooms WHERE room_id = ? AND object_id = ?",
       roomId,
       objectId,
+    );
+    // Discord の部屋なら、インスタンスとの対応も消す（同じインスタンスで次に開いたら、新しい部屋を作る）
+    this.ctx.storage.sql.exec(
+      "DELETE FROM discord_instances WHERE room_id NOT IN (SELECT room_id FROM rooms)",
     );
   }
 

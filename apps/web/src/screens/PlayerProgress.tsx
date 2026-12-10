@@ -23,7 +23,7 @@ export function PlayerProgress({
     <ul className="progress-list">
       {players.map((p) => (
         <li key={p.id} className="progress-item">
-          <Avatar index={p.avatar} />
+          <Avatar index={p.avatar} url={p.avatarUrl} />
           <span className="member-name">
             {p.name}
             {p.id === me && "（あなた）"}

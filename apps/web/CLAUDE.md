@@ -54,6 +54,16 @@
 - サーバーが発行した参加者 ID とトークンを、`sessionStorage` に、ルーム ID ごとに保存する（`src/session.ts`）。`sessionStorage` はタブごとなので、同じブラウザの別のタブは別の参加者になる（1 台で複数人の動作確認ができる）。再読み込みしても消えない。
   - **本番では `localStorage` にする（開発中の仮の形）。** `sessionStorage` だと、タブを閉じたら元の参加者に戻れず、ゲームが始まったあとは部屋にも入れなくなるため。切り替えは、本番で遊べるようにするときに行う。
 
+## Discord Activity（決定。#97）
+
+決まりごとはルートの `CLAUDE.md` の「Discord Activity」、サーバー側は `apps/worker/CLAUDE.md` の「Discord Activity」にある。コードは `src/discord.ts`。
+
+- **Discord の中で開いたかは、URL の `frame_id` と `instance_id` で見る（`IN_DISCORD`）。** Discord の中では、トップ画面の代わりに `screens/DiscordGate.tsx` を出し、開いたらすぐ部屋に入る。
+- **SDK（`@discord/embedded-app-sdk`）は、Discord の中で開いたときだけ `import()` で読み込む。** Web 版を重くしないため。
+- **API は相対パス（`/api/...`）のままでよい。** Developer Portal の URL マッピングで `/` を Worker に向けているため。外のサイトは CSP で読み込めないので、参加者のアイコン（`cdn.discordapp.com`）は `/discord-cdn/...` に書き換えて読む（`discordCdnUrl`）。ほかに外のサイトを使うものを足すときは、URL マッピングも足す。
+- **画面の上下左右の余白は、CSS の `--sait`・`--saib`・`--sail`・`--sair` を使う。** Discord の中では Discord が入れる `--discord-safe-area-inset-*` を、ほかでは `env(safe-area-inset-*)` を使う（`src/styles.css` の `:root`）。`env(safe-area-inset-*)` を直接書かない。
+- **Rich Presence（`useDiscordPresence`）は、中身が変わったときだけ送る。** Discord が送る回数を制限しているため。
+
 ## 写真（決定）
 
 サーバー側（保存・確認・返し方）は `apps/worker/CLAUDE.md` にある。

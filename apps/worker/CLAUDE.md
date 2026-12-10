@@ -43,6 +43,17 @@
 - 待ち時間は `src/roomConfig.ts` の `RESULT_CLEANUP_DELAY_MS`・`EMPTY_ROOM_CLEANUP_DELAY_MS`。
 - 保険として、R2 のバケットに、保存してから 1 日たった写真を消すライフサイクルのルールを置く。ルールは `r2-lifecycle.json` に書き、CI の `deploy` が `main` に入るたびに設定する（`pnpm --filter @repo/worker r2:lifecycle`）。ダッシュボードで直接変えると、次のデプロイで `r2-lifecycle.json` の内容に戻る。
 
+## Discord Activity（決定。#97）
+
+決まりごと（観戦・ホストの引き継ぎ・VC のチャットへの送信）はルートの `CLAUDE.md` の「Discord Activity」、Developer Portal と秘密情報の設定は `docs/setup.md` の「Discord Activity」にある。コードは `src/discord.ts`（Discord の API と Embed の中身）と、`src/index.ts` の `/api/discord/*`、`src/room.ts` の `joinDiscord` など。
+
+- **秘密情報（`DISCORD_CLIENT_ID`・`DISCORD_CLIENT_SECRET`・`DISCORD_BOT_TOKEN`）は `wrangler secret` と `.dev.vars` に置き、`wrangler.jsonc` には書かない。** どれかがなければ `/api/discord/*` は 503 を返し、Web 版はそのまま動く。`wrangler types` の型に出ないことがあるので、`discordConfig()` で確かめて読む。
+- **入り方:** 画面が Discord の SDK で認可を取り、コードをサーバーに送る（`POST /api/discord/token`）。サーバーはアクセストークンに換えて画面に返す（保存しない）。画面はそのトークンを付けて `POST /api/discord/rooms` を呼ぶ。サーバーは、トークンでユーザーを確かめ、Bot のトークンでアクティビティのインスタンスを読み、そのユーザーがインスタンスにいることを確かめてから、部屋に入れる。ユーザーが言ってきたインスタンス ID だけでは信じない。
+- **部屋の ID:** Discord の部屋は、`d` と 32 桁の 16 進数（`DiscordRoomIdSchema`）。台帳（`RoomRegistry`）の `discord_instances` が、インスタンス ID と部屋の ID の対応を持つ。推測できない ID なので、Web 版から入ったり、部屋があるかを確かめたりはできない（`POST /api/rooms/:roomId/players` は 6 桁の ID だけを受け付ける）。後片付けで部屋の ID を解放したら、対応も消す（次に開いたら新しい部屋になる）。
+- **参加者は Discord のユーザー ID で見分ける。** 同じ人が開き直したら、同じ参加者に戻し、トークンを返し直す（画面は `sessionStorage` に保存しない）。
+- **観戦する人は、`watchers` の表に、参加者とは別に置く。** トークンでつなぎ、部屋の状態は `watching: true` で送る。写真は `reveal` と `result` だけ返し、`commenting` でも返さない。参加者にするときは、同じ ID とトークンのまま `players` に移す（つなぎ直さなくてよい）。つながっていない観戦者は、そのときに消す。
+- **VC のチャットへの送信は、ゲームを止めない。** `ctx.waitUntil` で送り、失敗したらログに出すだけ。メンションは送らない（`allowed_mentions: { parse: [] }`）。名前やコメントの Markdown は打ち消してから入れる。
+
 ## Durable Objects の注意点
 
 - WebSocket は `ws.accept()` ではなく `ctx.acceptWebSocket()` で受け付ける。`ws.accept()` だと Hibernation が効かない。

@@ -59,15 +59,17 @@ export type PhotoPost = {
 };
 
 /**
- * viewerId の参加者に、この投稿の写真を見せてよいか。
+ * viewerId の人に、この投稿の写真を見せてよいか。
  * - 自分の写真は、いつでも見られる
  * - ほかの人の写真は、commenting から。撮った理由まで投稿し終えた写真だけ
  *   （写真だけで終わった投稿は、写真なしとして進むので、ゲームに出ない）
+ * - 観戦している人（watching。Discord でゲームの途中に開いた人）は、reveal から
  */
 export function canViewPhoto(
   phase: Phase,
   viewerId: PlayerId,
   post: PhotoPost,
+  watching = false,
 ): boolean {
   if (post.authorId === viewerId) return true;
   switch (phase) {
@@ -75,6 +77,7 @@ export function canViewPhoto(
     case "posting":
       return false;
     case "commenting":
+      return !watching && post.reason !== null;
     case "reveal":
     case "result":
       return post.reason !== null;

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  AnyRoomIdSchema,
   acceptReaction,
   ClientMessageSchema,
   COMMENT_MAX_LENGTH,
   CommentTextSchema,
   CustomPromptSchema,
   DEFAULT_PROMPT_STYLE,
+  DiscordRoomIdSchema,
   MODE_PROMPTS,
   ModeSchema,
   PLAYER_NAME_MAX_LENGTH,
@@ -31,6 +33,30 @@ describe("RoomIdSchema", () => {
     ["空", ""],
   ])("%s（%s）は受け付けない", (_, id) => {
     expect(RoomIdSchema.safeParse(id).success).toBe(false);
+  });
+});
+
+describe("DiscordRoomIdSchema", () => {
+  const id = `d${"0123456789abcdef".repeat(2)}`;
+
+  it("d と 32 桁の 16 進数を受け付ける", () => {
+    expect(DiscordRoomIdSchema.safeParse(id).success).toBe(true);
+  });
+
+  it.each([
+    ["6 桁の数字", "482915"],
+    ["d がない", id.slice(1)],
+    ["31 桁", id.slice(0, -1)],
+    ["大文字", id.toUpperCase()],
+    ["16 進数でない文字", `d${"g".repeat(32)}`],
+  ])("%s は受け付けない", (_, value) => {
+    expect(DiscordRoomIdSchema.safeParse(value).success).toBe(false);
+  });
+
+  it("AnyRoomIdSchema は、6 桁のルーム ID と Discord の部屋の ID のどちらも受け付ける", () => {
+    expect(AnyRoomIdSchema.safeParse("482915").success).toBe(true);
+    expect(AnyRoomIdSchema.safeParse(id).success).toBe(true);
+    expect(AnyRoomIdSchema.safeParse("012345").success).toBe(false);
   });
 });
 
@@ -93,6 +119,7 @@ describe("ClientMessageSchema", () => {
     ["リアクション", { type: "reaction", kind: "sparkle" }],
     ["ルームに戻る", { type: "returnToLobby" }],
     ["もう一度", { type: "playAgain" }],
+    ["VC のチャットに送る", { type: "setChannelPost", enabled: false }],
   ])("%s を受け付ける", (_, message) => {
     expect(ClientMessageSchema.safeParse(message).success).toBe(true);
   });
@@ -133,6 +160,7 @@ describe("ClientMessageSchema", () => {
     ],
     ["負の step", { type: "advance", step: -1 }],
     ["ないリアクション", { type: "reaction", kind: "fire" }],
+    ["送るかが真偽値でない", { type: "setChannelPost", enabled: "on" }],
     ["ない種類のメッセージ", { type: "cheat" }],
   ])("%s は受け付けない", (_, message) => {
     expect(ClientMessageSchema.safeParse(message).success).toBe(false);
