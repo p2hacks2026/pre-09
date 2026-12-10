@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   commentingDeadline,
   hasTimeLimit,
+  isRevealComplete,
   nextRevealProgress,
   photosToComment,
   pickAvatar,
@@ -84,26 +85,28 @@ describe("nextRevealProgress", () => {
     return steps;
   }
 
-  it("写真ごとに、コメントを 1 件ずつ開く → 撮った理由をひっくり返す → 次の写真、の順に進む", () => {
+  it("写真ごとに、本人のコメントをひっくり返す → みんなのコメントを 1 件ずつ開く → 次の写真、の順に進む", () => {
     expect(pressUntilResult([2, 1])).toEqual([
       { photoIndex: 0, openedComments: 0, reasonRevealed: false },
-      { photoIndex: 0, openedComments: 1, reasonRevealed: false },
-      { photoIndex: 0, openedComments: 2, reasonRevealed: false },
+      { photoIndex: 0, openedComments: 0, reasonRevealed: true },
+      { photoIndex: 0, openedComments: 1, reasonRevealed: true },
       { photoIndex: 0, openedComments: 2, reasonRevealed: true },
       { photoIndex: 1, openedComments: 0, reasonRevealed: false },
-      { photoIndex: 1, openedComments: 1, reasonRevealed: false },
+      { photoIndex: 1, openedComments: 0, reasonRevealed: true },
       { photoIndex: 1, openedComments: 1, reasonRevealed: true },
     ]);
   });
 
-  it("コメントのない写真は、すぐに撮った理由をひっくり返す", () => {
-    expect(pressUntilResult([0])).toEqual([
+  it("コメントのない写真は、本人のコメントをひっくり返したら次の写真に進む", () => {
+    expect(pressUntilResult([0, 0])).toEqual([
       { photoIndex: 0, openedComments: 0, reasonRevealed: false },
       { photoIndex: 0, openedComments: 0, reasonRevealed: true },
+      { photoIndex: 1, openedComments: 0, reasonRevealed: false },
+      { photoIndex: 1, openedComments: 0, reasonRevealed: true },
     ]);
   });
 
-  it("最後の写真の撮った理由をひっくり返したあとは、null（result に進む）", () => {
+  it("最後の写真のコメントを全部開いたあとは、null（result に進む）", () => {
     expect(
       nextRevealProgress(
         { photoIndex: 1, openedComments: 3, reasonRevealed: true },
@@ -111,6 +114,38 @@ describe("nextRevealProgress", () => {
         2,
       ),
     ).toBe(null);
+  });
+});
+
+describe("isRevealComplete", () => {
+  it("本人のコメントをひっくり返し、みんなのコメントを全部開いたら、開き終えている", () => {
+    expect(
+      isRevealComplete(
+        { photoIndex: 0, openedComments: 2, reasonRevealed: true },
+        2,
+      ),
+    ).toBe(true);
+    expect(
+      isRevealComplete(
+        { photoIndex: 0, openedComments: 1, reasonRevealed: true },
+        2,
+      ),
+    ).toBe(false);
+    expect(
+      isRevealComplete(
+        { photoIndex: 0, openedComments: 0, reasonRevealed: false },
+        0,
+      ),
+    ).toBe(false);
+  });
+
+  it("コメントのない写真は、本人のコメントをひっくり返したら開き終えている", () => {
+    expect(
+      isRevealComplete(
+        { photoIndex: 0, openedComments: 0, reasonRevealed: true },
+        0,
+      ),
+    ).toBe(true);
   });
 });
 
