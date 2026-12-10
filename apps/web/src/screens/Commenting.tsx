@@ -237,14 +237,58 @@ function CommentingWait({
           ? "全員が書き終えるか、ホストが進めると、ひっくり返しに進みます。"
           : "全員が書き終えるか、時間になると、ひっくり返しに進みます。"}
       </p>
-      <section className="card">
-        <PlayerProgress
-          players={roomState.players}
-          me={room.playerId}
-          doneLabel="書き終えた"
-          workingLabel="書いています…"
-        />
-      </section>
+      {/* PC では、自分が書いたコメントを左、みんなの進み具合を右に並べる。
+          スマホでは 1 画面に収めるため、自分が書いたコメントは出さない */}
+      <div className="wait">
+        <section className="card wait-main my-comments-card">
+          <h2 className="card-title">あなたが書いたコメント</h2>
+          <ul className="my-comments">
+            {roomState.photos.map((photo, i) => {
+              const mine = roomState.myComments[photo.id];
+              return (
+                <li key={photo.id} className="my-comment">
+                  <RoomPhoto
+                    room={room}
+                    postId={photo.id}
+                    alt={`${i + 1} 枚目の写真`}
+                    className="thumb"
+                  >
+                    {mine?.point && <Magnifier point={mine.point} />}
+                  </RoomPhoto>
+                  <div className="my-comment-body">
+                    <div className="my-comment-label">
+                      {i + 1} 枚目
+                      {mine?.point && (
+                        <span className="comment-pointed">
+                          <Search size={11} aria-hidden="true" />
+                          一部分
+                        </span>
+                      )}
+                    </div>
+                    {mine?.text ? (
+                      mine.text
+                    ) : (
+                      <span className="my-comment-empty">コメントなし</span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="hint with-icon">
+            <Lock size={14} aria-hidden="true" />
+            全員が書き終えて開かれるまで、ほかの人には見えません
+          </p>
+        </section>
+        <section className="card wait-side">
+          <PlayerProgress
+            players={roomState.players}
+            me={room.playerId}
+            doneLabel="書き終えた"
+            workingLabel="書いています…"
+          />
+        </section>
+      </div>
     </Screen>
   );
 }

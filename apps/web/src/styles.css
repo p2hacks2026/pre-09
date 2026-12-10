@@ -1844,6 +1844,92 @@ button:focus-visible {
   }
 }
 
+/* ---- 投稿・コメントの待ち画面（自分の分が終わって、みんなを待つあいだ） ---- */
+
+/* スマホでは縦に並べる（自分の写真 → みんなの進み具合） */
+.wait,
+.wait-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* コメントの待ち画面の、自分が書いたコメント。スマホでは 1 画面に収めるため出さない */
+.my-comments-card {
+  display: none;
+}
+
+.my-comments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.my-comment {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* 写真の小さい枠。写真は切り取らず、枠の中に収める */
+.room-photo.thumb {
+  width: 96px;
+  height: 72px;
+}
+
+/* 小さい枠では「読み込んでいます…」などの文が入りきらないので、文は見せない（読み上げでは読む。アイコンは残す） */
+.room-photo.thumb .room-photo-message {
+  padding: 0;
+  font-size: 0;
+}
+
+.my-comment-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.my-comment-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.my-comment-empty {
+  color: var(--muted);
+}
+
+/* PC・横向きのタブレットでは、自分の写真（コメントの待ち画面では自分が書いたコメント）を左、
+   みんなの進み具合を右に、ひっくり返しと同じ 3:2 で並べる。左と右の上端はそろえる */
+@media (min-width: 900px) and (orientation: landscape) {
+  .wait {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .wait-main {
+    grid-column: 1;
+  }
+
+  .wait-side {
+    grid-column: 2;
+  }
+
+  .wait-main > .room-photo {
+    height: 56dvh;
+  }
+
+  .my-comments-card {
+    display: flex;
+  }
+}
+
 /* ひっくり返し: PC・横向きのタブレットでは、写真を左、本人のコメントとみんなのコメントを右に並べる。
    写真は大きいまま変えず、右には開いたコメントを全部並べる。
    右の一番上（本人のコメントのカード）の上端を写真の上端にそろえるため、写真の上の行（何枚目か）は 1 行目に、
