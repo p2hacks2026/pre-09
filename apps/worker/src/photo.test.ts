@@ -1,6 +1,17 @@
-import { type Phase, PhaseSchema } from "@repo/shared";
+import {
+  PHOTO_MAX_BYTES,
+  type Phase,
+  PhaseSchema,
+  ROOM_CAPACITY,
+} from "@repo/shared";
 import { describe, expect, it } from "vitest";
-import { canViewPhoto, isJpeg, newPhotoKey, readBodyUpTo } from "./photo";
+import {
+  canViewPhoto,
+  isJpeg,
+  newPhotoKey,
+  readBodyUpTo,
+  readResultImages,
+} from "./photo";
 
 /** chunks を 1 つずつ流す本文 */
 function streamOf(...chunks: number[][]): ReadableStream<Uint8Array> {
@@ -91,5 +102,56 @@ describe("canViewPhoto", () => {
       expect(canViewPhoto(phase, "w1", finished, true)).toBe(true);
       expect(canViewPhoto(phase, "w1", photoOnly, true)).toBe(false);
     }
+  });
+});
+
+describe("readResultImages", () => {
+  const jpeg = (size = 8) => {
+    const bytes = new Uint8Array(size);
+    bytes.set([0xff, 0xd8, 0xff]);
+    return new Blob([bytes], { type: "image/jpeg" });
+  };
+  const formOf = (...entries: [string, Blob | string][]) => {
+    const form = new FormData();
+    for (const [name, value] of entries) {
+      if (typeof value === "string") form.append(name, value);
+      else form.append(name, value, `${name}.jpg`);
+    }
+    return form;
+  };
+
+  it("投稿 ID ごとの JPEG を読む", async () => {
+    const images = await readResultImages(
+      formOf(["post-a", jpeg()], ["post-b", jpeg(16)]),
+    );
+    expect([...(images?.keys() ?? [])]).toEqual(["post-a", "post-b"]);
+    expect(images?.get("post-b")?.byteLength).toBe(16);
+  });
+
+  it("JPEG でない・ファイルでない・名前が空・同じ名前が 2 つなら、全部を断る", async () => {
+    const png = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])]);
+    expect(
+      await readResultImages(formOf(["post-a", jpeg()], ["post-b", png])),
+    ).toBeNull();
+    expect(await readResultImages(formOf(["post-a", "文字"]))).toBeNull();
+    expect(await readResultImages(formOf(["", jpeg()]))).toBeNull();
+    expect(
+      await readResultImages(formOf(["post-a", jpeg()], ["post-a", jpeg()])),
+    ).toBeNull();
+  });
+
+  it("大きすぎる画像があれば断る", async () => {
+    expect(
+      await readResultImages(formOf(["post-a", jpeg(PHOTO_MAX_BYTES + 1)])),
+    ).toBeNull();
+  });
+
+  it("空か、1 部屋の人数より多ければ断る", async () => {
+    expect(await readResultImages(new FormData())).toBeNull();
+    const many = Array.from(
+      { length: ROOM_CAPACITY + 1 },
+      (_, i): [string, Blob] => [`post-${i}`, jpeg()],
+    );
+    expect(await readResultImages(formOf(...many))).toBeNull();
   });
 });

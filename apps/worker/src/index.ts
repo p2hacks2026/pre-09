@@ -21,6 +21,7 @@ import {
 import { type Context, Hono } from "hono";
 import {
   avatarUrlOf,
+  buildResultMessage,
   DiscordApiError,
   discordConfig,
   exchangeCode,
@@ -28,8 +29,14 @@ import {
   fetchCurrentMember,
   fetchCurrentUser,
   playerNameOf,
+  postChannelMessage,
 } from "./discord";
-import { isJpeg, readBodyUpTo } from "./photo";
+import {
+  isJpeg,
+  RESULT_IMAGES_MAX_BYTES,
+  readBodyUpTo,
+  readResultImages,
+} from "./photo";
 import type { JoinFailure } from "./room";
 
 export { Room } from "./room";
@@ -223,6 +230,62 @@ app.get("/api/rooms/:roomId/photos/:postId", async (c) => {
 const DISCORD_NOT_CONFIGURED = "Discord で遊ぶための設定がまだです";
 const DISCORD_UNAVAILABLE =
   "Discord につながりませんでした。もう一度試してください";
+
+// Discord の部屋で結果（result）に進んだときに、ホストの画面が作った画像（写真に虫眼鏡を重ねたもの）を受け取り、
+// コメントなどの文と一緒に、1 つのメッセージにまとめて VC のチャットに送る。
+// 本文は multipart で、名前を投稿 ID にした JPEG を写真の数だけ入れる。トークンは Authorization ヘッダーで送る。
+// 送ってよいか（ホストか・結果か・オンか・まだ送っていないか・写真がそろっているか）は部屋の Durable Object で確かめ、
+// 文の中身もそこで作る（画面から届いた文は使わない）
+app.post("/api/rooms/:roomId/result-images", async (c) => {
+  const room = await findRoom(c);
+  if (room instanceof Response) return room;
+  const token = readToken(c);
+  if (!token) return c.json(error(NOT_A_PLAYER), 401);
+  const config = discordConfig(c.env);
+  if (!config) return c.json(error(DISCORD_NOT_CONFIGURED), 503);
+  if (Number(c.req.header("Content-Length")) > RESULT_IMAGES_MAX_BYTES) {
+    return c.json(error(PHOTO_TOO_LARGE), 413);
+  }
+  const body = await readBodyUpTo(c.req.raw.body, RESULT_IMAGES_MAX_BYTES);
+  if (!body) return c.json(error(PHOTO_TOO_LARGE), 413);
+  const form = await new Response(body, {
+    headers: { "Content-Type": c.req.header("Content-Type") ?? "" },
+  })
+    .formData()
+    .catch(() => null);
+  const images = form ? await readResultImages(form) : null;
+  if (!images) return c.json(error("JPEG の画像を送ってください"), 400);
+  const result = await roomObject(c.env, room.objectId).claimResultPost(token, [
+    ...images.keys(),
+  ]);
+  if (!result.ok) {
+    switch (result.reason) {
+      case "invalid":
+        return c.json(error(NOT_A_PLAYER), 401);
+      case "mismatch":
+        return c.json(error("写真の数が合いません"), 400);
+      case "closed":
+        return c.json(error("いまは VC のチャットに送れません"), 409);
+    }
+  }
+  const message = buildResultMessage(result.photos, result.prompt);
+  try {
+    await postChannelMessage(
+      config,
+      result.channelId,
+      message.payload,
+      result.photos.map((photo, i) => ({
+        bytes: images.get(photo.postId) ?? new ArrayBuffer(0),
+        filename: message.filenames[i] ?? "",
+      })),
+    );
+  } catch (e) {
+    // 送れなくても（Bot がサーバーにいない・権限がない など）、ゲームは止めずにログだけ残す
+    console.error("VC のチャットに送れませんでした", e);
+    return c.json(error(DISCORD_UNAVAILABLE), 502);
+  }
+  return c.body(null, 204);
+});
 
 // Discord のアプリの ID を返す（画面は、これで SDK を始める）。秘密の値ではない
 app.get("/api/discord/config", (c) => {

@@ -23,10 +23,8 @@ import {
 } from "@repo/shared";
 import { cleanupTime, earliest, roomPhotoPrefix } from "./cleanup";
 import {
-  buildResultMessage,
   discordConfig,
   fetchBotInGuild,
-  postChannelMessage,
   type ResultPostPhoto,
 } from "./discord";
 import {
@@ -95,6 +93,21 @@ export type LeaveResult = "ok" | "invalid" | "started";
 export type UploadPhotoResult =
   | { ok: true; postId: PostId }
   | { ok: false; reason: "invalid" | "closed" };
+
+/**
+ * 結果の写真を VC のチャットに送ってよいか確かめた結果（claimResultPost）。
+ * invalid はトークンが正しくない、closed はいまは送れない（ホストでない・結果でない・オフ・もう送った など）、
+ * mismatch は送ってきた画像が、ゲームに出た写真とちょうど同じでない
+ */
+export type ClaimResultPostResult =
+  | {
+      ok: true;
+      channelId: string;
+      prompt: string | null;
+      /** ひっくり返した順。画像は、postId の写真のものを添える */
+      photos: (ResultPostPhoto & { postId: PostId })[];
+    }
+  | { ok: false; reason: "invalid" | "closed" | "mismatch" };
 
 /** 写真を探した結果。見せてはいけない写真は、あるかどうかも教えず notFound にする */
 export type FindPhotoResult =
@@ -167,6 +180,8 @@ type RoomInfo = {
   /** 部屋の全員の接続が切れた時刻。だれかがつながっていれば null */
   emptySince: number | null;
   discord: DiscordRoomInfo | null;
+  /** いまの結果を、VC のチャットに送ったか（送ろうとしたか）。フェーズが変わると false に戻す */
+  resultPosted: boolean;
 };
 
 type RoomRow = {
@@ -189,6 +204,7 @@ type RoomRow = {
   discord_can_post: number;
   channel_post: number;
   discord_bot_in_guild: number | null;
+  result_posted: number;
 };
 type PlayerSqlRow = {
   id: string;
@@ -313,6 +329,13 @@ export class Room extends DurableObject<Env> {
       // （1・0。まだ確かめていない・確かめられなかったときは NULL）
       addColumnIfMissing(sql, "room", "discord_guild_id", "TEXT");
       addColumnIfMissing(sql, "room", "discord_bot_in_guild", "INTEGER");
+      // いまの結果を VC のチャットに送ったか（1・0）。同じ結果を 2 回送らないため
+      addColumnIfMissing(
+        sql,
+        "room",
+        "result_posted",
+        "INTEGER NOT NULL DEFAULT 0",
+      );
       // seq は参加した順
       ctx.storage.sql.exec(
         `CREATE TABLE IF NOT EXISTS players (
@@ -590,6 +613,73 @@ export class Room extends DurableObject<Env> {
       return { ok: false, reason: "notFound" };
     }
     return { ok: true, key: post.photo_key };
+  }
+
+  /**
+   * 結果（result）の写真を VC のチャットに送ってよいか確かめ、送る文の中身を返す。
+   * 画像（写真に虫眼鏡を重ねたもの）は、ホストの画面が作って Worker に送り、Worker が Discord に送る
+   * （Worker の POST /api/rooms/:roomId/result-images）。写真ごとに、写真・撮った人・本人のコメント・
+   * みんなのコメントを 1 つの Embed にし、ひっくり返した順に並べて、1 つのメッセージにまとめる。
+   * 写真ごとに送ると、ひっくり返しのあいだに通知が何度も届いてうるさいため。
+   * 結果まで待つので、まだ開いていないコメントを、チャットで先に見せることもない。
+   * 送ってよいのは、ホストから、Discord の部屋の投稿できる場所で、ホストがオンにしていて、
+   * Bot がサーバーにいないと分かっていないとき。1 回の結果で 1 回だけなので、返すときに「送った」にする
+   * （Discord に送れなくても、もう一度は送らない。ゲームは止めない）
+   */
+  async claimResultPost(
+    token: SessionToken,
+    postIds: readonly PostId[],
+  ): Promise<ClaimResultPostResult> {
+    const player = this.findPlayerByToken(token);
+    if (!player) return { ok: false, reason: "invalid" };
+    const room = this.readRoom();
+    const discord = room?.discord;
+    if (
+      room?.phase !== "result" ||
+      room.resultPosted ||
+      !player.isHost ||
+      !discord?.canPost ||
+      !discord.postToChannel ||
+      // Bot がサーバーにいないと分かっているときは送らない（送っても失敗する）
+      discord.botInGuild === false
+    ) {
+      return { ok: false, reason: "closed" };
+    }
+    // 送ってきた画像が、ゲームに出た写真と 1 枚ずつ対応しているか
+    const posts = this.readGamePosts();
+    const ids = new Set(postIds);
+    if (
+      ids.size !== postIds.length ||
+      ids.size !== posts.length ||
+      posts.some((p) => !ids.has(p.id))
+    ) {
+      return { ok: false, reason: "mismatch" };
+    }
+    // ここまで await を挟まないので、同時に 2 回届いても、送るのは 1 回だけ
+    this.ctx.storage.sql.exec("UPDATE room SET result_posted = 1 WHERE id = 1");
+    const players = this.readPlayers();
+    const playerOf = (id: PlayerId) => players.find((p) => p.id === id);
+    const comments = this.readComments();
+    return {
+      ok: true,
+      channelId: discord.channelId,
+      prompt: room.prompt,
+      photos: posts.map((post) => ({
+        postId: post.id,
+        author: {
+          name: playerOf(post.authorId)?.name ?? "？",
+          avatarUrl: playerOf(post.authorId)?.avatarUrl ?? null,
+        },
+        reason: post.reason,
+        comments: comments
+          .filter((c) => c.postId === post.id)
+          .map((c) => ({
+            authorName: playerOf(c.authorId)?.name ?? "？",
+            text: c.text,
+            pointed: c.point !== null,
+          })),
+      })),
+    };
   }
 
   /** 写真をアップロードしてよい参加者か。トークンが正しく、posting のときだけ */
@@ -956,10 +1046,9 @@ export class Room extends DurableObject<Env> {
         if (next) {
           this.setRevealProgress(next);
         } else {
+          // 結果に進んだら、Discord の部屋では、ホストの画面が写真に虫眼鏡を重ねた画像を作って送ってくる。
+          // それを VC のチャットに送る（claimResultPost と、Worker の POST /api/rooms/:roomId/result-images）
           this.setPhase("result", null);
-          // 結果に進んだら、全部の写真とコメントを 1 つのメッセージにまとめて VC のチャットに送る
-          // （Discord の部屋で、ホストがオンにしたとき）。送るのに時間がかかっても、ゲームは待たせない
-          this.ctx.waitUntil(this.postResultToChannel(room));
         }
         break;
       }
@@ -1039,77 +1128,6 @@ export class Room extends DurableObject<Env> {
       inGuild ? 1 : 0,
     );
     this.broadcastState();
-  }
-
-  /**
-   * 結果（result）に進んだときに、全部の写真を VC のチャットに送る。写真ごとに、写真・撮った人・本人のコメント・
-   * みんなのコメントを 1 つの Embed にし、ひっくり返した順に並べて、1 つのメッセージにまとめる。
-   * 写真ごとに送ると、ひっくり返しのあいだに通知が何度も届いてうるさいため。
-   * 結果まで待つので、まだ開いていないコメントを、チャットで先に見せることもない。
-   * Discord の部屋で、投稿できる場所で、ホストがオンにしているときだけ。
-   * 送れなくても（Bot がサーバーにいない・権限がない など）、ゲームは止めずにログだけ残す
-   */
-  private async postResultToChannel(room: RoomInfo) {
-    const discord = room.discord;
-    if (!discord?.canPost || !discord.postToChannel) return;
-    // Bot がサーバーにいないと分かっているときは送らない（送っても失敗する）
-    if (discord.botInGuild === false) return;
-    const config = discordConfig(this.env);
-    if (!config) return;
-    // await の前に、送る中身を SQLite から読んでおく（待っているあいだに次のゲームになって消えても困らないように）
-    const photoKeys = new Map(
-      this.ctx.storage.sql
-        .exec<{ id: string; photo_key: string }>(
-          "SELECT id, photo_key FROM posts",
-        )
-        .toArray()
-        .map((r) => [r.id, r.photo_key]),
-    );
-    const players = this.readPlayers();
-    const playerOf = (id: PlayerId) => players.find((p) => p.id === id);
-    const comments = this.readComments();
-    const photos = this.readGamePosts().map((post) => ({
-      photoKey: photoKeys.get(post.id),
-      photo: {
-        author: {
-          name: playerOf(post.authorId)?.name ?? "？",
-          avatarUrl: playerOf(post.authorId)?.avatarUrl ?? null,
-        },
-        reason: post.reason,
-        comments: comments
-          .filter((c) => c.postId === post.id)
-          .map((c) => ({
-            authorName: playerOf(c.authorId)?.name ?? "？",
-            text: c.text,
-            pointed: c.point !== null,
-          })),
-      },
-    }));
-    try {
-      // 写真を R2 から読む。読めなかった写真（もう消えたものなど）は送らない
-      const loaded: { photo: ResultPostPhoto; bytes: ArrayBuffer }[] = [];
-      for (const { photoKey, photo } of photos) {
-        if (!photoKey) continue;
-        const object = await this.env.PHOTOS.get(photoKey);
-        if (object) loaded.push({ photo, bytes: await object.arrayBuffer() });
-      }
-      if (loaded.length === 0) return;
-      const message = buildResultMessage(
-        loaded.map((l) => l.photo),
-        room.prompt,
-      );
-      await postChannelMessage(
-        config,
-        discord.channelId,
-        message.payload,
-        loaded.map((l, i) => ({
-          bytes: l.bytes,
-          filename: message.filenames[i] ?? "",
-        })),
-      );
-    } catch (e) {
-      console.error("VC のチャットに送れませんでした", e);
-    }
   }
 
   /**
@@ -1246,7 +1264,7 @@ export class Room extends DurableObject<Env> {
     this.ctx.storage.sql.exec(
       `UPDATE room SET phase = ?, deadline = ?, step = step + 1,
          reveal_photo_index = 0, reveal_opened = 0, reveal_reason_revealed = 0,
-         result_at = ?
+         result_at = ?, result_posted = 0
        WHERE id = 1`,
       phase,
       deadline,
@@ -1600,7 +1618,7 @@ export class Room extends DurableObject<Env> {
            reveal_photo_index, reveal_opened, reveal_reason_revealed,
            result_at, empty_since,
            discord, discord_channel_id, discord_guild_id, discord_can_post, channel_post,
-           discord_bot_in_guild
+           discord_bot_in_guild, result_posted
          FROM room WHERE id = 1`,
       )
       .toArray()[0];
@@ -1634,6 +1652,7 @@ export class Room extends DurableObject<Env> {
                       : row.discord_bot_in_guild === 1,
                 }
               : null,
+          resultPosted: row.result_posted === 1,
         }
       : null;
   }
