@@ -1,6 +1,7 @@
 /* 写真の上の虫眼鏡 */
 
-/* 写真の上の虫眼鏡（photo/Magnifier.tsx）。レンズの中心を、置いた場所に合わせる */
+/* 写真の上の虫眼鏡（photo/Magnifier.tsx）。レンズの中心を、置いた場所に合わせる。
+   絵の形（幅・縦横比・レンズの中心・柄の先）は、画像に描くときにも使うので、photo/magnifierArt.ts にも同じ値を書いている */
 .magnifier {
   /* 大きさ。中を 1 とした倍率で、下の .magnifier-small・.magnifier-large で変える */
   --magnifier-scale: 1;

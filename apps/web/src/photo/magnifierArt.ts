@@ -1,0 +1,65 @@
+import type { MagnifierSize } from "@repo/shared";
+import m01 from "../assets/avatars_magnifier/01.webp";
+import m02 from "../assets/avatars_magnifier/02.webp";
+import m03 from "../assets/avatars_magnifier/03.webp";
+import m04 from "../assets/avatars_magnifier/04.webp";
+import m05 from "../assets/avatars_magnifier/05.webp";
+import m06 from "../assets/avatars_magnifier/06.webp";
+import magnifierUrl from "../assets/magnifier.webp";
+
+// 写真の上に置く虫眼鏡の絵と、その形（大きさ・レンズの中心・柄の先）。
+// 画面の虫眼鏡（Magnifier.tsx・Magnifier.css）と、画像に描く虫眼鏡（drawImage.ts）の両方で使う。
+// Magnifier.css にも同じ値を書いているので、絵を描き直したら、両方を直す
+
+/** アバターが虫眼鏡を持っている絵（番号はアバター（src/assets/avatars）と同じ） */
+export const AVATAR_MAGNIFIER_ART: readonly string[] = [
+  m01,
+  m02,
+  m03,
+  m04,
+  m05,
+  m06,
+];
+
+/** 虫眼鏡だけの絵（Discord のアイコンがある人に使い、柄の先にアイコンを小さく出す） */
+export const PLAIN_MAGNIFIER_ART = magnifierUrl;
+
+/**
+ * 虫眼鏡の大きさの基準。写真の幅と高さを足してこの長さ（px）のとき、下の幅（中）で出す。
+ * 写真を出す大きさに合わせて、虫眼鏡も同じ割合で大きさを変える（Magnifier.css の --magnifier-px）
+ */
+export const MAGNIFIER_BASE_SIZE = 680;
+
+/** 小・中・大の倍率（Magnifier.css の --magnifier-scale） */
+export const MAGNIFIER_SCALES: Record<MagnifierSize, number> = {
+  small: 0.7,
+  medium: 1,
+  large: 1.5,
+};
+
+/**
+ * アバターが虫眼鏡を持っている絵の形（Magnifier.css の .magnifier-character）。
+ * width は基準の大きさのときの幅（px）。lensX・lensY はレンズの中心（絵の幅・高さに対する割合）
+ */
+export const CHARACTER_MAGNIFIER = {
+  width: 72,
+  aspect: 1680 / 1202,
+  lensX: 0.777,
+  lensY: 0.313,
+} as const;
+
+/**
+ * 虫眼鏡だけの絵の形（Magnifier.css の .magnifier）。
+ * 柄の先（絵の幅の handleX、高さのいちばん下）の左に、Discord のアイコン（avatarSize）を少し重ねて出す。
+ * avatarDx・avatarDy は、柄の先からアイコンの左上までのずれ（基準の大きさのときの px）
+ */
+export const PLAIN_MAGNIFIER = {
+  width: 34,
+  aspect: 1172 / 1779,
+  lensX: 0.495,
+  lensY: 0.326,
+  handleX: 0.177,
+  avatarSize: 20,
+  avatarDx: -18,
+  avatarDy: -12,
+} as const;
