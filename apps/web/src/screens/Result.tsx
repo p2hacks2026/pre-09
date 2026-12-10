@@ -64,9 +64,7 @@ export function Result({ room, roomState, connected, send }: Props) {
       }
     >
       <h1>出てきた視点</h1>
-      <p className="lead">
-        一つの写真に、こんなにたくさんの見え方がありました。
-      </p>
+      <p className="lead">みんなのミカタをふりかえってみよう！</p>
       {roomState?.watching && (
         <p className="hint">観戦中です。次のゲームから参加できます。</p>
       )}
