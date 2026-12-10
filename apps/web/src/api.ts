@@ -113,6 +113,30 @@ export async function fetchPhoto(room: Room, postId: PostId): Promise<Blob> {
   return res.blob();
 }
 
+/**
+ * Discord の部屋で結果に進んだときに、写真に虫眼鏡を重ねた画像を送る（ホストだけ）。
+ * サーバーが、コメントなどの文と一緒に、1 つのメッセージにまとめて VC のチャットに送る
+ */
+export async function postResultImages(
+  room: Room,
+  images: readonly { postId: PostId; image: Blob }[],
+): Promise<void> {
+  const form = new FormData();
+  for (const { postId, image } of images) {
+    form.append(postId, image, `${postId}.jpg`);
+  }
+  const res = await request(`/api/rooms/${room.roomId}/result-images`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${room.token}` },
+    body: form,
+  });
+  if (!res.ok) {
+    throw new ApiError(
+      (await serverMessage(res)) ?? "VC のチャットに送れませんでした",
+    );
+  }
+}
+
 /** ルーム ID の部屋があるか確かめる */
 export async function roomExists(roomId: RoomId): Promise<boolean> {
   const res = await request(`/api/rooms/${roomId}`);
