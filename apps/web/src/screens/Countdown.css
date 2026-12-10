@@ -1,0 +1,28 @@
+/* 制限時間の残り */
+
+.countdown {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.countdown-time {
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 残りが少なくなったら色を変える（点滅はさせない） */
+.countdown.soon,
+.countdown.soon .countdown-time {
+  color: var(--error);
+  border-color: var(--error);
+}

@@ -1,0 +1,101 @@
+/* ポップアップ（作成・参加・退出の確認、ホストの操作など） */
+
+/* ホストの「…」のポップアップ: 操作を縦に並べる */
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menu-actions .btn {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+/* ポップアップ（作成・参加・退出の確認） */
+.modal {
+  width: min(400px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 20px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
+}
+
+/* 長い文章を読むための大きなポップアップ（ライセンスなど）。
+   見出しと × ボタンは上に残し、中身だけをスクロールする。
+   [open] を付けるのは、閉じているときの display: none（ブラウザの標準）を消さないため */
+.modal.large {
+  width: min(960px, calc(100vw - 32px));
+  height: calc(100dvh - 32px);
+}
+
+.modal.large[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 後ろを暗くするだけにする（点滅や強い反転はしない） */
+.modal::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.modal-title {
+  font-size: 16px;
+  margin: 0;
+}
+
+.modal-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modal-submit {
+  width: 100%;
+}
+
+.confirm-title {
+  font-size: 16px;
+  margin: 0;
+}
+
+.confirm-text {
+  margin: 8px 0 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.confirm-actions .btn {
+  flex: 1;
+}

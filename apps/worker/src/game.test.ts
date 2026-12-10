@@ -1,0 +1,239 @@
+import { MODE_PROMPTS } from "@repo/shared";
+import { describe, expect, it } from "vitest";
+import {
+  commentingDeadline,
+  hasTimeLimit,
+  isRevealComplete,
+  nextRevealProgress,
+  photosToComment,
+  pickAvatar,
+  pickPrompt,
+  postingDeadline,
+  shuffle,
+} from "./game";
+import {
+  COMMENTING_TIME_LIMIT_PER_PHOTO_MS,
+  POSTING_TIME_LIMIT_MS,
+} from "./roomConfig";
+import type { RevealProgress } from "./roomState";
+
+const NOW = 1_000_000;
+
+describe("制限時間", () => {
+  it("アイデアハックだけ、制限時間がない", () => {
+    expect(hasTimeLimit("casual")).toBe(true);
+    expect(hasTimeLimit("icebreak")).toBe(true);
+    expect(hasTimeLimit("ideahack")).toBe(false);
+  });
+
+  it("posting の締め切りは、いまから制限時間のあと。アイデアハックは null", () => {
+    expect(postingDeadline("casual", NOW)).toBe(NOW + POSTING_TIME_LIMIT_MS);
+    expect(postingDeadline("ideahack", NOW)).toBe(null);
+  });
+
+  it("commenting では、自分の写真を除いた枚数だけコメントする", () => {
+    const posts = [{ authorId: "p1" }, { authorId: "p2" }];
+    expect(photosToComment(posts, "p1")).toBe(1);
+    // 写真を出さなかった人は、全員の写真を見る
+    expect(photosToComment(posts, "p3")).toBe(2);
+  });
+
+  it("commenting の締め切りは、写真 1 枚あたりの時間 × ほかの人の写真の枚数", () => {
+    // 4 人全員が投稿したら、ほかの 3 人の写真で 3 枚分
+    const players = ["p1", "p2", "p3", "p4"];
+    const posts = players.map((authorId) => ({ authorId }));
+    expect(commentingDeadline("casual", NOW, players, posts)).toBe(
+      NOW + 3 * COMMENTING_TIME_LIMIT_PER_PHOTO_MS,
+    );
+  });
+
+  it("写真を出さなかった人がいれば、その人が見る枚数に合わせる", () => {
+    // p4 は写真を出していないので、3 枚とも見る（ほかの人は 2 枚）
+    const players = ["p1", "p2", "p3", "p4"];
+    const posts = [{ authorId: "p1" }, { authorId: "p2" }, { authorId: "p3" }];
+    expect(commentingDeadline("icebreak", NOW, players, posts)).toBe(
+      NOW + 3 * COMMENTING_TIME_LIMIT_PER_PHOTO_MS,
+    );
+  });
+
+  it("commenting も、アイデアハックは null", () => {
+    expect(
+      commentingDeadline("ideahack", NOW, ["p1"], [{ authorId: "p2" }]),
+    ).toBe(null);
+  });
+});
+
+describe("nextRevealProgress", () => {
+  const start: RevealProgress = {
+    photoIndex: 0,
+    openedComments: 0,
+    reasonRevealed: false,
+  };
+
+  /** 最初から「次へ」を押し続けたときの位置を、result に進むまで並べる */
+  function pressUntilResult(comments: number[]): RevealProgress[] {
+    const steps: RevealProgress[] = [];
+    let current: RevealProgress | null = start;
+    while (current) {
+      steps.push(current);
+      current = nextRevealProgress(
+        current,
+        comments[current.photoIndex] ?? 0,
+        comments.length,
+      );
+    }
+    return steps;
+  }
+
+  it("写真ごとに、本人のコメントをひっくり返す → みんなのコメントを 1 件ずつ開く → 次の写真、の順に進む", () => {
+    expect(pressUntilResult([2, 1])).toEqual([
+      { photoIndex: 0, openedComments: 0, reasonRevealed: false },
+      { photoIndex: 0, openedComments: 0, reasonRevealed: true },
+      { photoIndex: 0, openedComments: 1, reasonRevealed: true },
+      { photoIndex: 0, openedComments: 2, reasonRevealed: true },
+      { photoIndex: 1, openedComments: 0, reasonRevealed: false },
+      { photoIndex: 1, openedComments: 0, reasonRevealed: true },
+      { photoIndex: 1, openedComments: 1, reasonRevealed: true },
+    ]);
+  });
+
+  it("コメントのない写真は、本人のコメントをひっくり返したら次の写真に進む", () => {
+    expect(pressUntilResult([0, 0])).toEqual([
+      { photoIndex: 0, openedComments: 0, reasonRevealed: false },
+      { photoIndex: 0, openedComments: 0, reasonRevealed: true },
+      { photoIndex: 1, openedComments: 0, reasonRevealed: false },
+      { photoIndex: 1, openedComments: 0, reasonRevealed: true },
+    ]);
+  });
+
+  it("最後の写真のコメントを全部開いたあとは、null（result に進む）", () => {
+    expect(
+      nextRevealProgress(
+        { photoIndex: 1, openedComments: 3, reasonRevealed: true },
+        3,
+        2,
+      ),
+    ).toBe(null);
+  });
+});
+
+describe("isRevealComplete", () => {
+  it("本人のコメントをひっくり返し、みんなのコメントを全部開いたら、開き終えている", () => {
+    expect(
+      isRevealComplete(
+        { photoIndex: 0, openedComments: 2, reasonRevealed: true },
+        2,
+      ),
+    ).toBe(true);
+    expect(
+      isRevealComplete(
+        { photoIndex: 0, openedComments: 1, reasonRevealed: true },
+        2,
+      ),
+    ).toBe(false);
+    expect(
+      isRevealComplete(
+        { photoIndex: 0, openedComments: 0, reasonRevealed: false },
+        0,
+      ),
+    ).toBe(false);
+  });
+
+  it("コメントのない写真は、本人のコメントをひっくり返したら開き終えている", () => {
+    expect(
+      isRevealComplete(
+        { photoIndex: 0, openedComments: 0, reasonRevealed: true },
+        0,
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("shuffle", () => {
+  it("同じものを並べ替えた新しい配列を返し、元の配列は変えない", () => {
+    const items = [1, 2, 3, 4, 5];
+    const shuffled = shuffle(items);
+    expect([...shuffled].sort()).toEqual(items);
+    expect(items).toEqual([1, 2, 3, 4, 5]);
+    expect(shuffled).not.toBe(items);
+  });
+
+  it("乱数に合わせて並べ替える", () => {
+    // 乱数がいつも 0 なら、i 番目と 0 番目を順に入れ替える
+    expect(shuffle([1, 2, 3, 4], () => 0)).toEqual([2, 3, 4, 1]);
+  });
+
+  it("どの並びも出うる（1 番目に来るものが偏らない）", () => {
+    const firsts = new Set<number>();
+    for (let i = 0; i < 200; i++) firsts.add(shuffle([1, 2, 3])[0] ?? 0);
+    expect(firsts).toEqual(new Set([1, 2, 3]));
+  });
+});
+
+describe("pickAvatar", () => {
+  it("まだ使われていない番号から、乱数に合わせて選ぶ", () => {
+    // 使われていないのは 2・4・5。乱数が 0 なら最初、0.99 なら最後
+    expect(pickAvatar([0, 1, 3], () => 0)).toBe(2);
+    expect(pickAvatar([0, 1, 3], () => 0.5)).toBe(4);
+    expect(pickAvatar([0, 1, 3], () => 0.99)).toBe(5);
+  });
+
+  it("何度選んでも、使われている番号は選ばない", () => {
+    const used = [0, 2, 4];
+    for (let i = 0; i < 100; i++) {
+      expect(used).not.toContain(pickAvatar(used));
+    }
+  });
+
+  it("1 人ずつ入っていくと、6 人全員が違う番号になる", () => {
+    const used: number[] = [];
+    for (let i = 0; i < 6; i++) used.push(pickAvatar(used));
+    expect([...used].sort()).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it("全部使われていたら 0 にする", () => {
+    expect(pickAvatar([0, 1, 2, 3, 4, 5])).toBe(0);
+  });
+});
+
+describe("pickPrompt", () => {
+  it("なしなら、お題を出さない", () => {
+    expect(pickPrompt("icebreak", "none", "書いたお題", null)).toBeNull();
+  });
+
+  it("ホストが決めるなら、ホストが書いたお題を前後の空白を除いて使う", () => {
+    expect(pickPrompt("casual", "host", "  駅前の不便 ", null)).toBe(
+      "駅前の不便",
+    );
+  });
+
+  it("ホストが決めるで、お題が空（空白だけ）なら null", () => {
+    expect(pickPrompt("ideahack", "host", "   ", null)).toBeNull();
+  });
+
+  it("ランダムなら、モードのお題の候補から選ぶ（ホストが書いたお題は使わない）", () => {
+    const prompts = MODE_PROMPTS.icebreak;
+    expect(pickPrompt("icebreak", "random", "書いたお題", null, () => 0)).toBe(
+      prompts[0],
+    );
+    expect(pickPrompt("icebreak", "random", "", null, () => 0.999)).toBe(
+      prompts[prompts.length - 1],
+    );
+  });
+
+  it("ランダムで選び直すときは、前のお題を除く", () => {
+    const prompts = MODE_PROMPTS.casual;
+    const previous = prompts[0] ?? "";
+    for (let i = 0; i < 10; i++) {
+      const picked = pickPrompt("casual", "random", "", previous, () => i / 10);
+      expect(picked).not.toBe(previous);
+      expect(prompts).toContain(picked);
+    }
+  });
+
+  it("前のお題が候補にないとき（モードを変えたあとなど）は、全部の候補から選ぶ", () => {
+    expect(
+      pickPrompt("ideahack", "random", "", "ほかのモードのお題", () => 0),
+    ).toBe(MODE_PROMPTS.ideahack[0]);
+  });
+});

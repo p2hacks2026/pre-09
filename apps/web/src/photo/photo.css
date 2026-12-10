@@ -13,10 +13,22 @@
   gap: 8px;
 }
 
-/* 写真は切り取らず、全体が見えるように表示する（object-fit: contain） */
+/*
+ * 投稿画面では、画面の高さに余裕があれば、写真の枠を下に広げる。ただし、縦は横の 16/9 倍まで
+ * （cqw は .screen-body の中身の幅）。flex-basis を 0 にして、広げた高さを中の写真の max-height: 100% が使えるようにする
+ */
+.screen-body > .photo-picker {
+  flex: 1 0 0;
+}
+
+/* 写真は切り取らず、全体が見えるように表示する（object-fit: contain）。
+   下に「選び直す」などのボタン（36px + 間 8px）が出るので、そのぶん .photo-drop より低くし、
+   写真を選ぶ前とあとで、投稿画面の高さが変わらないようにする */
 .photo-frame {
+  flex: 1 0 0;
   width: 100%;
-  height: 40dvh;
+  min-height: calc(34dvh - 44px);
+  max-height: calc(100cqw * 16 / 9);
   background: var(--photo-bg);
   border-radius: 10px;
   display: flex;
@@ -32,9 +44,12 @@
   object-fit: contain;
 }
 
+/* 高さの下限は、390×664 のスマホで投稿画面がスクロールなしで収まるように決めた */
 .photo-drop {
+  flex: 1 0 0;
   width: 100%;
-  height: 40dvh;
+  min-height: 34dvh;
+  max-height: calc(100cqw * 16 / 9);
   border: 2px dashed var(--line);
   border-radius: 10px;
   background: transparent;
@@ -85,7 +100,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: calc(12px + env(safe-area-inset-top)) 16px 4px;
+  padding: calc(12px + var(--sait)) 16px 4px;
 }
 
 .crop-title {
@@ -108,6 +123,18 @@
   cursor: pointer;
 }
 
+/* マウスを乗せたら色を少し暗くする（PC だけ。styles.css の「ボタンにマウスを乗せたら」と同じ） */
+@media (hover: hover) and (pointer: fine) {
+  .photo-drop:not(:disabled):hover {
+    background-color: rgb(0 0 0 / 0.04);
+  }
+
+  /* 文字だけのボタンなので、文字の色を濃くする */
+  .crop-cancel:not(:disabled):hover {
+    color: var(--ink);
+  }
+}
+
 /* 写真が縦に長い端末でも、ボタンが画面の外に出ないように、写真の高さを残りの高さに収める */
 .crop-stage {
   flex: 1;
@@ -122,12 +149,7 @@
 /* 写真の高さの上限は .ReactCrop に付ける。中の img は react-image-crop の CSS で max-height: inherit になっていて、
    img に直接付けても効かないため。200px は見出しとボタンの高さのぶん */
 .crop-dialog .ReactCrop {
-  max-height: calc(
-    100dvh -
-    200px -
-    env(safe-area-inset-top) -
-    env(safe-area-inset-bottom)
-  );
+  max-height: calc(100dvh - 200px - var(--sait) - var(--saib));
 }
 
 .crop-actions {
@@ -137,7 +159,7 @@
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
-  padding: 4px 16px calc(12px + env(safe-area-inset-bottom));
+  padding: 4px 16px calc(12px + var(--saib));
 }
 
 .crop-actions .btn {

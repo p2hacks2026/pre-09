@@ -1,21 +1,57 @@
 import { DurableObject } from "cloudflare:workers";
 import {
+  acceptReaction,
   type ClientMessage,
   ClientMessageSchema,
   CloseCode,
+  type CommentPoint,
+  DEFAULT_PROMPT_STYLE,
   type JoinResponse,
   type Mode,
   type Phase,
   type PlayerId,
   type PlayerName,
+  type PostId,
+  type PromptStyle,
+  type ReactionKind,
   ROOM_CAPACITY,
   type RoomId,
   type ServerMessage,
   type SessionToken,
 } from "@repo/shared";
-import { type PlayerRow, type RoomData, roomStateFor } from "./roomState";
+import { cleanupTime, earliest, roomPhotoPrefix } from "./cleanup";
+import {
+  buildRevealMessage,
+  discordConfig,
+  fetchBotInGuild,
+  postChannelMessage,
+} from "./discord";
+import {
+  commentingDeadline,
+  hasTimeLimit,
+  isRevealComplete,
+  nextRevealProgress,
+  photosToComment,
+  pickAvatar,
+  pickPrompt,
+  postingDeadline,
+  shuffle,
+} from "./game";
+import { canViewPhoto, newPhotoKey } from "./photo";
+import { DISCORD_BOT_CHECK_INTERVAL_MS } from "./roomConfig";
+import {
+  type CommentRow,
+  type PlayerRow,
+  type PostRow,
+  type RevealProgress,
+  type RoomData,
+  roomStateFor,
+} from "./roomState";
 
-/** WebSocket の attachment（2KB まで）。参加者 ID だけを入れる */
+/**
+ * WebSocket の attachment（2KB まで）。参加者 ID だけを入れる。
+ * 観戦している人（Discord でゲームの途中に開いた人）も、ここに観戦者の ID を入れる
+ */
 type Attachment = { playerId: PlayerId };
 
 /** 参加できなかったときの理由 */
@@ -25,7 +61,43 @@ export type JoinResult =
   | { ok: true; value: JoinResponse }
   | { ok: false; reason: JoinFailure };
 
+/** Discord の部屋に入るときに、Worker（index.ts）が Discord に確かめてから渡すもの */
+export type DiscordJoinInput = {
+  /** Discord のユーザー ID。同じ人が開き直したら、同じ参加者に戻すのに使う */
+  discordUserId: string;
+  /** 参加者の名前（サーバーニックネームなどを、名前の上限までにしたもの） */
+  name: PlayerName;
+  avatarUrl: string | null;
+  /** アクティビティを開いたチャンネル（VC。DM・グループ DM の通話も） */
+  channelId: string;
+  /** アクティビティを開いたサーバー。DM・グループ DM の通話では null */
+  guildId: string | null;
+  /** VC のチャットに投稿できる場所か（サーバーのチャンネルなら true） */
+  canPost: boolean;
+};
+
+/** Discord の部屋の設定。Web 版の部屋では null */
+type DiscordRoomInfo = {
+  channelId: string;
+  guildId: string | null;
+  canPost: boolean;
+  /** 本人のコメントをひっくり返したときに、VC のチャットに送るか */
+  postToChannel: boolean;
+  /** Bot がサーバーに入っているか。まだ確かめていない・確かめられなかったときは null */
+  botInGuild: boolean | null;
+};
+
 export type LeaveResult = "ok" | "invalid" | "started";
+
+/** 写真のアップロードの結果。invalid はトークンが正しくない、closed は posting ではない */
+export type UploadPhotoResult =
+  | { ok: true; postId: PostId }
+  | { ok: false; reason: "invalid" | "closed" };
+
+/** 写真を探した結果。見せてはいけない写真は、あるかどうかも教えず notFound にする */
+export type FindPhotoResult =
+  | { ok: true; key: string }
+  | { ok: false; reason: "invalid" | "notFound" };
 
 /** 受け取ったメッセージを、JSON として読んでから Zod で確かめる */
 function parseClientMessage(
@@ -60,12 +132,84 @@ function randomToken(): SessionToken {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-type RoomRow = { room_id: string; phase: string; mode: string };
+/** 前に作った部屋（デプロイ済みの部屋）のテーブルに、あとから足した列がなければ足す */
+function addColumnIfMissing(
+  sql: SqlStorage,
+  table: string,
+  column: string,
+  definition: string,
+) {
+  const columns = sql
+    .exec<{ name: string }>(`PRAGMA table_info(${table})`)
+    .toArray();
+  if (!columns.some((c) => c.name === column)) {
+    sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+/** 部屋の 1 行 */
+type RoomInfo = {
+  roomId: RoomId;
+  phase: Phase;
+  mode: Mode;
+  promptStyle: PromptStyle;
+  /** ホストが書いたお題（書きかけのことも、空のこともある） */
+  customPrompt: string;
+  /** ゲームのあいだのお題。始めたときに決める。lobby と、お題を出さないときは null */
+  prompt: string | null;
+  step: number;
+  deadline: number | null;
+  reveal: RevealProgress;
+  /** result になった時刻。result になるまでは null */
+  resultAt: number | null;
+  /** 部屋の全員の接続が切れた時刻。だれかがつながっていれば null */
+  emptySince: number | null;
+  discord: DiscordRoomInfo | null;
+};
+
+type RoomRow = {
+  room_id: string;
+  phase: string;
+  mode: string;
+  prompt_style: string;
+  custom_prompt: string;
+  prompt: string | null;
+  step: number;
+  deadline: number | null;
+  reveal_photo_index: number;
+  reveal_opened: number;
+  reveal_reason_revealed: number;
+  result_at: number | null;
+  empty_since: number | null;
+  discord: number;
+  discord_channel_id: string | null;
+  discord_guild_id: string | null;
+  discord_can_post: number;
+  channel_post: number;
+  discord_bot_in_guild: number | null;
+};
 type PlayerSqlRow = {
   id: string;
   token: string;
   name: string;
   is_host: number;
+  avatar: number;
+  avatar_url: string | null;
+};
+/** 観戦している人（Discord でゲームの途中に開いた人と、部屋がいっぱいで入れなかった人） */
+type WatcherSqlRow = {
+  id: string;
+  token: string;
+  discord_user_id: string;
+  name: string;
+  avatar_url: string | null;
+};
+/** つながっている接続。watching は観戦している人の接続 */
+type Connection = { ws: WebSocket; playerId: PlayerId; watching: boolean };
+type PostSqlRow = {
+  author_id: string;
+  photo_key: string;
+  reason: string | null;
 };
 
 /**
@@ -75,27 +219,98 @@ type PlayerSqlRow = {
  * そのため状態はメモリに置かず、部屋と参加者は SQLite に、接続ごとの参加者 ID は attachment に置く。
  */
 export class Room extends DurableObject<Env> {
+  /**
+   * 参加者ごとの、1 秒以内に送ったリアクションの時刻。連打の回数を数えるだけなので、メモリに置く
+   * （CLAUDE.md の「状態はメモリに置かない」の例外。Hibernation で消えても、回数が 0 に戻るだけ）
+   */
+  private reactionHistory = new Map<PlayerId, number[]>();
+
+  /**
+   * 後片付けで部屋のデータを消したあとか。消したあとに届いた接続の終わりなどで、
+   * 消えたテーブルを読まないようにする。メモリから降りても、もう誰もこの部屋に来ないので困らない
+   */
+  private deleted = false;
+
+  /**
+   * Bot がサーバーに入っているかを、最後に確かめた時刻。Discord の API に送りすぎないためだけなので、メモリに置く
+   * （Hibernation で消えても、次の確かめ直しが少し早くなるだけ）
+   */
+  private botCheckedAt = 0;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
-      // 部屋は 1 行だけ
-      ctx.storage.sql.exec(
+      const sql = ctx.storage.sql;
+      // 部屋は 1 行だけ。
+      // step は部屋の状態が進んだ回数、deadline はいまのフェーズの締め切り（UNIX 時間のミリ秒。なければ NULL）、
+      // reveal_* は reveal でいまどこまで開いたか。
+      // result_at と empty_since は後片付けの時刻を決めるのに使う（result になった時刻と、全員の接続が切れた時刻）。
+      // prompt_style はお題の出し方（はじめはカジュアルの出し方の none）、custom_prompt はホストが書いたお題、
+      // prompt はゲームのあいだのお題（始めたときに決める。再接続しても同じお題を出すために保存する）
+      sql.exec(
         `CREATE TABLE IF NOT EXISTS room (
           id INTEGER PRIMARY KEY CHECK (id = 1),
           room_id TEXT NOT NULL,
           phase TEXT NOT NULL,
-          mode TEXT NOT NULL DEFAULT 'casual'
+          mode TEXT NOT NULL DEFAULT 'casual',
+          prompt_style TEXT NOT NULL DEFAULT 'none',
+          custom_prompt TEXT NOT NULL DEFAULT '',
+          prompt TEXT,
+          step INTEGER NOT NULL DEFAULT 0,
+          deadline INTEGER,
+          reveal_photo_index INTEGER NOT NULL DEFAULT 0,
+          reveal_opened INTEGER NOT NULL DEFAULT 0,
+          reveal_reason_revealed INTEGER NOT NULL DEFAULT 0,
+          result_at INTEGER,
+          empty_since INTEGER
         )`,
       );
-      // mode の列を足す前に作った部屋（デプロイ済みの部屋）にも、列を足す
-      const columns = ctx.storage.sql
-        .exec<{ name: string }>("PRAGMA table_info(room)")
-        .toArray();
-      if (!columns.some((c) => c.name === "mode")) {
-        ctx.storage.sql.exec(
-          "ALTER TABLE room ADD COLUMN mode TEXT NOT NULL DEFAULT 'casual'",
-        );
+      addColumnIfMissing(sql, "room", "mode", "TEXT NOT NULL DEFAULT 'casual'");
+      addColumnIfMissing(sql, "room", "step", "INTEGER NOT NULL DEFAULT 0");
+      addColumnIfMissing(sql, "room", "deadline", "INTEGER");
+      for (const column of [
+        "reveal_photo_index",
+        "reveal_opened",
+        "reveal_reason_revealed",
+      ]) {
+        addColumnIfMissing(sql, "room", column, "INTEGER NOT NULL DEFAULT 0");
       }
+      addColumnIfMissing(sql, "room", "result_at", "INTEGER");
+      addColumnIfMissing(sql, "room", "empty_since", "INTEGER");
+      addColumnIfMissing(
+        sql,
+        "room",
+        "prompt_style",
+        "TEXT NOT NULL DEFAULT 'none'",
+      );
+      addColumnIfMissing(
+        sql,
+        "room",
+        "custom_prompt",
+        "TEXT NOT NULL DEFAULT ''",
+      );
+      addColumnIfMissing(sql, "room", "prompt", "TEXT");
+      // Discord の部屋の設定。discord は Discord の部屋か（1）、discord_channel_id はアクティビティを開いたチャンネル、
+      // discord_can_post はそのチャンネル（VC のチャット）に投稿できる場所か、
+      // channel_post は本人のコメントをひっくり返したときに VC のチャットに送るか（ホストが選ぶ。はじめはオン）
+      addColumnIfMissing(sql, "room", "discord", "INTEGER NOT NULL DEFAULT 0");
+      addColumnIfMissing(sql, "room", "discord_channel_id", "TEXT");
+      addColumnIfMissing(
+        sql,
+        "room",
+        "discord_can_post",
+        "INTEGER NOT NULL DEFAULT 0",
+      );
+      addColumnIfMissing(
+        sql,
+        "room",
+        "channel_post",
+        "INTEGER NOT NULL DEFAULT 1",
+      );
+      // discord_guild_id はアクティビティを開いたサーバー、discord_bot_in_guild は Bot がそのサーバーに入っているか
+      // （1・0。まだ確かめていない・確かめられなかったときは NULL）
+      addColumnIfMissing(sql, "room", "discord_guild_id", "TEXT");
+      addColumnIfMissing(sql, "room", "discord_bot_in_guild", "INTEGER");
       // seq は参加した順
       ctx.storage.sql.exec(
         `CREATE TABLE IF NOT EXISTS players (
@@ -103,8 +318,64 @@ export class Room extends DurableObject<Env> {
           id TEXT NOT NULL UNIQUE,
           token TEXT NOT NULL UNIQUE,
           name TEXT NOT NULL,
-          is_host INTEGER NOT NULL
+          is_host INTEGER NOT NULL,
+          avatar INTEGER NOT NULL DEFAULT 0
         )`,
+      );
+      // avatar はアバターのイラストの番号。参加したときに、部屋の中でまだ使われていないものからランダムに選ぶ
+      addColumnIfMissing(
+        sql,
+        "players",
+        "avatar",
+        "INTEGER NOT NULL DEFAULT 0",
+      );
+      // Discord の部屋で、Discord のユーザー ID（開き直したときに同じ参加者に戻す）とアイコンの URL
+      addColumnIfMissing(sql, "players", "discord_user_id", "TEXT");
+      addColumnIfMissing(sql, "players", "avatar_url", "TEXT");
+      // 観戦している人（Discord でゲームの途中に開いた人と、部屋がいっぱいで入れなかった人）。seq は開いた順。
+      // 次のゲームが始まるとき（「ルームに戻る」「もう一度」）に、つながっている人から参加者に移す
+      sql.exec(
+        `CREATE TABLE IF NOT EXISTS watchers (
+          seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          id TEXT NOT NULL UNIQUE,
+          token TEXT NOT NULL UNIQUE,
+          discord_user_id TEXT NOT NULL UNIQUE,
+          name TEXT NOT NULL,
+          avatar_url TEXT
+        )`,
+      );
+      // 投稿は 1 人 1 行（1 人 1 枚）。写真の画像は R2 に置き、ここには R2 のキー（photo_key）だけを置く。
+      // 写真を選び直したら、id（投稿 ID）と photo_key を新しくする。reason は撮った理由を受け取るまで NULL。
+      // display_order は見せる順で、commenting に進むときに、撮った理由まで投稿し終えた写真にだけ、ばらばらに付ける
+      ctx.storage.sql.exec(
+        `CREATE TABLE IF NOT EXISTS posts (
+          author_id TEXT PRIMARY KEY,
+          id TEXT NOT NULL UNIQUE,
+          photo_key TEXT NOT NULL,
+          reason TEXT,
+          display_order INTEGER
+        )`,
+      );
+      addColumnIfMissing(sql, "posts", "display_order", "INTEGER");
+      // コメントは、1 人が 1 枚の写真に 1 件（もう一度送ると書き直す）。seq は書かれた順。
+      // x・y は、写真の一部分へのコメントで虫眼鏡を置いた場所（写真の幅・高さに対する割合）。写真全体へのコメントは NULL
+      sql.exec(
+        `CREATE TABLE IF NOT EXISTS comments (
+          seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          id TEXT NOT NULL UNIQUE,
+          post_id TEXT NOT NULL,
+          author_id TEXT NOT NULL,
+          text TEXT NOT NULL,
+          x REAL,
+          y REAL,
+          UNIQUE (post_id, author_id)
+        )`,
+      );
+      addColumnIfMissing(sql, "comments", "x", "REAL");
+      addColumnIfMissing(sql, "comments", "y", "REAL");
+      // commenting で、最後の写真で「次へ」を押した参加者
+      sql.exec(
+        "CREATE TABLE IF NOT EXISTS commenting_done (player_id TEXT PRIMARY KEY)",
       );
     });
   }
@@ -119,11 +390,15 @@ export class Room extends DurableObject<Env> {
   ): Promise<JoinResult> {
     const room = this.readRoom();
     if (!room) {
+      // 作った人が WebSocket でつながらないまま放っておかれても片付くよう、
+      // はじめは「全員の接続が切れている」ことにする
       this.ctx.storage.sql.exec(
-        "INSERT INTO room (id, room_id, phase) VALUES (1, ?, ?)",
+        "INSERT INTO room (id, room_id, phase, empty_since) VALUES (1, ?, ?, ?)",
         roomId,
         "lobby" satisfies Phase,
+        Date.now(),
       );
+      await this.syncAlarm();
     } else if (room.phase !== "lobby") {
       // ゲームが始まったら、新しい人は入れない（再接続はトークンでできる）
       return { ok: false, reason: "started" };
@@ -133,15 +408,100 @@ export class Room extends DurableObject<Env> {
     }
     const playerId = crypto.randomUUID();
     const token = randomToken();
+    const avatar = pickAvatar(this.readPlayers().map((p) => p.avatar));
     this.ctx.storage.sql.exec(
-      "INSERT INTO players (id, token, name, is_host) VALUES (?, ?, ?, ?)",
+      "INSERT INTO players (id, token, name, is_host, avatar) VALUES (?, ?, ?, ?, ?)",
       playerId,
       token,
       name,
       asHost ? 1 : 0,
+      avatar,
     );
     this.broadcastState();
     return { ok: true, value: { roomId, playerId, token } };
+  }
+
+  /**
+   * Discord の部屋に入る。本人がそのインスタンスにいることは、呼ぶ前に Worker（index.ts）で確かめておく。
+   * - 前に入ったことがある人（同じ Discord のユーザー ID）は、同じ参加者（か観戦者）に戻す
+   * - 待機中で空きがあれば参加者にする。部屋を開いた最初の人がホストになる
+   * - ゲームの途中か、部屋がいっぱいなら、観戦者にする（次のゲームが始まるときに参加者に移す）
+   */
+  async joinDiscord(
+    roomId: RoomId,
+    input: DiscordJoinInput,
+  ): Promise<JoinResponse> {
+    // 部屋を作って最初の人を入れるまでは await を挟まない（同時に開いた人がいても、最初の人がホストになるように）
+    const created = !this.readRoom();
+    if (created) {
+      // 作った人が WebSocket でつながらないまま放っておかれても片付くよう、はじめは「全員の接続が切れている」ことにする
+      this.ctx.storage.sql.exec(
+        `INSERT INTO room (id, room_id, phase, empty_since, discord, discord_channel_id, discord_guild_id, discord_can_post)
+         VALUES (1, ?, ?, ?, 1, ?, ?, ?)`,
+        roomId,
+        "lobby" satisfies Phase,
+        Date.now(),
+        input.channelId,
+        input.guildId,
+        input.canPost ? 1 : 0,
+      );
+    }
+    // 人が入るたびに、Bot がサーバーに入っているかを確かめ直す（入るのは待たない）
+    this.ctx.waitUntil(this.refreshBotInGuild());
+    const room = this.readRoom();
+    const player = this.ctx.storage.sql
+      .exec<{ id: string; token: string }>(
+        "SELECT id, token FROM players WHERE discord_user_id = ?",
+        input.discordUserId,
+      )
+      .toArray()[0];
+    if (player) {
+      // アイコンは変わっているかもしれないので新しくする。名前は待機画面で変えたかもしれないので、そのままにする
+      this.ctx.storage.sql.exec(
+        "UPDATE players SET avatar_url = ? WHERE id = ?",
+        input.avatarUrl,
+        player.id,
+      );
+      this.broadcastState();
+      return { roomId, playerId: player.id, token: player.token };
+    }
+    const watcher = this.ctx.storage.sql
+      .exec<{ id: string; token: string }>(
+        "SELECT id, token FROM watchers WHERE discord_user_id = ?",
+        input.discordUserId,
+      )
+      .toArray()[0];
+    if (watcher) {
+      return { roomId, playerId: watcher.id, token: watcher.token };
+    }
+    const id = crypto.randomUUID();
+    const token = randomToken();
+    const players = this.readPlayers();
+    if (room?.phase === "lobby" && players.length < ROOM_CAPACITY) {
+      this.ctx.storage.sql.exec(
+        `INSERT INTO players (id, token, name, is_host, avatar, discord_user_id, avatar_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        id,
+        token,
+        input.name,
+        players.length === 0 ? 1 : 0,
+        pickAvatar(players.map((p) => p.avatar)),
+        input.discordUserId,
+        input.avatarUrl,
+      );
+      this.broadcastState();
+    } else {
+      this.ctx.storage.sql.exec(
+        "INSERT INTO watchers (id, token, discord_user_id, name, avatar_url) VALUES (?, ?, ?, ?, ?)",
+        id,
+        token,
+        input.discordUserId,
+        input.name,
+        input.avatarUrl,
+      );
+    }
+    if (created) await this.syncAlarm();
+    return { roomId, playerId: id, token };
   }
 
   /** 待機画面の「退出」 */
@@ -150,7 +510,104 @@ export class Room extends DurableObject<Env> {
     if (!player) return "invalid";
     if (!this.inLobby()) return "started";
     this.deletePlayer(player, CloseCode.InvalidSession, "退出しました");
+    await this.updateConnections();
     return "ok";
+  }
+
+  /**
+   * 写真を R2 に保存し、送った人の投稿の写真にする（posting のあいだだけ）。
+   * 1 人 1 枚なので、選び直したら前の写真と置き換え、前の写真は R2 から消す。
+   * JPEG か・大きさが上限以下かは、呼ぶ前に Worker（index.ts）で確かめておく
+   */
+  async uploadPhoto(
+    token: SessionToken,
+    photo: Uint8Array,
+  ): Promise<UploadPhotoResult> {
+    const before = this.uploader(token);
+    if (!before.ok) return before;
+    const key = newPhotoKey(this.ctx.id.toString());
+    await this.env.PHOTOS.put(key, photo, {
+      httpMetadata: { contentType: "image/jpeg" },
+    });
+    // R2 に書いているあいだに、ほかの処理（フェーズが進む・退出など）が動いているかもしれないので、もう一度確かめる
+    const after = this.uploader(token);
+    if (!after.ok) {
+      await this.deletePhotoObject(key);
+      return after;
+    }
+    // ここから SQLite を書き換えるまでは await を挟まないので、同じ人が続けて送っても、前の写真を取りこぼさない
+    const old = this.ctx.storage.sql
+      .exec<{ photo_key: string }>(
+        "SELECT photo_key FROM posts WHERE author_id = ?",
+        after.player.id,
+      )
+      .toArray()[0];
+    const postId = crypto.randomUUID();
+    this.ctx.storage.sql.exec(
+      `INSERT INTO posts (author_id, id, photo_key) VALUES (?, ?, ?)
+       ON CONFLICT (author_id) DO UPDATE SET id = excluded.id, photo_key = excluded.photo_key`,
+      after.player.id,
+      postId,
+      key,
+    );
+    // 撮った理由まで投稿したあとに選び直したら、自分の投稿（myPost）の ID が変わるので知らせる
+    this.broadcastState();
+    if (old) await this.deletePhotoObject(old.photo_key);
+    return { ok: true, postId };
+  }
+
+  /** 写真を受け取る人に、その写真を見せてよいか確かめ、R2 のキーを返す */
+  async findPhoto(
+    token: SessionToken,
+    postId: PostId,
+  ): Promise<FindPhotoResult> {
+    // 観戦している人も、reveal からは写真を見られる
+    const player = this.findPlayerByToken(token);
+    const viewer = player ?? this.findWatcherByToken(token);
+    if (!viewer) return { ok: false, reason: "invalid" };
+    const room = this.readRoom();
+    const post = this.ctx.storage.sql
+      .exec<PostSqlRow>(
+        "SELECT author_id, photo_key, reason FROM posts WHERE id = ?",
+        postId,
+      )
+      .toArray()[0];
+    if (
+      !room ||
+      !post ||
+      !canViewPhoto(
+        room.phase,
+        viewer.id,
+        { authorId: post.author_id, reason: post.reason },
+        player === null,
+      )
+    ) {
+      return { ok: false, reason: "notFound" };
+    }
+    return { ok: true, key: post.photo_key };
+  }
+
+  /** 写真をアップロードしてよい参加者か。トークンが正しく、posting のときだけ */
+  private uploader(
+    token: SessionToken,
+  ):
+    | { ok: true; player: PlayerRow }
+    | { ok: false; reason: "invalid" | "closed" } {
+    const player = this.findPlayerByToken(token);
+    if (!player) return { ok: false, reason: "invalid" };
+    if (this.readRoom()?.phase !== "posting") {
+      return { ok: false, reason: "closed" };
+    }
+    return { ok: true, player };
+  }
+
+  /** R2 の写真を消す。消せなくても、部屋の後片付けで部屋ごと消えるので、エラーにはしない */
+  private async deletePhotoObject(key: string) {
+    try {
+      await this.env.PHOTOS.delete(key);
+    } catch (e) {
+      console.error("写真を R2 から消せませんでした", key, e);
+    }
   }
 
   /**
@@ -168,12 +625,82 @@ export class Room extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) {
       if (attachmentOf(ws)?.playerId === player.id) ws.close(code, reason);
     }
+    // 空きができたので、部屋がいっぱいで観戦していた人を入れる（Discord の部屋だけ）
+    this.promoteWatchers();
     this.broadcastState();
+  }
+
+  /**
+   * Discord の部屋で、観戦している人を参加者に移す。次のゲームが始まるとき（「ルームに戻る」「もう一度」）と、
+   * 待機中に空きができたときに呼ぶ。つながっている人から、開いた順に、定員まで移す。
+   * つながっていない観戦者は消す（開き直したら、また観戦者か参加者として入れる）。
+   * 移した人の接続の attachment は観戦者の ID のままで、それが参加者 ID になるので、つなぎ直さなくてよい
+   */
+  private promoteWatchers() {
+    const room = this.readRoom();
+    if (!room?.discord) return;
+    if (room.phase !== "lobby" && room.phase !== "posting") return;
+    const connected = new Set(
+      this.connectedSockets()
+        .filter((c) => c.watching)
+        .map((c) => c.playerId),
+    );
+    const watchers = this.ctx.storage.sql
+      .exec<WatcherSqlRow>(
+        "SELECT id, token, discord_user_id, name, avatar_url FROM watchers ORDER BY seq",
+      )
+      .toArray();
+    for (const w of watchers) {
+      if (!connected.has(w.id)) {
+        this.ctx.storage.sql.exec("DELETE FROM watchers WHERE id = ?", w.id);
+        continue;
+      }
+      const players = this.readPlayers();
+      if (players.length >= ROOM_CAPACITY) continue;
+      this.ctx.storage.sql.exec(
+        `INSERT INTO players (id, token, name, is_host, avatar, discord_user_id, avatar_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        w.id,
+        w.token,
+        w.name,
+        players.length === 0 ? 1 : 0,
+        pickAvatar(players.map((p) => p.avatar)),
+        w.discord_user_id,
+        w.avatar_url,
+      );
+      this.ctx.storage.sql.exec("DELETE FROM watchers WHERE id = ?", w.id);
+    }
+  }
+
+  /**
+   * Discord の部屋で、ホストの接続が切れていたら、つながっている参加者のうち一番先に入った人にホストを移す
+   * （Discord ではアクティビティを閉じたら戻ってこないことが多く、ホストがいないと進められなくなるため）。
+   * 閉じた人が戻ってきても、ホストには戻さない。closing は閉じかけの接続で、つながっている人に数えない
+   */
+  private handOverHostIfAway(closing?: WebSocket) {
+    if (!this.readRoom()?.discord) return;
+    const players = this.readPlayers();
+    const connected = new Set(
+      this.connectedSockets(closing)
+        .filter((c) => !c.watching)
+        .map((c) => c.playerId),
+    );
+    const host = players.find((p) => p.isHost);
+    if (host && connected.has(host.id)) return;
+    const next = players.find((p) => connected.has(p.id));
+    if (!next) return;
+    this.ctx.storage.sql.exec(
+      "UPDATE players SET is_host = CASE WHEN id = ? THEN 1 ELSE 0 END",
+      next.id,
+    );
   }
 
   // ---- WebSocket ----
 
   async fetch(request: Request): Promise<Response> {
+    if (this.deleted) {
+      return new Response("この部屋は見つかりません", { status: 404 });
+    }
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("WebSocket で接続してください", { status: 426 });
     }
@@ -186,42 +713,629 @@ export class Room extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    if (this.deleted) return;
     const parsed = parseClientMessage(message);
     if (!parsed) {
       send(ws, { type: "error", error: "メッセージの形が正しくありません" });
       return;
     }
     if (parsed.type === "hello") {
-      this.hello(ws, parsed.token);
+      await this.hello(ws, parsed.token);
       return;
     }
     // hello のあとのメッセージは、送った参加者が決まっている
     const sender = this.senderOf(ws);
     if (!sender) {
-      send(ws, { type: "error", error: "先に hello を送ってください" });
+      // 観戦している人は、見るだけで、何も送れない
+      send(ws, {
+        type: "error",
+        error: attachmentOf(ws)
+          ? "観戦しているあいだはできません"
+          : "先に hello を送ってください",
+      });
       return;
     }
-    // 名前の変更・ホストの譲渡・キックは、待機画面でだけできる
     switch (parsed.type) {
+      // 名前の変更・ホストの譲渡・キック・モードとお題の切り替えは、待機画面でだけできる
       case "rename":
       case "transferHost":
       case "kick":
       case "setMode":
-        this.lobbyAction(ws, sender, parsed);
+      case "setPromptStyle":
+      case "setCustomPrompt":
+      case "setChannelPost":
+      case "checkDiscordBot":
+        await this.lobbyAction(ws, sender, parsed);
         return;
-      default:
-        // はじめる・投稿・コメント・次へ・リアクションは、ゲームの進行（#40）で受け付けるようにする
-        send(ws, { type: "error", error: "この操作はまだ使えません" });
+      case "start":
+        await this.start(ws, sender);
+        return;
+      case "post":
+        await this.post(ws, sender, parsed.reason);
+        return;
+      case "comment":
+        this.comment(ws, sender, parsed.postId, parsed.text, parsed.point);
+        return;
+      case "deleteComment":
+        this.deleteComment(ws, sender, parsed.postId);
+        return;
+      case "finishCommenting":
+        await this.finishCommenting(ws, sender);
+        return;
+      case "resumeCommenting":
+        await this.resumeCommenting(ws, sender);
+        return;
+      case "advance":
+        await this.advance(ws, sender, parsed.step);
+        return;
+      case "reaction":
+        this.reaction(sender, parsed.kind);
+        return;
+      case "returnToLobby":
+        await this.restart(ws, sender, "lobby");
+        return;
+      case "playAgain":
+        await this.restart(ws, sender, "posting");
+        return;
     }
   }
 
+  // ---- ゲームの進行（CLAUDE.md の「フェーズの進め方」） ----
+
+  /** lobby: ホストが「はじめる」を押した */
+  private async start(ws: WebSocket, sender: PlayerRow) {
+    const room = this.readRoom();
+    if (room?.phase !== "lobby") {
+      send(ws, { type: "error", error: "もう始まっています" });
+      return;
+    }
+    if (!sender.isHost) {
+      send(ws, { type: "error", error: "ホストだけができます" });
+      return;
+    }
+    // 「ホストが決める」でお題が空なら始められない（画面でも「はじめる」を押せなくしている）
+    if (room.promptStyle === "host" && !room.customPrompt.trim()) {
+      send(ws, { type: "error", error: "お題を入れてください" });
+      return;
+    }
+    this.setPrompt(
+      pickPrompt(room.mode, room.promptStyle, room.customPrompt, null),
+    );
+    this.setPhase("posting", postingDeadline(room.mode, Date.now()));
+    await this.commit();
+  }
+
+  /** posting: 撮った理由を受け取り、投稿を終える（もう一度送ると書き直す）。写真は先に HTTP でアップロードしておく */
+  private async post(ws: WebSocket, sender: PlayerRow, reason: string) {
+    const room = this.readRoom();
+    if (room?.phase !== "posting") {
+      send(ws, { type: "error", error: "いまは投稿できません" });
+      return;
+    }
+    const hasPhoto =
+      this.ctx.storage.sql
+        .exec("SELECT 1 FROM posts WHERE author_id = ?", sender.id)
+        .toArray().length > 0;
+    if (!hasPhoto) {
+      send(ws, { type: "error", error: "先に写真を送ってください" });
+      return;
+    }
+    this.ctx.storage.sql.exec(
+      "UPDATE posts SET reason = ? WHERE author_id = ?",
+      reason,
+      sender.id,
+    );
+    // 全員（切断中の人も含む）が投稿し終えたら、制限時間を待たずに進む
+    if (this.allPostingDone()) this.enterCommenting(room);
+    await this.commit();
+  }
+
+  /** commenting: ほかの人の写真にコメントする（同じ写真にもう一度送ると書き直す） */
+  private comment(
+    ws: WebSocket,
+    sender: PlayerRow,
+    postId: PostId,
+    text: string,
+    point: CommentPoint | null,
+  ) {
+    if (this.readRoom()?.phase !== "commenting") {
+      send(ws, { type: "error", error: "いまはコメントできません" });
+      return;
+    }
+    const post = this.readGamePosts().find((p) => p.id === postId);
+    if (!post || post.authorId === sender.id) {
+      send(ws, { type: "error", error: "その写真にはコメントできません" });
+      return;
+    }
+    this.ctx.storage.sql.exec(
+      `INSERT INTO comments (id, post_id, author_id, text, x, y) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (post_id, author_id) DO UPDATE
+         SET text = excluded.text, x = excluded.x, y = excluded.y`,
+      crypto.randomUUID(),
+      postId,
+      sender.id,
+      text,
+      point?.x ?? null,
+      point?.y ?? null,
+    );
+    // 自分のコメント（myComments）が変わるので送る。ほかの人に届く状態は変わらない
+    this.broadcastState();
+  }
+
+  /** commenting: 前に書いたコメントを消す（書き直して空にしたとき） */
+  private deleteComment(ws: WebSocket, sender: PlayerRow, postId: PostId) {
+    if (this.readRoom()?.phase !== "commenting") {
+      send(ws, { type: "error", error: "いまはコメントできません" });
+      return;
+    }
+    this.ctx.storage.sql.exec(
+      "DELETE FROM comments WHERE post_id = ? AND author_id = ?",
+      postId,
+      sender.id,
+    );
+    // 自分のコメント（myComments）が変わるので送る。ほかの人に届く状態は変わらない
+    this.broadcastState();
+  }
+
+  /**
+   * commenting: 書き終えたあとで、書き直すために戻る。書き終えていないことに戻すので、全員がそろうのを待つ。
+   * 制限時間が来たら（アイデアハックではホストが進めたら）、書き直している途中でも、ほかのときと同じく進む
+   */
+  private async resumeCommenting(ws: WebSocket, sender: PlayerRow) {
+    if (this.readRoom()?.phase !== "commenting") {
+      send(ws, { type: "error", error: "いまは書き直せません" });
+      return;
+    }
+    // コメントする写真がない人（はじめから終えたことにした人）には、書き直すものがない
+    if (photosToComment(this.readGamePosts(), sender.id) === 0) return;
+    this.ctx.storage.sql.exec(
+      "DELETE FROM commenting_done WHERE player_id = ?",
+      sender.id,
+    );
+    await this.commit();
+  }
+
+  /** commenting: 最後の写真で「次へ」を押した（書き直しのときは、書き直し終えた） */
+  private async finishCommenting(ws: WebSocket, sender: PlayerRow) {
+    if (this.readRoom()?.phase !== "commenting") {
+      send(ws, { type: "error", error: "いまはコメントのときではありません" });
+      return;
+    }
+    this.ctx.storage.sql.exec(
+      "INSERT OR IGNORE INTO commenting_done (player_id) VALUES (?)",
+      sender.id,
+    );
+    // 全員（切断中の人も含む）が終えたら、制限時間を待たずに進む
+    if (this.allCommentingDone()) this.enterReveal();
+    await this.commit();
+  }
+
+  /**
+   * ホストの「次へ」。step は、押したときに画面に出ていた部屋の状態の step。
+   * いまの step と違えば（2 回押した・ほかの理由で先に進んだ）、何もしない
+   */
+  private async advance(ws: WebSocket, sender: PlayerRow, step: number) {
+    const room = this.readRoom();
+    if (!room) return;
+    if (!sender.isHost) {
+      send(ws, { type: "error", error: "ホストだけができます" });
+      return;
+    }
+    if (step !== room.step) return;
+    switch (room.phase) {
+      case "posting":
+      case "commenting":
+        // 終わっていない人がいてもホストが進められるのは、制限時間のないアイデアハックだけ
+        if (hasTimeLimit(room.mode)) {
+          send(ws, {
+            type: "error",
+            error: "全員が終わるか、制限時間が来ると進みます",
+          });
+          return;
+        }
+        if (room.phase === "posting") this.enterCommenting(room);
+        else this.enterReveal();
+        break;
+      case "reveal": {
+        const posts = this.readGamePosts();
+        const post = posts[room.reveal.photoIndex];
+        const totalComments = this.readComments().filter(
+          (c) => c.postId === post?.id,
+        ).length;
+        const next = nextRevealProgress(
+          room.reveal,
+          totalComments,
+          posts.length,
+        );
+        if (next) {
+          this.setRevealProgress(next);
+          // 写真を開き終えたら（本人のコメントとみんなのコメントを全部開いたら）、写真とコメントを VC のチャットに送る
+          // （Discord の部屋で、ホストがオンにしたとき）。まだ開いていないコメントを、チャットで先に見せないため。
+          // 開き終えた次は別の写真に進むので、1 枚につき 1 回だけ送る。送るのに時間がかかっても、ゲームは待たせない
+          if (
+            post &&
+            next.photoIndex === room.reveal.photoIndex &&
+            isRevealComplete(next, totalComments)
+          ) {
+            this.ctx.waitUntil(this.postRevealToChannel(room, post));
+          }
+        } else {
+          this.setPhase("result", null);
+        }
+        break;
+      }
+      case "lobby":
+      case "result":
+        send(ws, { type: "error", error: "いまは次へ進めません" });
+        return;
+    }
+    await this.commit();
+  }
+
+  /**
+   * result: ホストの「ルームに戻る」（to = lobby）と「もう一度」（to = posting。同じ参加者・モードで始める）。
+   * 前のゲームの写真・撮った理由・コメントは消す（R2 の写真も消す）
+   */
+  private async restart(
+    ws: WebSocket,
+    sender: PlayerRow,
+    to: "lobby" | "posting",
+  ) {
+    const room = this.readRoom();
+    if (room?.phase !== "result") {
+      send(ws, { type: "error", error: "ゲームが終わってから選べます" });
+      return;
+    }
+    if (!sender.isHost) {
+      send(ws, { type: "error", error: "ホストだけができます" });
+      return;
+    }
+    const keys = this.ctx.storage.sql
+      .exec<{ photo_key: string }>("SELECT photo_key FROM posts")
+      .toArray()
+      .map((r) => r.photo_key);
+    this.ctx.storage.sql.exec("DELETE FROM posts");
+    this.ctx.storage.sql.exec("DELETE FROM comments");
+    this.ctx.storage.sql.exec("DELETE FROM commenting_done");
+    // 「もう一度」ならお題を決め直す（ランダムなら選び直す）。「ルームに戻る」なら、始めるときに決めるので消す
+    this.setPrompt(
+      to === "posting"
+        ? pickPrompt(
+            room.mode,
+            room.promptStyle,
+            room.customPrompt,
+            room.prompt,
+          )
+        : null,
+    );
+    this.setPhase(
+      to,
+      to === "posting" ? postingDeadline(room.mode, Date.now()) : null,
+    );
+    // 次のゲームが始まるので、観戦していた人を参加者に移す（Discord の部屋だけ）
+    this.promoteWatchers();
+    await this.commit();
+    for (const key of keys) await this.deletePhotoObject(key);
+  }
+
+  /**
+   * 本人のコメントをひっくり返した写真を、写真・撮った人・本人のコメント・みんなのコメントを 1 つの Embed にして、
+   * VC のチャットに送る。Discord の部屋で、投稿できる場所で、ホストがオンにしているときだけ。
+   * 送れなくても（Bot がサーバーにいない・権限がない など）、ゲームは止めずにログだけ残す
+   */
+  /**
+   * Bot（このアプリ）がサーバーに入っているかを Discord に確かめ、変わっていたら全員に送る。
+   * VC のチャットに送れる部屋で、待機中だけ確かめる。短い間に何度も呼ばれたら、確かめずに終わる。
+   * 確かめられなかったとき（Discord の不調など）は、前の結果のままにする
+   */
+  private async refreshBotInGuild() {
+    const room = this.readRoom();
+    if (!room?.discord?.canPost || !room.discord.guildId) return;
+    if (room.phase !== "lobby") return;
+    const config = discordConfig(this.env);
+    if (!config) return;
+    const now = Date.now();
+    if (now - this.botCheckedAt < DISCORD_BOT_CHECK_INTERVAL_MS) return;
+    this.botCheckedAt = now;
+    const inGuild = await fetchBotInGuild(config, room.discord.guildId);
+    if (this.deleted || inGuild === null) return;
+    if (this.readRoom()?.discord?.botInGuild === inGuild) return;
+    this.ctx.storage.sql.exec(
+      "UPDATE room SET discord_bot_in_guild = ? WHERE id = 1",
+      inGuild ? 1 : 0,
+    );
+    this.broadcastState();
+  }
+
+  private async postRevealToChannel(room: RoomInfo, post: PostRow) {
+    const discord = room.discord;
+    if (!discord?.canPost || !discord.postToChannel) return;
+    // Bot がサーバーにいないと分かっているときは送らない（送っても失敗する）
+    if (discord.botInGuild === false) return;
+    const config = discordConfig(this.env);
+    if (!config) return;
+    // await の前に、送る中身を SQLite から読んでおく（待っているあいだに次のゲームになって消えても困らないように）
+    const photoKey = this.ctx.storage.sql
+      .exec<{ photo_key: string }>(
+        "SELECT photo_key FROM posts WHERE id = ?",
+        post.id,
+      )
+      .toArray()[0]?.photo_key;
+    if (!photoKey) return;
+    const players = this.readPlayers();
+    const playerOf = (id: PlayerId) => players.find((p) => p.id === id);
+    const author = playerOf(post.authorId);
+    const message = buildRevealMessage({
+      author: {
+        name: author?.name ?? "？",
+        avatarUrl: author?.avatarUrl ?? null,
+      },
+      reason: post.reason,
+      comments: this.readComments()
+        .filter((c) => c.postId === post.id)
+        .map((c) => ({
+          authorName: playerOf(c.authorId)?.name ?? "？",
+          text: c.text,
+          pointed: c.point !== null,
+        })),
+      prompt: room.prompt,
+    });
+    try {
+      const object = await this.env.PHOTOS.get(photoKey);
+      if (!object) return;
+      await postChannelMessage(config, discord.channelId, message.payload, {
+        bytes: await object.arrayBuffer(),
+        filename: message.filename,
+      });
+    } catch (e) {
+      console.error("VC のチャットに送れませんでした", e);
+    }
+  }
+
+  /**
+   * reveal: リアクションを、押した人以外の全員に送る。保存はしない。誰が押したかも送らない。
+   * 1 人が 1 秒に送れる数を超えた分や、reveal 以外で届いた分は、エラーも返さずに捨てる
+   */
+  private reaction(sender: PlayerRow, kind: ReactionKind) {
+    if (this.readRoom()?.phase !== "reveal") return;
+    const history = acceptReaction(
+      this.reactionHistory.get(sender.id) ?? [],
+      Date.now(),
+    );
+    if (!history) return;
+    this.reactionHistory.set(sender.id, history);
+    for (const ws of this.ctx.getWebSockets()) {
+      const playerId = attachmentOf(ws)?.playerId;
+      if (playerId && playerId !== sender.id) {
+        send(ws, { type: "reaction", kind });
+      }
+    }
+  }
+
+  /**
+   * Alarm が動いた。Alarm は 1 つしかないので、フェーズの締め切り（制限時間）と部屋の後片付けの、
+   * 近いほうの時刻に合わせてある。どちらの時刻が来たかは SQLite を見て決める
+   */
+  async alarm() {
+    if (this.deleted) return;
+    const room = this.readRoom();
+    if (!room) return;
+    const now = Date.now();
+    const cleanupAt = cleanupTime(room.resultAt, room.emptySince);
+    if (cleanupAt !== null && cleanupAt <= now) {
+      await this.cleanup(room);
+      return;
+    }
+    if (room.deadline !== null && room.deadline <= now) {
+      // 終わっていない人がいても進む（写真なし・コメントなしとして扱う）
+      if (room.phase === "posting") this.enterCommenting(room);
+      else if (room.phase === "commenting") this.enterReveal();
+      await this.commit();
+      return;
+    }
+    // どちらの時刻より早く動いたら、合わせ直す
+    await this.syncAlarm();
+  }
+
+  /**
+   * 部屋を片付ける（apps/worker/CLAUDE.md の「後片付け」）。
+   * R2 の写真を消し、ルーム ID を解放してから、部屋のデータを消し、最後に残っている接続を閉じる。
+   * 途中で失敗したら例外のまま返し、Alarm を自動でやり直してもらう（部屋のデータは最後に消すので、やり直せる）
+   */
+  private async cleanup(room: RoomInfo) {
+    const objectId = this.ctx.id.toString();
+    await this.deleteRoomPhotos(objectId);
+    await this.env.ROOM_REGISTRY.getByName("global").release(
+      room.roomId,
+      objectId,
+    );
+    // ここからはやり直さないので、このあとに届く接続やメッセージは受け付けない
+    this.deleted = true;
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        // 画面は InvalidSession で、部屋に戻れないことを知る
+        ws.close(CloseCode.InvalidSession, "部屋がなくなりました");
+      } catch {
+        // すでに閉じている
+      }
+    }
+  }
+
+  /** この部屋の写真を R2 からすべて消す。DB に残っていない写真（選び直しで消し損ねたもの）も、キーの頭で探して消す */
+  private async deleteRoomPhotos(objectId: string) {
+    const prefix = roomPhotoPrefix(objectId);
+    let cursor: string | undefined;
+    for (;;) {
+      const listed = await this.env.PHOTOS.list({ prefix, cursor });
+      const keys = listed.objects.map((o) => o.key);
+      // delete は 1 回に 1000 件まで。list も 1 回に 1000 件までしか返さない
+      if (keys.length > 0) await this.env.PHOTOS.delete(keys);
+      if (!listed.truncated) return;
+      cursor = listed.cursor;
+    }
+  }
+
+  /**
+   * commenting に進む。撮った理由まで投稿し終えた写真だけをゲームに出し、見せる順をばらばらにする
+   * （写真の並び順で投稿者が分からないように）
+   */
+  private enterCommenting(room: RoomInfo) {
+    const finished = this.ctx.storage.sql
+      .exec<{ id: string }>("SELECT id FROM posts WHERE reason IS NOT NULL")
+      .toArray();
+    shuffle(finished).forEach((post, i) => {
+      this.ctx.storage.sql.exec(
+        "UPDATE posts SET display_order = ? WHERE id = ?",
+        i,
+        post.id,
+      );
+    });
+    const posts = this.readGamePosts();
+    const players = this.readPlayers();
+    this.setPhase(
+      "commenting",
+      commentingDeadline(
+        room.mode,
+        Date.now(),
+        players.map((p) => p.id),
+        posts,
+      ),
+    );
+    // コメントする写真がない人（ほかの人の写真がない人）は、はじめから終えたことにする
+    for (const player of players) {
+      if (photosToComment(posts, player.id) === 0) {
+        this.ctx.storage.sql.exec(
+          "INSERT OR IGNORE INTO commenting_done (player_id) VALUES (?)",
+          player.id,
+        );
+      }
+    }
+    if (this.allCommentingDone()) this.enterReveal();
+  }
+
+  /** reveal に進む。見せる写真が 1 枚もなければ、result に進む */
+  private enterReveal() {
+    if (this.readGamePosts().length === 0) this.setPhase("result", null);
+    else this.setPhase("reveal", null);
+  }
+
+  /** フェーズを変える。step を 1 つ進め、reveal の位置ははじめに戻す。result になったら、その時刻を残す */
+  private setPhase(phase: Phase, deadline: number | null) {
+    this.ctx.storage.sql.exec(
+      `UPDATE room SET phase = ?, deadline = ?, step = step + 1,
+         reveal_photo_index = 0, reveal_opened = 0, reveal_reason_revealed = 0,
+         result_at = ?
+       WHERE id = 1`,
+      phase,
+      deadline,
+      phase === "result" ? Date.now() : null,
+    );
+  }
+
+  /** ゲームのあいだのお題を変える */
+  private setPrompt(prompt: string | null) {
+    this.ctx.storage.sql.exec(
+      "UPDATE room SET prompt = ? WHERE id = 1",
+      prompt,
+    );
+  }
+
+  /** reveal でいまどこまで開いたかを変える。step を 1 つ進める */
+  private setRevealProgress(progress: RevealProgress) {
+    this.ctx.storage.sql.exec(
+      `UPDATE room SET step = step + 1,
+         reveal_photo_index = ?, reveal_opened = ?, reveal_reason_revealed = ?
+       WHERE id = 1`,
+      progress.photoIndex,
+      progress.openedComments,
+      progress.reasonRevealed ? 1 : 0,
+    );
+  }
+
+  /** 部屋の状態を変えたあとに呼ぶ。Alarm を締め切りに合わせ、全員に部屋の状態を送る */
+  private async commit() {
+    await this.syncAlarm();
+    this.broadcastState();
+  }
+
+  /**
+   * Alarm を、いまのフェーズの締め切りと部屋の後片付けの、近いほうの時刻に合わせる。
+   * Alarm は 1 つしかないので、時刻は SQLite（deadline・result_at・empty_since）を正とする
+   */
+  private async syncAlarm() {
+    const room = this.readRoom();
+    const at = room
+      ? earliest(room.deadline, cleanupTime(room.resultAt, room.emptySince))
+      : null;
+    if (at === null) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(at);
+  }
+
+  /**
+   * つながっている人が変わったあとに呼ぶ。全員の接続が切れたら、その時刻を残して後片付けの Alarm を合わせる。
+   * だれかがつながっていれば、時刻を消す。closing は閉じかけの接続で、つながっている人に数えない
+   */
+  private async updateConnections(closing?: WebSocket) {
+    const room = this.readRoom();
+    if (!room) return;
+    const anyoneConnected = this.connectedSockets(closing).length > 0;
+    if (anyoneConnected && room.emptySince !== null) {
+      this.ctx.storage.sql.exec(
+        "UPDATE room SET empty_since = NULL WHERE id = 1",
+      );
+    } else if (!anyoneConnected && room.emptySince === null) {
+      this.ctx.storage.sql.exec(
+        "UPDATE room SET empty_since = ? WHERE id = 1",
+        Date.now(),
+      );
+    } else {
+      return;
+    }
+    await this.syncAlarm();
+  }
+
+  /** 全員（切断中の人も含む）が、写真と撮った理由を投稿し終えたか */
+  private allPostingDone(): boolean {
+    return (
+      this.ctx.storage.sql
+        .exec(
+          `SELECT 1 FROM players WHERE id NOT IN
+             (SELECT author_id FROM posts WHERE reason IS NOT NULL)`,
+        )
+        .toArray().length === 0
+    );
+  }
+
+  /** 全員（切断中の人も含む）が、最後の写真で「次へ」を押したか */
+  private allCommentingDone(): boolean {
+    return (
+      this.ctx.storage.sql
+        .exec(
+          "SELECT 1 FROM players WHERE id NOT IN (SELECT player_id FROM commenting_done)",
+        )
+        .toArray().length === 0
+    );
+  }
+
   /** 待機画面でだけできる操作 */
-  private lobbyAction(
+  private async lobbyAction(
     ws: WebSocket,
     sender: PlayerRow,
     parsed: Extract<
       ClientMessage,
-      { type: "rename" | "transferHost" | "kick" | "setMode" }
+      {
+        type:
+          | "rename"
+          | "transferHost"
+          | "kick"
+          | "setMode"
+          | "setPromptStyle"
+          | "setCustomPrompt"
+          | "setChannelPost"
+          | "checkDiscordBot";
+      }
     >,
   ) {
     if (!this.inLobby()) {
@@ -229,15 +1343,64 @@ export class Room extends DurableObject<Env> {
       return;
     }
     switch (parsed.type) {
+      case "setChannelPost":
+        if (!sender.isHost) {
+          send(ws, { type: "error", error: "ホストだけができます" });
+          return;
+        }
+        if (!this.readRoom()?.discord?.canPost) {
+          send(ws, {
+            type: "error",
+            error: "この部屋では VC のチャットに送れません",
+          });
+          return;
+        }
+        this.ctx.storage.sql.exec(
+          "UPDATE room SET channel_post = ? WHERE id = 1",
+          parsed.enabled ? 1 : 0,
+        );
+        this.broadcastState();
+        // オンにしたら、Bot がサーバーに入っているかも確かめ直す
+        if (parsed.enabled) await this.refreshBotInGuild();
+        return;
+      case "checkDiscordBot":
+        // 誰でも頼める。短い間に何度も頼まれたら、確かめずに終わる（エラーも返さない）
+        await this.refreshBotInGuild();
+        return;
       case "setMode":
         if (!sender.isHost) {
           send(ws, { type: "error", error: "ホストだけができます" });
           return;
         }
+        // お題の出し方は、そのモードのはじめの出し方に戻す。ホストが書いたお題は消さない
         this.ctx.storage.sql.exec(
-          "UPDATE room SET mode = ? WHERE id = 1",
+          "UPDATE room SET mode = ?, prompt_style = ? WHERE id = 1",
           parsed.mode,
+          DEFAULT_PROMPT_STYLE[parsed.mode],
         );
+        this.broadcastState();
+        return;
+      case "setPromptStyle":
+        if (!sender.isHost) {
+          send(ws, { type: "error", error: "ホストだけができます" });
+          return;
+        }
+        this.ctx.storage.sql.exec(
+          "UPDATE room SET prompt_style = ? WHERE id = 1",
+          parsed.style,
+        );
+        this.broadcastState();
+        return;
+      case "setCustomPrompt":
+        if (!sender.isHost) {
+          send(ws, { type: "error", error: "ホストだけができます" });
+          return;
+        }
+        this.ctx.storage.sql.exec(
+          "UPDATE room SET custom_prompt = ? WHERE id = 1",
+          parsed.text,
+        );
+        // ホストが書いたお題は lobby ではホストにしか入れない。ほかの人に届く状態は変わらない
         this.broadcastState();
         return;
       case "rename":
@@ -262,6 +1425,7 @@ export class Room extends DurableObject<Env> {
         const target = this.hostActionTarget(ws, sender, parsed.playerId);
         if (!target) return;
         this.deletePlayer(target, CloseCode.Kicked, "部屋から外されました");
+        await this.updateConnections();
         return;
       }
     }
@@ -294,29 +1458,42 @@ export class Room extends DurableObject<Env> {
     } catch {
       // すでに閉じている
     }
+    if (this.deleted) return;
+    // Discord の部屋でホストが閉じたら、ほかの人にホストを移す
+    this.handOverHostIfAway(ws);
     // 切れた人を「切断中」にして、ほかの人に知らせる
     this.broadcastState(ws);
+    await this.updateConnections(ws);
   }
 
   async webSocketError(ws: WebSocket) {
+    if (this.deleted) return;
+    this.handOverHostIfAway(ws);
     this.broadcastState(ws);
+    await this.updateConnections(ws);
   }
 
-  /** トークンで参加者を見分け、この接続をその参加者のものにする（再接続も同じ） */
-  private hello(ws: WebSocket, token: SessionToken) {
-    const player = this.findPlayerByToken(token);
-    if (!player) {
+  /** トークンで参加者（か観戦者）を見分け、この接続をその人のものにする（再接続も同じ） */
+  private async hello(ws: WebSocket, token: SessionToken) {
+    const person =
+      this.findPlayerByToken(token) ?? this.findWatcherByToken(token);
+    if (!person) {
       ws.close(CloseCode.InvalidSession, "この部屋の参加者ではありません");
       return;
     }
-    // 同じ参加者の古い接続（別のタブなど）は閉じて、新しい接続を残す
+    // 同じ人の古い接続（別のタブなど）は閉じて、新しい接続を残す
     for (const other of this.ctx.getWebSockets()) {
-      if (other !== ws && attachmentOf(other)?.playerId === player.id) {
+      if (other !== ws && attachmentOf(other)?.playerId === person.id) {
         other.close(CloseCode.Replaced, "別の画面でつながりました");
       }
     }
-    ws.serializeAttachment({ playerId: player.id } satisfies Attachment);
+    ws.serializeAttachment({ playerId: person.id } satisfies Attachment);
+    // ホストが閉じたまま、ひとりきりだった部屋に人が来たときも、ホストを移す（Discord の部屋だけ）
+    this.handOverHostIfAway();
+    // 部屋がいっぱいで観戦していた人が、待機中に開き直したら、空きがあれば入れる
+    if (this.inLobby()) this.promoteWatchers();
     this.broadcastState();
+    await this.updateConnections();
   }
 
   /**
@@ -326,28 +1503,61 @@ export class Room extends DurableObject<Env> {
   private broadcastState(closing?: WebSocket) {
     const room = this.readRoom();
     if (!room) return;
-    const sockets = this.ctx.getWebSockets().flatMap((ws) => {
-      if (ws === closing) return [];
-      const attachment = attachmentOf(ws);
-      return attachment ? [{ ws, playerId: attachment.playerId }] : [];
-    });
+    const sockets = this.connectedSockets(closing);
     const data: RoomData = {
       roomId: room.roomId,
       phase: room.phase,
       mode: room.mode,
+      promptStyle: room.promptStyle,
+      customPrompt: room.customPrompt,
+      prompt: room.prompt,
       players: this.readPlayers(),
-      connectedIds: new Set(sockets.map((s) => s.playerId)),
-      // 仮: フェーズの進行・投稿・コメントは、ゲームの進行（#40）で SQLite に持つ。それまでは空
-      step: 0,
-      deadline: null,
-      posts: [],
-      comments: [],
-      commentingDoneIds: new Set(),
-      reveal: null,
+      connectedIds: new Set(
+        sockets.filter((s) => !s.watching).map((s) => s.playerId),
+      ),
+      step: room.step,
+      deadline: room.deadline,
+      posts: this.readGamePosts(),
+      comments: this.readComments(),
+      commentingDoneIds: new Set(
+        this.ctx.storage.sql
+          .exec<{ player_id: string }>("SELECT player_id FROM commenting_done")
+          .toArray()
+          .map((r) => r.player_id),
+      ),
+      reveal: room.phase === "reveal" ? room.reveal : null,
+      discord: room.discord && {
+        canPost: room.discord.canPost,
+        postToChannel: room.discord.postToChannel,
+        botInGuild: room.discord.botInGuild,
+      },
     };
+    // 観戦している人にも、その人に向けた状態（reveal と result の写真だけ）を送る
     for (const { ws, playerId } of sockets) {
       send(ws, { type: "state", state: roomStateFor(playerId, data) });
     }
+  }
+
+  /**
+   * 参加者か観戦者が決まっている（hello を済ませた）接続。closing は閉じかけの接続で、入れない。
+   * 退出・キックで閉じた接続もまだ残っていることがあるので、参加者・観戦者がいなくなった接続も入れない
+   */
+  private connectedSockets(closing?: WebSocket): Connection[] {
+    const playerIds = new Set(this.readPlayers().map((p) => p.id));
+    const watcherIds = new Set(
+      this.ctx.storage.sql
+        .exec<{ id: string }>("SELECT id FROM watchers")
+        .toArray()
+        .map((w) => w.id),
+    );
+    return this.ctx.getWebSockets().flatMap((ws): Connection[] => {
+      if (ws === closing) return [];
+      const playerId = attachmentOf(ws)?.playerId;
+      if (!playerId) return [];
+      if (playerIds.has(playerId)) return [{ ws, playerId, watching: false }];
+      if (watcherIds.has(playerId)) return [{ ws, playerId, watching: true }];
+      return [];
+    });
   }
 
   // ---- SQLite ----
@@ -363,23 +1573,90 @@ export class Room extends DurableObject<Env> {
     return this.readPlayers().find((p) => p.id === playerId) ?? null;
   }
 
-  private readRoom(): { roomId: RoomId; phase: Phase; mode: Mode } | null {
+  private readRoom(): RoomInfo | null {
     const row = this.ctx.storage.sql
-      .exec<RoomRow>("SELECT room_id, phase, mode FROM room WHERE id = 1")
+      .exec<RoomRow>(
+        `SELECT room_id, phase, mode, prompt_style, custom_prompt, prompt, step, deadline,
+           reveal_photo_index, reveal_opened, reveal_reason_revealed,
+           result_at, empty_since,
+           discord, discord_channel_id, discord_guild_id, discord_can_post, channel_post,
+           discord_bot_in_guild
+         FROM room WHERE id = 1`,
+      )
       .toArray()[0];
     return row
       ? {
           roomId: row.room_id,
           phase: row.phase as Phase,
           mode: row.mode as Mode,
+          promptStyle: row.prompt_style as PromptStyle,
+          customPrompt: row.custom_prompt,
+          prompt: row.prompt,
+          step: row.step,
+          deadline: row.deadline,
+          reveal: {
+            photoIndex: row.reveal_photo_index,
+            openedComments: row.reveal_opened,
+            reasonRevealed: row.reveal_reason_revealed === 1,
+          },
+          resultAt: row.result_at,
+          emptySince: row.empty_since,
+          discord:
+            row.discord === 1 && row.discord_channel_id
+              ? {
+                  channelId: row.discord_channel_id,
+                  guildId: row.discord_guild_id,
+                  canPost: row.discord_can_post === 1,
+                  postToChannel: row.channel_post === 1,
+                  botInGuild:
+                    row.discord_bot_in_guild === null
+                      ? null
+                      : row.discord_bot_in_guild === 1,
+                }
+              : null,
         }
       : null;
+  }
+
+  /**
+   * ゲームに出す投稿（撮った理由まで投稿し終えたもの）。commenting からは見せる順（ばらばらにした順）に並ぶ。
+   * 写真だけで終わった投稿は入れない
+   */
+  private readGamePosts(): PostRow[] {
+    return this.ctx.storage.sql
+      .exec<{ id: string; author_id: string; reason: string }>(
+        `SELECT id, author_id, reason FROM posts
+         WHERE reason IS NOT NULL ORDER BY display_order`,
+      )
+      .toArray()
+      .map((r) => ({ id: r.id, authorId: r.author_id, reason: r.reason }));
+  }
+
+  /** コメント。書かれた順 */
+  private readComments(): CommentRow[] {
+    return this.ctx.storage.sql
+      .exec<{
+        id: string;
+        post_id: string;
+        author_id: string;
+        text: string;
+        x: number | null;
+        y: number | null;
+      }>("SELECT id, post_id, author_id, text, x, y FROM comments ORDER BY seq")
+      .toArray()
+      .map((r) => ({
+        id: r.id,
+        postId: r.post_id,
+        authorId: r.author_id,
+        text: r.text,
+        point: r.x !== null && r.y !== null ? { x: r.x, y: r.y } : null,
+      }));
   }
 
   private readPlayers(): PlayerRow[] {
     return this.ctx.storage.sql
       .exec<PlayerSqlRow>(
-        "SELECT id, token, name, is_host FROM players ORDER BY seq",
+        "SELECT id, token, name, is_host, avatar, avatar_url FROM players ORDER BY seq",
       )
       .toArray()
       .map(toPlayerRow);
@@ -388,11 +1665,19 @@ export class Room extends DurableObject<Env> {
   private findPlayerByToken(token: SessionToken): PlayerRow | null {
     const row = this.ctx.storage.sql
       .exec<PlayerSqlRow>(
-        "SELECT id, token, name, is_host FROM players WHERE token = ?",
+        "SELECT id, token, name, is_host, avatar, avatar_url FROM players WHERE token = ?",
         token,
       )
       .toArray()[0];
     return row ? toPlayerRow(row) : null;
+  }
+
+  /** 観戦している人。トークンが観戦者のものでなければ null */
+  private findWatcherByToken(token: SessionToken): { id: PlayerId } | null {
+    const row = this.ctx.storage.sql
+      .exec<{ id: string }>("SELECT id FROM watchers WHERE token = ?", token)
+      .toArray()[0];
+    return row ? { id: row.id } : null;
   }
 }
 
@@ -402,5 +1687,7 @@ function toPlayerRow(row: PlayerSqlRow): PlayerRow {
     token: row.token,
     name: row.name,
     isHost: row.is_host === 1,
+    avatar: row.avatar,
+    avatarUrl: row.avatar_url,
   };
 }

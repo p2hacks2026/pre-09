@@ -1,0 +1,15 @@
+/* 開発用の画面切り替え */
+
+.dev-bar {
+  flex: none;
+  padding: 2px 12px;
+  font-size: 12px;
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.dev-bar select {
+  padding: 0 4px;
+  background: #fff;
+  color: #1f1d1a;
+}

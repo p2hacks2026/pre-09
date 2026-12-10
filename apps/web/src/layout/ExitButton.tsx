@@ -1,5 +1,8 @@
 import { LogOut } from "lucide-react";
 import { useRef } from "react";
+import { useBackdropClose } from "./useBackdropClose";
+import "./Modal.css";
+import "./ExitButton.css";
 
 type Props = {
   onExit: () => void;
@@ -12,6 +15,7 @@ type Props = {
 export function ExitButton({ onExit }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const close = () => dialogRef.current?.close();
+  const backdrop = useBackdropClose(close);
 
   return (
     <>
@@ -23,8 +27,13 @@ export function ExitButton({ onExit }: Props) {
         <LogOut size={22} aria-hidden="true" />
         <span>退出</span>
       </button>
-      {/* Esc キーでも閉じる（<dialog> の標準の動き） */}
-      <dialog ref={dialogRef} className="modal" aria-labelledby="exit-title">
+      {/* Esc キー（<dialog> の標準の動き）や、外側（暗くしたところ）を押しても閉じる */}
+      <dialog
+        ref={dialogRef}
+        className="modal"
+        aria-labelledby="exit-title"
+        {...backdrop}
+      >
         <h2 id="exit-title" className="confirm-title">
           ルームから退出しますか？
         </h2>

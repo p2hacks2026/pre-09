@@ -1,0 +1,61 @@
+/* 部屋の写真の枠 */
+
+/* 部屋の写真（RoomPhoto）。切り取らず、全体が見えるように出す。
+   枠の大きさ（cqw・cqh）を中の箱が使えるよう、枠をコンテナにする */
+.room-photo {
+  flex: none;
+  width: 100%;
+  height: 38dvh;
+  /* 高さを変えるときは動かさない。ゆっくり縮めると、縮むあいだだけ中身があふれ、スクロールバーが一瞬出るため */
+  background: var(--photo-bg);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  container-type: size;
+}
+
+/* 写真の絵とぴったり同じ大きさの箱。枠に収まる一番大きな大きさにする（--ratio は写真の 幅 / 高さ） */
+.room-photo-box {
+  position: relative;
+  flex: none;
+  width: min(100cqw, 100cqh * var(--ratio, 1));
+  aspect-ratio: var(--ratio, 1);
+}
+
+/* 投稿・コメントの写真。画面の高さに余裕があれば下に広げる。ただし、縦は横の 16/9 倍まで */
+.room-photo.fill {
+  flex: 1 0 0;
+  height: auto;
+  min-height: 34dvh;
+  max-height: calc(100cqw * 16 / 9);
+}
+
+/* 写真を押して虫眼鏡を置くときの、写真の上に重ねる透明なボタン */
+.room-photo-pick {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.room-photo-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.room-photo-message {
+  margin: 0;
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}

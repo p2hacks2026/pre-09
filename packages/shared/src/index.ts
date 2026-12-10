@@ -16,13 +16,29 @@ export const RoomIdSchema = z.string().regex(/^[1-9]\d{5}$/);
 
 export type RoomId = z.infer<typeof RoomIdSchema>;
 
+/**
+ * Discord の部屋の ID。"d" と 32 桁の 16 進数（推測できない乱数）。
+ * Discord では同じアクティビティのインスタンスの人が自動で同じ部屋に入るので、画面には出さない。
+ * Web 版の参加（6 桁のルーム ID を入れる）では入れない
+ */
+export const DiscordRoomIdSchema = z.string().regex(/^d[0-9a-f]{32}$/);
+
+/** 部屋の ID。Web 版の 6 桁のルーム ID か、Discord の部屋の ID */
+export const AnyRoomIdSchema = z.union([RoomIdSchema, DiscordRoomIdSchema]);
+
 /** POST /api/rooms（部屋を作る）と GET /api/rooms/:roomId（部屋があるか）のレスポンス */
-export const RoomResponseSchema = z.object({ roomId: RoomIdSchema });
+export const RoomResponseSchema = z.object({ roomId: AnyRoomIdSchema });
 
 export type RoomResponse = z.infer<typeof RoomResponseSchema>;
 
 /** 1 部屋に入れる人数の上限（ホストを含む） */
 export const ROOM_CAPACITY = 6;
+
+/**
+ * アバターのイラストの数（apps/web/src/assets/avatars の 01〜06）。
+ * 同じ部屋で重ならないよう、参加したときにサーバーが空いているものを選ぶので、定員と同じ数にしておく
+ */
+export const AVATAR_COUNT = ROOM_CAPACITY;
 
 /** 仮: 名前の長さの上限 */
 export const PLAYER_NAME_MAX_LENGTH = 10;
@@ -61,6 +77,54 @@ export const ModeSchema = z.enum(["casual", "icebreak", "ideahack"]);
 
 export type Mode = z.infer<typeof ModeSchema>;
 
+// ---- お題 ----
+
+/**
+ * お題の出し方（CLAUDE.md の「お題の出し方」）。
+ * none: お題を出さない / random: 始めたときにサーバーがモードのお題の候補から選ぶ / host: ホストが書く
+ */
+export const PromptStyleSchema = z.enum(["none", "random", "host"]);
+
+export type PromptStyle = z.infer<typeof PromptStyleSchema>;
+
+/** モードごとの、はじめのお題の出し方。ホストがモードを切り替えたら、これに戻す */
+export const DEFAULT_PROMPT_STYLE: Record<Mode, PromptStyle> = {
+  casual: "none",
+  icebreak: "random",
+  ideahack: "host",
+};
+
+/** ホストが書くお題の長さの上限 */
+export const PROMPT_MAX_LENGTH = 30;
+
+/** ホストが書くお題。前後の空白は除く。書きかけで空のこともあるので、空も受け付ける（空では始められない） */
+export const CustomPromptSchema = z.string().trim().max(PROMPT_MAX_LENGTH);
+
+/** モードごとの撮影のお題の候補（#57 で決めた文）。「ランダム」のとき、サーバーがここから 1 つ選ぶ */
+export const MODE_PROMPTS: Record<Mode, readonly string[]> = {
+  casual: [
+    "思わず二度見したもの",
+    "最近いちばん気になった色",
+    "ちょっと不思議な形",
+    "誰かに見せたくなった景色",
+    "身の回りの小さな発見",
+  ],
+  icebreak: [
+    "最近のお気に入り",
+    "毎日使っているもの",
+    "自分らしいと思うもの",
+    "最近ちょっとうれしかったこと",
+    "好きな場所",
+  ],
+  ideahack: [
+    "もっと便利にできそうなもの",
+    "使いにくいと感じるもの",
+    "別の使い方ができそうなもの",
+    "組み合わせると面白そうなもの",
+    "困っている人がいそうな場面",
+  ],
+};
+
 /** API がエラーのときのレスポンス */
 export const ErrorResponseSchema = z.object({ error: z.string() });
 
@@ -85,18 +149,86 @@ export type JoinRequest = z.infer<typeof JoinRequestSchema>;
 
 /** POST /api/rooms と POST /api/rooms/:roomId/players のレスポンス。自分の参加者 ID とトークン */
 export const JoinResponseSchema = z.object({
-  roomId: RoomIdSchema,
+  roomId: AnyRoomIdSchema,
   playerId: PlayerIdSchema,
   token: SessionTokenSchema,
 });
 
 export type JoinResponse = z.infer<typeof JoinResponseSchema>;
 
+// ---- Discord Activity ----
+
+/** GET /api/discord/config のレスポンス。Discord のアプリの ID（公開してよい値） */
+export const DiscordConfigResponseSchema = z.object({
+  clientId: z.string().min(1),
+});
+
+export type DiscordConfigResponse = z.infer<typeof DiscordConfigResponseSchema>;
+
+/** POST /api/discord/token のリクエスト。SDK の authorize でもらったコード */
+export const DiscordTokenRequestSchema = z.object({
+  code: z.string().min(1).max(512),
+});
+
+/** POST /api/discord/token のレスポンス。SDK の authenticate に使う。サーバーには保存しない */
+export const DiscordTokenResponseSchema = z.object({
+  accessToken: z.string().min(1),
+});
+
+export type DiscordTokenResponse = z.infer<typeof DiscordTokenResponseSchema>;
+
+/**
+ * POST /api/discord/rooms（アクティビティのインスタンスの部屋に入る）のリクエスト。
+ * Discord のアクセストークンは Authorization ヘッダーで送る。レスポンスは JoinResponse
+ */
+export const DiscordJoinRequestSchema = z.object({
+  instanceId: z.string().min(1).max(256),
+});
+
+/**
+ * Bot に求める権限（チャンネルを見る・メッセージを送信・埋め込みリンク・ファイルを添付）。
+ * VC のチャットに、写真付きの Embed を送るのに要る。Discord の権限のビットを足したもの
+ */
+export const DISCORD_BOT_PERMISSIONS =
+  (1 << 10) | (1 << 11) | (1 << 14) | (1 << 15);
+
+/**
+ * Bot（このアプリ）をサーバーに追加する Discord の画面の URL。
+ * サーバーを選ばせず、いまのサーバーに、上の権限で追加する
+ */
+export function discordBotInstallUrl(clientId: string, guildId: string) {
+  // packages/shared はブラウザの型（URLSearchParams）を使わないので、自分でつなぐ
+  const params: [string, string][] = [
+    ["client_id", clientId],
+    ["permissions", String(DISCORD_BOT_PERMISSIONS)],
+    // 0: サーバーに追加する
+    ["integration_type", "0"],
+    ["scope", "bot applications.commands"],
+    ["guild_id", guildId],
+    ["disable_guild_select", "true"],
+  ];
+  const query = params
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join("&");
+  return `https://discord.com/oauth2/authorize?${query}`;
+}
+
 /** 部屋の状態に入れる参加者。トークンは入れない */
 export const PlayerSchema = z.object({
   id: PlayerIdSchema,
   name: z.string(),
   isHost: z.boolean(),
+  /** アバターのイラストの番号（0 から AVATAR_COUNT - 1）。同じ部屋の中では重ならない */
+  avatar: z
+    .number()
+    .int()
+    .min(0)
+    .max(AVATAR_COUNT - 1),
+  /**
+   * Discord の部屋で、Discord のアイコンの URL（https://cdn.discordapp.com/...）。
+   * あればイラストの代わりに出す。Web 版の部屋と、アイコンを設定していない人は null
+   */
+  avatarUrl: z.string().nullable(),
   /** WebSocket がつながっているか。切れていても参加者は消さず「切断中」にする */
   connected: z.boolean(),
   /**
@@ -110,15 +242,43 @@ export type Player = z.infer<typeof PlayerSchema>;
 
 // ---- 写真とコメント ----
 
-/** 投稿（写真 1 枚と撮った理由）の ID。サーバーが乱数で発行する。投稿者が分かる情報は入れない */
+/**
+ * 投稿（写真 1 枚と撮った理由）の ID。サーバーが乱数で発行する。投稿者が分かる情報は入れない。
+ * 写真を選び直すたびに新しくする（同じ ID の写真は変わらないので、画面やブラウザが写真をキャッシュしてよい）
+ */
 export const PostIdSchema = z.string().min(1).max(64);
 
 export type PostId = z.infer<typeof PostIdSchema>;
+
+/** 写真の大きさの上限（バイト）。サーバーは、これを超える写真を受け付けない（apps/worker/CLAUDE.md の「写真」） */
+export const PHOTO_MAX_BYTES = 3 * 1024 * 1024;
+
+/**
+ * POST /api/rooms/:roomId/photos（写真をアップロードする）のレスポンス。
+ * 本文は JPEG のバイト列そのもので送り、トークンは Authorization ヘッダーで送る
+ */
+export const UploadPhotoResponseSchema = z.object({
+  /** アップロードした写真の投稿 ID。GET /api/rooms/:roomId/photos/:postId で写真を受け取れる */
+  postId: PostIdSchema,
+});
+
+export type UploadPhotoResponse = z.infer<typeof UploadPhotoResponseSchema>;
 
 /** コメントの ID。サーバーが乱数で発行する */
 export const CommentIdSchema = z.string().min(1).max(64);
 
 export type CommentId = z.infer<typeof CommentIdSchema>;
+
+/**
+ * 写真の一部分へのコメントで、虫眼鏡を置いた場所。写真の左上を (0, 0)、右下を (1, 1) とした割合。
+ * 写真全体へのコメントでは null
+ */
+export const CommentPointSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+});
+
+export type CommentPoint = z.infer<typeof CommentPointSchema>;
 
 /** reveal で開かれたコメント */
 export const RevealedCommentSchema = z.object({
@@ -126,12 +286,14 @@ export const RevealedCommentSchema = z.object({
   /** 仮: コメントを書いた人。開かれたら、書いた人も見せる */
   authorId: PlayerIdSchema,
   text: z.string(),
+  /** 写真の一部分へのコメントなら、虫眼鏡を置いた場所。写真全体へのコメントなら null */
+  point: CommentPointSchema.nullable(),
 });
 
 export type RevealedComment = z.infer<typeof RevealedCommentSchema>;
 
 /**
- * 部屋の状態に入れる写真。画像は GET /api/rooms/:roomId/photos/:postId で受け取る（#39）。
+ * 部屋の状態に入れる写真。画像は GET /api/rooms/:roomId/photos/:postId で、トークンを付けて受け取る。
  * 投稿者・撮った理由・コメントは、明かされるまで本人以外には入れない（CLAUDE.md の「判断の基準」）
  */
 export const PhotoSchema = z.object({
@@ -152,9 +314,9 @@ export const RevealCursorSchema = z.object({
   photoIndex: z.number().int().nonnegative(),
   /** いまの写真で開いたコメントの数 */
   openedComments: z.number().int().nonnegative(),
-  /** いまの写真のコメントの数。ホストが「次のコメント」と「撮った理由をひっくり返す」のどちらを出すかに使う */
+  /** いまの写真のコメントの数。ホストが「次のコメント」と「次の写真へ」のどちらを出すかに使う */
   totalComments: z.number().int().nonnegative(),
-  /** いまの写真の撮った理由をひっくり返したか */
+  /** いまの写真の撮った理由（本人のコメント）をひっくり返したか。写真ごとに、みんなのコメントより先にひっくり返す */
   reasonRevealed: z.boolean(),
 });
 
@@ -178,6 +340,23 @@ export const REACTION_LIMIT_PER_SECOND = 10;
 /** 仮: 画面に同時に浮かべるリアクションの数。超えた分は出さない */
 export const REACTION_MAX_FLOATING = 30;
 
+/** リアクションの回数を数える時間の幅 */
+const REACTION_WINDOW_MS = 1000;
+
+/**
+ * リアクションを受け付けるか決める。サーバーと画面の両方で使い、同じ回数で止める。
+ * history は、その人が送ったリアクションの時刻。受け付けるなら、古い時刻を捨てて now を足した履歴を返す。
+ * 1 秒の上限（REACTION_LIMIT_PER_SECOND）を超えていたら null
+ */
+export function acceptReaction(
+  history: readonly number[],
+  now: number,
+): number[] | null {
+  const recent = history.filter((t) => now - t < REACTION_WINDOW_MS);
+  if (recent.length >= REACTION_LIMIT_PER_SECOND) return null;
+  return [...recent, now];
+}
+
 // ---- 部屋の状態 ----
 
 /**
@@ -185,9 +364,37 @@ export const REACTION_MAX_FLOATING = 30;
  * 撮った理由・コメント・投稿者など、本人以外に見せないものは、明かされるまで入れない
  */
 export const RoomStateSchema = z.object({
-  roomId: RoomIdSchema,
+  roomId: AnyRoomIdSchema,
   phase: PhaseSchema,
+  /**
+   * 自分が観戦しているか。Discord の部屋で、ゲームの途中に開いた人（と、部屋がいっぱいで入れなかった人）。
+   * 観戦している人は players に入らず、reveal と result だけ見られる。次のゲームが始まるときに参加者になる
+   */
+  watching: z.boolean(),
+  /** Discord の部屋の設定。Web 版の部屋では null */
+  discord: z
+    .object({
+      /** VC のチャットに投稿できる場所か（サーバーのチャンネル。DM やグループ DM の通話ではできない） */
+      canPost: z.boolean(),
+      /** 本人のコメントをひっくり返したときに、写真とコメントを VC のチャットに送るか。ホストが待機画面で選ぶ */
+      postToChannel: z.boolean(),
+      /**
+       * Bot（このアプリ）がサーバーに入っているか。入っていないと VC のチャットに送れない。
+       * まだ確かめていないときと、Discord に確かめられなかったときは null
+       */
+      botInGuild: z.boolean().nullable(),
+    })
+    .nullable(),
   mode: ModeSchema,
+  /** お題の出し方 */
+  promptStyle: PromptStyleSchema,
+  /**
+   * ホストが書いたお題。lobby のホストにだけ入れる（ほかの人には posting の prompt で初めて見せる）。
+   * ほかの人・ほかのフェーズでは null
+   */
+  customPrompt: z.string().nullable(),
+  /** ゲームのあいだのお題。始めたときにサーバーが決める。lobby と、お題を出さないときは null */
+  prompt: z.string().nullable(),
   /** 参加した順 */
   players: z.array(PlayerSchema),
   /**
@@ -208,7 +415,10 @@ export const RoomStateSchema = z.object({
    */
   photos: z.array(PhotoSchema),
   /** commenting で、自分が書いたコメント（写真の ID ごと）。ほかの人のコメントは入れない */
-  myComments: z.record(PostIdSchema, z.string()),
+  myComments: z.record(
+    PostIdSchema,
+    z.object({ text: z.string(), point: CommentPointSchema.nullable() }),
+  ),
   /** reveal でいまどこまで開いたか。reveal のときだけ入れる */
   reveal: RevealCursorSchema.nullable(),
 });
@@ -229,18 +439,34 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("kick"), playerId: PlayerIdSchema }),
   // lobby: ホストがモードを選ぶ
   z.object({ type: z.literal("setMode"), mode: ModeSchema }),
+  // lobby: ホストがお題の出し方を選ぶ
+  z.object({ type: z.literal("setPromptStyle"), style: PromptStyleSchema }),
+  // lobby: ホストがお題を書く（書きかけで送ることもある）
+  z.object({ type: z.literal("setCustomPrompt"), text: CustomPromptSchema }),
+  // lobby: Discord の部屋で、ホストが VC のチャットに送るかを選ぶ
+  z.object({ type: z.literal("setChannelPost"), enabled: z.boolean() }),
+  // lobby: Discord の部屋で、Bot がサーバーに入ったかを確かめ直してもらう（追加の画面から戻ったときなど）。
+  // 誰でも送れる。サーバーは短い間に何度も確かめない
+  z.object({ type: z.literal("checkDiscordBot") }),
   // lobby: ホストが「はじめる」を押す（posting に進む）
   z.object({ type: z.literal("start") }),
-  // posting: 撮った理由を送って投稿を終える。写真は先に HTTP でアップロードしておく（#39）
+  // posting: 撮った理由を送って投稿を終える。写真は先に HTTP（POST /api/rooms/:roomId/photos）でアップロードしておく
   z.object({ type: z.literal("post"), reason: ReasonTextSchema }),
-  // commenting: 写真にコメントを書く（同じ写真にもう一度送ると書き直す）。書かずに「次へ」を押した写真には送らない
+  // commenting: 写真にコメントを書く（同じ写真にもう一度送ると書き直す）。書かずに「次へ」を押した写真には送らない。
+  // point は、写真の一部分へのコメントなら虫眼鏡を置いた場所、写真全体へのコメントなら null
   z.object({
     type: z.literal("comment"),
     postId: PostIdSchema,
     text: CommentTextSchema,
+    point: CommentPointSchema.nullable(),
   }),
-  // commenting: 最後の写真で「次へ」を押した
+  // commenting: 前に書いたコメントを消す（書き直して空にしたとき。コメントなしにする）
+  z.object({ type: z.literal("deleteComment"), postId: PostIdSchema }),
+  // commenting: 最後の写真で「次へ」を押した（書き直しのときは、書き直し終えた）
   z.object({ type: z.literal("finishCommenting") }),
+  // commenting: 書き終えたあとで、書き直すために戻る（書き終えていないことに戻す）。
+  // commenting のあいだ（制限時間が来るまで。アイデアハックではホストが進めるまで）できる
+  z.object({ type: z.literal("resumeCommenting") }),
   // ホストの「次へ」。reveal では 1 つずつ開き（コメントを開く → 次のコメント → 撮った理由をひっくり返す → 次の写真 → result）、
   // アイデアハックの posting と commenting では、終わっていない人がいても次に進める。
   // step は、押したときに画面に出ていた部屋の状態の step
@@ -250,6 +476,10 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   }),
   // reveal: リアクションを送る
   z.object({ type: z.literal("reaction"), kind: ReactionKindSchema }),
+  // result: ホストが「ルームに戻る」（lobby に戻る）か「もう一度」（同じ参加者・モードで posting から）を選ぶ。
+  // どちらでも、前のゲームの写真・撮った理由・コメントは消す
+  z.object({ type: z.literal("returnToLobby") }),
+  z.object({ type: z.literal("playAgain") }),
 ]);
 
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;

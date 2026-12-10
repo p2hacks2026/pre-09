@@ -1,0 +1,34 @@
+/* 待ち画面の、みんながどこまで終わったか */
+
+/* 投稿・コメントの待ち画面: みんながどこまで終わったか */
+.progress-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.progress-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.progress-status {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.progress-status.done {
+  color: var(--teal);
+  font-weight: 700;
+}

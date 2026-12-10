@@ -1,0 +1,45 @@
+/* 画面の上のお知らせ（接続が切れたとき・操作を受け付けなかったとき） */
+
+/* サーバーとの接続が切れたとき、画面の上に出す */
+.connection-banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* サーバーが操作を受け付けなかったときのお知らせ。下のボタンの上に、ふわっと出す */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + var(--saib));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  z-index: 30;
+  animation: toast-in 0.3s ease-out both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}

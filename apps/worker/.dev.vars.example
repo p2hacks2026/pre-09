@@ -1,0 +1,11 @@
+# ローカルの開発サーバー（Wrangler）で使う秘密情報の見本。
+# このファイルを .dev.vars という名前で写し、値を書く（.dev.vars は Git に入れない）。
+# Discord Activity を手元で試すときだけ要る。書かなければ、Discord の API は 503 を返し、Web 版はそのまま動く。
+# 値は Discord Developer Portal のアプリの画面にある（docs/setup.md の「Discord Activity」）。
+
+# OAuth2 > Client ID（公開してよい値だが、ほかと一緒にここで設定する）
+DISCORD_CLIENT_ID=
+# OAuth2 > Client Secret
+DISCORD_CLIENT_SECRET=
+# Bot > Token（VC のチャットに送るときと、アクティビティのインスタンスを確かめるときに使う）
+DISCORD_BOT_TOKEN=

@@ -78,7 +78,7 @@ pnpm install
 pnpm --filter @repo/worker exec wrangler login
 ```
 
-- ローカル用の秘密情報は `apps/worker/.dev.vars` に書く（Wrangler の決まり）。いまは必要な値はない。必要になったら、この手順書に項目を足す。
+- ローカル用の秘密情報は `apps/worker/.dev.vars` に書く（Wrangler の決まり）。ふだんの開発では要らない。Discord Activity を手元で試すときだけ、`apps/worker/.dev.vars.example` を `.dev.vars` に写して値を書く（下の「Discord Activity」）。
 
 確認: ログインした場合は `pnpm --filter @repo/worker exec wrangler whoami` でアカウントが表示される。
 
@@ -114,6 +114,33 @@ API トークンの作成と登録は、人にやってもらう（Claude Code �
 4. production の「Deployment branches」が `main` だけになっているか確かめる。
 
 確認: `main` に PR がマージされたあと、GitHub の「Actions」で `deploy` が成功している。
+
+`deploy` は、Worker のデプロイのあとに R2 のライフサイクルのルール（`apps/worker/r2-lifecycle.json`）も設定する。そのため、API トークンには R2 を編集する権限（Workers R2 Storage: Edit）も要る。テンプレート「Edit Cloudflare Workers」には入っている。「R2 のライフサイクルのルールを設定する」の手順だけが権限のエラーで失敗したら、トークンの権限を確かめる。
+
+## Discord Activity（一度だけ。Discord のアプリの持ち主がやる）
+
+Discord のボイスチャンネルで、アクティビティとして遊べるようにする設定。Discord Developer Portal（https://discord.com/developers/applications）で、アプリの画面を開いて行う。設定とトークンの扱いは、人にやってもらう（Claude Code はトークンを扱わない）。
+
+1. **Activities > Settings** で、アクティビティを有効にする。スマホでも遊べるよう、対応する端末に iOS・Android も入れ、スマホの向きは縦（Portrait）にする。
+2. **Activities > URL Mappings** に、次の 2 つを入れる。
+   - `/` → `mikata.hiraganas.workers.dev`（画面と API。Worker がそのまま返す）
+   - `/discord-cdn` → `cdn.discordapp.com`（参加者のアイコン。アクティビティの中では、外のサイトから直接読み込めないため）
+3. **OAuth2 > Redirects** に `https://127.0.0.1` を入れる（Discord の決まりで、何か 1 つ要る。実際には使わない）。
+4. **Installation** の Guild Install に、スコープ `applications.commands`・`bot` と、Bot の権限 View Channels・Send Messages・Embed Links・Attach Files を入れる。そのリンクから、遊ぶ Discord サーバーにアプリを入れる（Bot が VC のチャットに写真を送るため）。アプリの待機画面の「アプリをサーバーに追加」からも、同じ権限で入れられる。
+5. 秘密情報を Worker に登録する。値は OAuth2 の Client ID・Client Secret と、Bot の Token（**Reset Token** で出す）。Cloudflare にログインして、`apps/worker` で次を実行し、聞かれた値を貼る。
+
+   ```sh
+   pnpm --filter @repo/worker exec wrangler secret put DISCORD_CLIENT_ID
+   pnpm --filter @repo/worker exec wrangler secret put DISCORD_CLIENT_SECRET
+   pnpm --filter @repo/worker exec wrangler secret put DISCORD_BOT_TOKEN
+   ```
+
+   - 秘密情報は Cloudflare の側に残るので、デプロイし直しても消えない。リポジトリや `wrangler.jsonc` には書かない。
+   - 3 つのどれかがないと、Discord の API（`/api/discord/*`）は 503 を返す。Web 版はそのまま動く。
+
+確認: Discord のボイスチャンネルに入り、アクティビティの一覧からこのアプリを開く。はじめての人には許可を求める画面が出て、許可すると待機画面になる（自分の Discord の名前とアイコンが出る）。写真のコメントを開き終えたとき（本人のコメントをひっくり返し、みんなのコメントを全部開いたとき）に、VC のチャットに写真とコメントが届く。
+
+- 手元で試すときは、`apps/worker/.dev.vars` に同じ 3 つの値を書いて `pnpm dev:worker` を起動し、`cloudflared tunnel --url http://127.0.0.1:8787` などで公開した URL に、Discord の **Activities > URL Mappings** の `/` を一時的に変える（Vite の `5173` は、知らないホスト名からのアクセスを断るので使わない）。試し終わったら `/` を元に戻す。
 
 ## この手順書の更新
 

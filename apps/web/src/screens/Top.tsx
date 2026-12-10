@@ -1,12 +1,15 @@
 import { PlayerNameSchema, RoomIdSchema } from "@repo/shared";
-import { Speech } from "lucide-react";
+import { Speech, SquareArrowRightEnter, SquarePlus } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { ApiError, createRoom, joinRoom } from "../api";
+import character from "../assets/character.webp";
 import logo from "../assets/logo.webp";
 import { NameField } from "../form/NameField";
+import { HelpMenu } from "../layout/HelpMenu";
 import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
 import { normalizeRoomIdInput, type Room } from "../room";
+import "./Top.css";
 
 type Props = {
   onEnter: (room: Room) => void;
@@ -23,7 +26,8 @@ const messageOf = (e: unknown) =>
     : "うまくいきませんでした。もう一度試してください。";
 
 /**
- * 最初の画面。ロゴの下に「ルームを作成」「ルームに参加」を並べ、押すとポップアップで入力してもらう
+ * 最初の画面。キャラクターとロゴの下に「ルームを作成」「ルームに参加」を並べ、押すとポップアップで入力してもらう。
+ * スマホでは縦に、PC では左にキャラクター、右にロゴとボタンを並べる
  */
 export function Top({ onEnter, notice }: Props) {
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -34,33 +38,49 @@ export function Top({ onEnter, notice }: Props) {
   return (
     <Screen>
       <div className="top">
-        <h1 className="brand-title">
-          <img src={logo} alt="ミカタ！" width={800} height={320} />
-        </h1>
-        <div className="top-menu">
-          {notice && (
-            <p className="error" role="status">
-              {notice}
-            </p>
-          )}
-          <button
-            type="button"
-            className="btn top-button"
-            aria-haspopup="dialog"
-            onClick={() => setPanel("create")}
-          >
-            ルームを作成
-          </button>
-          <button
-            type="button"
-            className="btn top-button"
-            aria-haspopup="dialog"
-            onClick={() => setPanel("join")}
-          >
-            ルームに参加
-          </button>
+        {/* 飾りの絵なので、読み上げでは飛ばす */}
+        <img
+          className="top-character"
+          src={character}
+          alt=""
+          width={670}
+          height={960}
+        />
+        <div className="top-main">
+          <h1 className="brand-title">
+            <img src={logo} alt="ミカタ！" width={800} height={320} />
+          </h1>
+          <div className="top-menu">
+            {notice && (
+              <p className="error" role="status">
+                {notice}
+              </p>
+            )}
+            <button
+              type="button"
+              className="btn top-button"
+              aria-haspopup="dialog"
+              onClick={() => setPanel("create")}
+            >
+              <SquarePlus className="top-button-icon" aria-hidden="true" />
+              ルームを作成
+            </button>
+            <button
+              type="button"
+              className="btn top-button"
+              aria-haspopup="dialog"
+              onClick={() => setPanel("join")}
+            >
+              <SquareArrowRightEnter
+                className="top-button-icon"
+                aria-hidden="true"
+              />
+              ルームに参加
+            </button>
+          </div>
         </div>
       </div>
+      <HelpMenu />
       <Modal open={panel === "create"} onClose={close} title="ルームを作成">
         {/* 閉じたら中身を消し、次に開いたときにエラーなどが残らないようにする */}
         {panel === "create" && (

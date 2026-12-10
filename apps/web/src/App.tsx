@@ -1,19 +1,38 @@
-import type { ClientMessage, Phase, RoomState } from "@repo/shared";
-import { useState } from "react";
+import {
+  acceptReaction,
+  type ClientMessage,
+  type Phase,
+  type ReactionKind,
+  type RoomState,
+} from "@repo/shared";
+import { Unplug } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { leaveRoom } from "./api";
 import { DEV_STATE, DevPhaseSwitcher, isDevRoom } from "./dev/DevPhaseSwitcher";
+import {
+  IN_DISCORD,
+  openBotInstall,
+  useDiscordEntry,
+  useDiscordPresence,
+} from "./discord";
 import { ExitButton } from "./layout/ExitButton";
 import { Header } from "./layout/Header";
-import { nextPhase } from "./phases";
+import { HeaderHelpButton } from "./layout/HelpMenu";
+import { MODE_INFO } from "./modes";
+import { clearRoomPhotos } from "./photo/RoomPhoto";
+import { ReactionLayer, useFloatingReactions } from "./reaction/Reactions";
 import type { Room } from "./room";
 import { Commenting } from "./screens/Commenting";
+import { DiscordGate } from "./screens/DiscordGate";
 import { Lobby } from "./screens/Lobby";
 import { Posting } from "./screens/Posting";
 import { Result } from "./screens/Result";
 import { Reveal } from "./screens/Reveal";
 import { Top } from "./screens/Top";
+import { Watching } from "./screens/Watching";
 import { clearSession, loadCurrentSession, saveSession } from "./session";
 import { type ConnectionEnd, useRoomConnection } from "./useRoomConnection";
+import "./App.css";
 
 /** 部屋に戻れなくなったときに、トップ画面に出すお知らせ */
 const END_NOTICES: Record<ConnectionEnd, string> = {
@@ -22,29 +41,104 @@ const END_NOTICES: Record<ConnectionEnd, string> = {
   kicked: "ホストが、あなたを部屋から外しました。",
 };
 
+/** Discord で、部屋に戻れなくなったときのお知らせ（「もう一度入る」のボタンと一緒に出す） */
+const DISCORD_END_NOTICES: Record<ConnectionEnd, string> = {
+  invalid: "部屋に戻れませんでした。",
+  replaced: "別の画面でこの部屋に入ったので、この画面はつながりを切りました。",
+  kicked: "ホストが、あなたを部屋から外しました。",
+};
+
+/**
+ * Discord で、部屋がなくなったとき（後片付けのあと・観戦者から外れたとき）に、自動で入り直す間隔の下限。
+ * 入り直してもすぐ同じことになるときに、入り直しを繰り返さないため
+ */
+const DISCORD_AUTO_REJOIN_MS = 10_000;
+
+/** サーバーが操作を受け付けなかったときのお知らせを、出しておく時間 */
+const TOAST_MS = 4000;
+
 export function App() {
-  // 再読み込みしたときは、このタブで入っていた部屋に戻る
-  const [room, setRoom] = useState<Room | null>(loadCurrentSession);
-  const [phase, setPhase] = useState<Phase>("lobby");
+  // 再読み込みしたときは、このタブで入っていた部屋に戻る。
+  // Discord では保存しない（開くたびに、Discord のユーザーで同じ参加者に戻る）
+  const [room, setRoom] = useState<Room | null>(
+    IN_DISCORD ? null : loadCurrentSession,
+  );
+  // 開発用の仮の部屋（DevPhaseSwitcher）で出すフェーズ。本物の部屋のフェーズは、サーバーから受け取る
+  const [devPhase, setDevPhase] = useState<Phase>("lobby");
   const [notice, setNotice] = useState("");
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const floating = useFloatingReactions();
 
   const backToTop = (message = "") => {
     if (room) clearSession(room.roomId);
+    clearRoomPhotos();
     setRoom(null);
-    setPhase("lobby");
+    setDevPhase("lobby");
     setNotice(message);
   };
 
+  // Discord の中では、開いたらすぐインスタンスの部屋に入る
+  const discord = useDiscordEntry((r) => {
+    clearRoomPhotos();
+    setRoom(r);
+  });
+  const lastAutoRejoin = useRef(0);
+  const endDiscord = (reason: ConnectionEnd) => {
+    clearRoomPhotos();
+    setRoom(null);
+    // 部屋がなくなったときは、自動で入り直す（新しい部屋か、観戦者として入る）
+    const now = Date.now();
+    if (
+      reason === "invalid" &&
+      now - lastAutoRejoin.current > DISCORD_AUTO_REJOIN_MS
+    ) {
+      lastAutoRejoin.current = now;
+      void discord.enter();
+      return;
+    }
+    discord.fail(DISCORD_END_NOTICES[reason]);
+  };
+
   const dev = isDevRoom(room);
-  const connection = useRoomConnection(dev ? null : room, (reason) =>
-    backToTop(END_NOTICES[reason]),
-  );
-  const roomState = dev ? DEV_STATE : connection.state;
+  const connection = useRoomConnection(dev ? null : room, {
+    onEnd: (reason) =>
+      IN_DISCORD ? endDiscord(reason) : backToTop(END_NOTICES[reason]),
+    onReaction: floating.add,
+    onError: (text) => setToast({ id: Date.now(), text }),
+  });
+  const roomState = dev ? { ...DEV_STATE, phase: devPhase } : connection.state;
+  // Discord のプロフィールに、進み具合と人数を出す（Rich Presence）
+  useDiscordPresence(discord.session, roomState);
+  // つながるまでは待機画面を出す（待機画面に「つないでいます…」が出る）
+  const phase = roomState?.phase ?? "lobby";
+
+  // 結果から「ルームに戻る」「もう一度」で新しいゲームになったら、前のゲームの写真（サーバーでも消した）を捨てる
+  useEffect(() => {
+    if (phase === "lobby" || phase === "posting") clearRoomPhotos();
+  }, [phase]);
+
+  // お知らせは、しばらくしたら消す
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), TOAST_MS);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
+  // リアクション: 1 秒に送れる数を超えた分は、サーバーに送らず、浮かべもしない（サーバーと同じ数で止める）。
+  // 自分の画面では、サーバーの返事を待たずにすぐ浮かべる（サーバーは押した人には送り返さない）
+  const reactionHistory = useRef<number[]>([]);
+  const react = (kind: ReactionKind) => {
+    const history = acceptReaction(reactionHistory.current, Date.now());
+    if (!history) return;
+    reactionHistory.current = history;
+    connection.send({ type: "reaction", kind });
+    floating.add(kind);
+  };
 
   const enter = (r: Room) => {
     saveSession(r);
     setRoom(r);
-    setPhase("lobby");
+    setDevPhase("lobby");
     setNotice("");
   };
   // 待機画面の「退出」。サーバーから参加者を消す（届かなくても、画面はトップに戻す）
@@ -52,20 +146,19 @@ export function App() {
     if (room && !dev) void leaveRoom(room).catch(() => {});
     backToTop();
   };
-  // 仮: フェーズはまだサーバーから受け取っていないので、主なボタンで自分の画面だけ次のフェーズに進める。
-  // フェーズをサーバーから受け取るようになったら（#40・#41）、置き換える
-  const next = () => setPhase(nextPhase);
+  // 開発用の仮の部屋では、サーバーにつながないので、主なボタンで自分の画面だけ次のフェーズに進める
+  const send = dev ? () => {} : connection.send;
 
   return (
     <div className="app">
-      {/* 開発用の画面は、開発サーバー（pnpm dev など）でだけ出す。デプロイした画面には出さない */}
-      {import.meta.env.DEV && (
+      {/* 開発用の画面は、開発サーバー（pnpm dev など）でだけ出す。デプロイした画面と Discord の中には出さない */}
+      {import.meta.env.DEV && !IN_DISCORD && (
         <DevPhaseSwitcher
           room={room}
           phase={phase}
           onChange={(r, p) => {
             setRoom(r);
-            setPhase(p);
+            setDevPhase(p);
           }}
         />
       )}
@@ -73,24 +166,56 @@ export function App() {
         <Header
           room={room}
           phase={phase}
-          leading={phase === "lobby" ? <ExitButton onExit={exit} /> : undefined}
+          // Discord では退出ボタンを出さない（抜けるときは Discord の操作で閉じる）。
+          // トップ画面がないので、待機画面の右上にヘルプを置く
+          leading={
+            phase === "lobby" && !IN_DISCORD ? (
+              <ExitButton onExit={exit} />
+            ) : undefined
+          }
+          trailing={
+            phase === "lobby" && IN_DISCORD ? <HeaderHelpButton /> : undefined
+          }
         />
       )}
-      <main className="app-main">
+      {/* 一度つながってから切れたとき。待機画面は参加者の数のところに出すので、ここには出さない */}
+      {room && !dev && roomState && !connection.connected && (
+        <p className="connection-banner" role="status">
+          <Unplug size={16} aria-hidden="true" />
+          サーバーとの接続が切れました。つなぎ直しています…
+        </p>
+      )}
+      {/* トップ画面は、PC で大きく見せたいので横に広げる */}
+      <main className={room ? "app-main" : "app-main wide"}>
         {room ? (
           <PhaseScreen
             room={room}
             roomState={roomState}
             connected={dev || connection.connected}
-            send={connection.send}
+            send={send}
             phase={phase}
-            onNext={next}
-            onFinish={() => backToTop()}
+            onReact={react}
+            onAddDiscordBot={() => {
+              if (discord.session) void openBotInstall(discord.session);
+            }}
+          />
+        ) : IN_DISCORD ? (
+          <DiscordGate
+            gate={discord.gate}
+            onRetry={() => void discord.enter()}
           />
         ) : (
           <Top onEnter={enter} notice={notice} />
         )}
       </main>
+      {phase === "reveal" && (
+        <ReactionLayer items={floating.items} onDone={floating.remove} />
+      )}
+      {toast && (
+        <p key={toast.id} className="toast" role="alert">
+          {toast.text}
+        </p>
+      )}
     </div>
   );
 }
@@ -101,8 +226,9 @@ type PhaseScreenProps = {
   connected: boolean;
   send: (message: ClientMessage) => void;
   phase: Phase;
-  onNext: () => void;
-  onFinish: () => void;
+  onReact: (kind: ReactionKind) => void;
+  /** Discord の部屋で、Bot（このアプリ）をサーバーに追加する Discord の画面を開く */
+  onAddDiscordBot: () => void;
 };
 
 /** いまのフェーズの画面 */
@@ -112,9 +238,17 @@ function PhaseScreen({
   connected,
   send,
   phase,
-  onNext,
-  onFinish,
+  onReact,
+  onAddDiscordBot,
 }: PhaseScreenProps) {
+  const mode = roomState?.mode ?? "casual";
+  // 観戦している人（Discord でゲームの途中に開いた人）は、ひっくり返しが始まるまで待つ
+  if (
+    roomState?.watching &&
+    (phase === "lobby" || phase === "posting" || phase === "commenting")
+  ) {
+    return <Watching roomState={roomState} />;
+  }
   switch (phase) {
     case "lobby":
       return (
@@ -122,22 +256,61 @@ function PhaseScreen({
           room={room}
           roomState={roomState}
           connected={connected}
-          onStart={onNext}
+          onStart={() => send({ type: "start" })}
           onRename={(name) => send({ type: "rename", name })}
           onTransferHost={(playerId) =>
             send({ type: "transferHost", playerId })
           }
           onKick={(playerId) => send({ type: "kick", playerId })}
           onSetMode={(mode) => send({ type: "setMode", mode })}
+          onSetPromptStyle={(style) => send({ type: "setPromptStyle", style })}
+          onSetCustomPrompt={(text) => send({ type: "setCustomPrompt", text })}
+          onSetChannelPost={(enabled) =>
+            send({ type: "setChannelPost", enabled })
+          }
+          onAddDiscordBot={onAddDiscordBot}
+          onCheckDiscordBot={() => send({ type: "checkDiscordBot" })}
         />
       );
     case "posting":
-      return <Posting onSubmit={onNext} />;
+      return (
+        <Posting
+          room={room}
+          roomState={roomState}
+          connected={connected}
+          // お題はサーバーが始めたときに決め、全員に同じものを送る。「なし」なら null で、出さない
+          prompt={roomState?.prompt ?? null}
+          send={send}
+        />
+      );
     case "commenting":
-      return <Commenting onNext={onNext} />;
+      return (
+        <Commenting
+          room={room}
+          roomState={roomState}
+          connected={connected}
+          question={MODE_INFO[mode].commentQuestion}
+          send={send}
+        />
+      );
     case "reveal":
-      return <Reveal onNext={onNext} />;
+      return (
+        <Reveal
+          room={room}
+          roomState={roomState}
+          connected={connected}
+          send={send}
+          onReact={onReact}
+        />
+      );
     case "result":
-      return <Result onFinish={onFinish} />;
+      return (
+        <Result
+          room={room}
+          roomState={roomState}
+          connected={connected}
+          send={send}
+        />
+      );
   }
 }
