@@ -23,15 +23,15 @@ import {
 } from "@repo/shared";
 import { cleanupTime, earliest, roomPhotoPrefix } from "./cleanup";
 import {
-  buildRevealMessage,
+  buildResultMessage,
   discordConfig,
   fetchBotInGuild,
   postChannelMessage,
+  type ResultPostPhoto,
 } from "./discord";
 import {
   commentingDeadline,
   hasTimeLimit,
-  isRevealComplete,
   nextRevealProgress,
   photosToComment,
   pickAvatar,
@@ -955,18 +955,11 @@ export class Room extends DurableObject<Env> {
         );
         if (next) {
           this.setRevealProgress(next);
-          // 写真を開き終えたら（本人のコメントとみんなのコメントを全部開いたら）、写真とコメントを VC のチャットに送る
-          // （Discord の部屋で、ホストがオンにしたとき）。まだ開いていないコメントを、チャットで先に見せないため。
-          // 開き終えた次は別の写真に進むので、1 枚につき 1 回だけ送る。送るのに時間がかかっても、ゲームは待たせない
-          if (
-            post &&
-            next.photoIndex === room.reveal.photoIndex &&
-            isRevealComplete(next, totalComments)
-          ) {
-            this.ctx.waitUntil(this.postRevealToChannel(room, post));
-          }
         } else {
           this.setPhase("result", null);
+          // 結果に進んだら、全部の写真とコメントを 1 つのメッセージにまとめて VC のチャットに送る
+          // （Discord の部屋で、ホストがオンにしたとき）。送るのに時間がかかっても、ゲームは待たせない
+          this.ctx.waitUntil(this.postResultToChannel(room));
         }
         break;
       }
@@ -1025,11 +1018,6 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * 本人のコメントをひっくり返した写真を、写真・撮った人・本人のコメント・みんなのコメントを 1 つの Embed にして、
-   * VC のチャットに送る。Discord の部屋で、投稿できる場所で、ホストがオンにしているときだけ。
-   * 送れなくても（Bot がサーバーにいない・権限がない など）、ゲームは止めずにログだけ残す
-   */
-  /**
    * Bot（このアプリ）がサーバーに入っているかを Discord に確かめ、変わっていたら全員に送る。
    * VC のチャットに送れる部屋で、待機中だけ確かめる。短い間に何度も呼ばれたら、確かめずに終わる。
    * 確かめられなかったとき（Discord の不調など）は、前の結果のままにする
@@ -1053,7 +1041,15 @@ export class Room extends DurableObject<Env> {
     this.broadcastState();
   }
 
-  private async postRevealToChannel(room: RoomInfo, post: PostRow) {
+  /**
+   * 結果（result）に進んだときに、全部の写真を VC のチャットに送る。写真ごとに、写真・撮った人・本人のコメント・
+   * みんなのコメントを 1 つの Embed にし、ひっくり返した順に並べて、1 つのメッセージにまとめる。
+   * 写真ごとに送ると、ひっくり返しのあいだに通知が何度も届いてうるさいため。
+   * 結果まで待つので、まだ開いていないコメントを、チャットで先に見せることもない。
+   * Discord の部屋で、投稿できる場所で、ホストがオンにしているときだけ。
+   * 送れなくても（Bot がサーバーにいない・権限がない など）、ゲームは止めずにログだけ残す
+   */
+  private async postResultToChannel(room: RoomInfo) {
     const discord = room.discord;
     if (!discord?.canPost || !discord.postToChannel) return;
     // Bot がサーバーにいないと分かっているときは送らない（送っても失敗する）
@@ -1061,38 +1057,56 @@ export class Room extends DurableObject<Env> {
     const config = discordConfig(this.env);
     if (!config) return;
     // await の前に、送る中身を SQLite から読んでおく（待っているあいだに次のゲームになって消えても困らないように）
-    const photoKey = this.ctx.storage.sql
-      .exec<{ photo_key: string }>(
-        "SELECT photo_key FROM posts WHERE id = ?",
-        post.id,
-      )
-      .toArray()[0]?.photo_key;
-    if (!photoKey) return;
+    const photoKeys = new Map(
+      this.ctx.storage.sql
+        .exec<{ id: string; photo_key: string }>(
+          "SELECT id, photo_key FROM posts",
+        )
+        .toArray()
+        .map((r) => [r.id, r.photo_key]),
+    );
     const players = this.readPlayers();
     const playerOf = (id: PlayerId) => players.find((p) => p.id === id);
-    const author = playerOf(post.authorId);
-    const message = buildRevealMessage({
-      author: {
-        name: author?.name ?? "？",
-        avatarUrl: author?.avatarUrl ?? null,
+    const comments = this.readComments();
+    const photos = this.readGamePosts().map((post) => ({
+      photoKey: photoKeys.get(post.id),
+      photo: {
+        author: {
+          name: playerOf(post.authorId)?.name ?? "？",
+          avatarUrl: playerOf(post.authorId)?.avatarUrl ?? null,
+        },
+        reason: post.reason,
+        comments: comments
+          .filter((c) => c.postId === post.id)
+          .map((c) => ({
+            authorName: playerOf(c.authorId)?.name ?? "？",
+            text: c.text,
+            pointed: c.point !== null,
+          })),
       },
-      reason: post.reason,
-      comments: this.readComments()
-        .filter((c) => c.postId === post.id)
-        .map((c) => ({
-          authorName: playerOf(c.authorId)?.name ?? "？",
-          text: c.text,
-          pointed: c.point !== null,
-        })),
-      prompt: room.prompt,
-    });
+    }));
     try {
-      const object = await this.env.PHOTOS.get(photoKey);
-      if (!object) return;
-      await postChannelMessage(config, discord.channelId, message.payload, {
-        bytes: await object.arrayBuffer(),
-        filename: message.filename,
-      });
+      // 写真を R2 から読む。読めなかった写真（もう消えたものなど）は送らない
+      const loaded: { photo: ResultPostPhoto; bytes: ArrayBuffer }[] = [];
+      for (const { photoKey, photo } of photos) {
+        if (!photoKey) continue;
+        const object = await this.env.PHOTOS.get(photoKey);
+        if (object) loaded.push({ photo, bytes: await object.arrayBuffer() });
+      }
+      if (loaded.length === 0) return;
+      const message = buildResultMessage(
+        loaded.map((l) => l.photo),
+        room.prompt,
+      );
+      await postChannelMessage(
+        config,
+        discord.channelId,
+        message.payload,
+        loaded.map((l, i) => ({
+          bytes: l.bytes,
+          filename: message.filenames[i] ?? "",
+        })),
+      );
     } catch (e) {
       console.error("VC のチャットに送れませんでした", e);
     }

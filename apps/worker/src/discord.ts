@@ -199,7 +199,8 @@ export async function fetchBotInGuild(
 }
 
 /**
- * Bot としてチャンネルにメッセージを送る（写真を 1 枚付ける）。
+ * Bot としてチャンネルにメッセージを送る（写真を添付する）。
+ * 写真は、payload の attachments と同じ順に並べる（files[0], files[1] … が attachments の id 0, 1 … になる）。
  * VC のチャットには、VC のチャンネル ID に送る。Bot がそのサーバーに入っていて、
  * 「チャンネルを見る」「メッセージを送信」「埋め込みリンク」「ファイルを添付」を持っている必要がある
  */
@@ -207,15 +208,17 @@ export async function postChannelMessage(
   config: DiscordConfig,
   channelId: string,
   payload: DiscordMessagePayload,
-  photo: { bytes: ArrayBuffer; filename: string },
+  photos: readonly { bytes: ArrayBuffer; filename: string }[],
 ): Promise<void> {
   const form = new FormData();
   form.append("payload_json", JSON.stringify(payload));
-  form.append(
-    "files[0]",
-    new Blob([photo.bytes], { type: "image/jpeg" }),
-    photo.filename,
-  );
+  photos.forEach((photo, i) => {
+    form.append(
+      `files[${i}]`,
+      new Blob([photo.bytes], { type: "image/jpeg" }),
+      photo.filename,
+    );
+  });
   const res = await fetch(`${DISCORD_API}/channels/${channelId}/messages`, {
     method: "POST",
     headers: {
@@ -304,8 +307,8 @@ export type DiscordMessagePayload = {
 /** Embed の左の線の色（アプリの主な色のオレンジ） */
 const EMBED_COLOR = 0xf98f1f;
 
-/** 写真の添付ファイルの名前。Embed の画像は attachment:// でこれを指す */
-const PHOTO_FILENAME = "photo.jpg";
+/** 写真の添付ファイルの名前（1 枚目は photo-1.jpg）。Embed の画像は attachment:// でこれを指す */
+const photoFilename = (index: number) => `photo-${index + 1}.jpg`;
 
 /**
  * Discord の書式（太字・引用・リンクなど）として読まれる文字の前に \ を付け、書いたとおりに出す。
@@ -315,57 +318,58 @@ export function escapeMarkdown(text: string): string {
   return text.replace(/[\\*_~`|>#[\]()<:@-]/g, "\\$&");
 }
 
-export type RevealPostInput = {
+/** VC のチャットに送る写真 1 枚ぶん */
+export type ResultPostPhoto = {
   /** 撮った人 */
   author: { name: string; avatarUrl: string | null };
   /** 本人のコメント */
   reason: string;
   /** みんなのコメント（開いた順） */
   comments: { authorName: string; text: string; pointed: boolean }[];
-  /** ゲームのお題。出さないときは null */
-  prompt: string | null;
 };
 
 /**
- * 本人のコメントをひっくり返したときに、VC のチャットに送るメッセージ。
- * 写真・撮った人・本人のコメント・みんなのコメント（書いた人の名前付き）を、1 つの Embed にまとめる。
- * 写真は photo.jpg として添付し、Embed の画像にする
+ * 結果（result）に進んだときに、VC のチャットに送るメッセージ。
+ * 写真ごとに、写真・撮った人・本人のコメント・みんなのコメント（書いた人の名前付き）・お題を 1 つの Embed にし、
+ * ひっくり返した順に並べて、1 つのメッセージにまとめる（チャットの通知が 1 回で済むように）。
+ * 写真は photo-1.jpg, photo-2.jpg … として添付し、それぞれの Embed の画像にする。
+ * 1 部屋は最大 6 人なので、Embed は 6 個まで（Discord の上限は、1 つのメッセージに 10 個）
  */
-export function buildRevealMessage(input: RevealPostInput): {
+export function buildResultMessage(
+  photos: readonly ResultPostPhoto[],
+  /** ゲームのお題。出さないときは null */
+  prompt: string | null,
+): {
   payload: DiscordMessagePayload;
-  filename: string;
+  /** 写真の添付ファイルの名前。photos と同じ順 */
+  filenames: string[];
 } {
-  const fields = [
-    { name: "本人のコメント", value: escapeMarkdown(input.reason) },
-    ...(input.comments.length === 0
-      ? [{ name: "みんなのコメント", value: "コメントはありませんでした" }]
-      : input.comments.map((c) => ({
-          name: c.pointed ? `${c.authorName}（写真の一部分）` : c.authorName,
-          value: escapeMarkdown(c.text),
-        }))),
-  ];
+  const filenames = photos.map((_, i) => photoFilename(i));
+  const embeds = photos.map((photo, i) => ({
+    color: EMBED_COLOR,
+    author: {
+      name: `${photo.author.name}さんの写真`,
+      ...(photo.author.avatarUrl ? { icon_url: photo.author.avatarUrl } : {}),
+    },
+    fields: [
+      { name: "本人のコメント", value: escapeMarkdown(photo.reason) },
+      ...(photo.comments.length === 0
+        ? [{ name: "みんなのコメント", value: "コメントはありませんでした" }]
+        : photo.comments.map((c) => ({
+            name: c.pointed ? `${c.authorName}（写真の一部分）` : c.authorName,
+            value: escapeMarkdown(c.text),
+          }))),
+    ],
+    image: { url: `attachment://${filenames[i]}` },
+    footer: {
+      text: prompt ? `ミカタ！ ・ お題: ${prompt}` : "ミカタ！",
+    },
+  }));
   return {
-    filename: PHOTO_FILENAME,
+    filenames,
     payload: {
-      embeds: [
-        {
-          color: EMBED_COLOR,
-          author: {
-            name: `${input.author.name}さんの写真`,
-            ...(input.author.avatarUrl
-              ? { icon_url: input.author.avatarUrl }
-              : {}),
-          },
-          fields,
-          image: { url: `attachment://${PHOTO_FILENAME}` },
-          footer: {
-            text: input.prompt
-              ? `ミカタ！ ・ お題: ${input.prompt}`
-              : "ミカタ！",
-          },
-        },
-      ],
-      attachments: [{ id: 0, filename: PHOTO_FILENAME }],
+      embeds,
+      attachments: filenames.map((filename, id) => ({ id, filename })),
       allowed_mentions: { parse: [] },
     },
   };
