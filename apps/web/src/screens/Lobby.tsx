@@ -1,5 +1,6 @@
 import {
   CustomPromptSchema,
+  DEFAULT_PROMPT_STYLE,
   type Mode,
   type Player,
   type PlayerId,
@@ -22,6 +23,7 @@ import {
   UserX,
 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import recommendBubble from "../assets/recommend-bubble.svg";
 import { Avatar } from "../avatar/Avatar";
 import { isOverLimit } from "../form/LimitedTextarea";
 import { NameField } from "../form/NameField";
@@ -224,6 +226,7 @@ export function Lobby({
           <p className="mode-description">{info.description}</p>
           <PromptStyleField
             style={promptStyle}
+            recommended={DEFAULT_PROMPT_STYLE[mode]}
             isHost={isHost}
             text={customPrompt.text}
             onChangeStyle={onSetPromptStyle}
@@ -301,6 +304,8 @@ export function Lobby({
 
 type PromptStyleFieldProps = {
   style: PromptStyle;
+  /** いまのモードのはじめの出し方。このボタンの上に「オススメ！」の吹き出しを出す（ホストがほかを選んでも動かさない） */
+  recommended: PromptStyle;
   isHost: boolean;
   /** ホストが書いているお題（手元の文） */
   text: string;
@@ -315,6 +320,7 @@ type PromptStyleFieldProps = {
  */
 function PromptStyleField({
   style,
+  recommended,
   isHost,
   text,
   onChangeStyle,
@@ -333,15 +339,29 @@ function PromptStyleField({
           disabled={!isHost}
         >
           {PromptStyleSchema.options.map((s) => (
-            <label key={s}>
-              <input
-                type="radio"
-                name="prompt-style"
-                checked={style === s}
-                onChange={() => onChangeStyle(s)}
-              />
-              {PROMPT_STYLE_LABEL[s]}
-            </label>
+            // 吹き出しは label のとなりに置く（選んでいるボタンにマウスを乗せたときの filter が、吹き出しにかからないように）
+            <span key={s} className="segmented-item">
+              <label>
+                <input
+                  type="radio"
+                  name="prompt-style"
+                  checked={style === s}
+                  onChange={() => onChangeStyle(s)}
+                />
+                {PROMPT_STYLE_LABEL[s]}
+                {/* 吹き出しは読み上げないので、どれがオススメかは文で伝える */}
+                {s === recommended && (
+                  <span className="visually-hidden">（オススメ）</span>
+                )}
+              </label>
+              {s === recommended && (
+                // モードが変わって別のボタンに移ると作り直されるので、そのたびにふわっと出る
+                <span className="recommend-bubble appear" aria-hidden="true">
+                  <img src={recommendBubble} alt="" />
+                  <span className="recommend-bubble-text">オススメ！</span>
+                </span>
+              )}
+            </span>
           ))}
         </fieldset>
       </div>
