@@ -109,7 +109,9 @@ export function Result({ room, roomState, connected, send }: Props) {
                 {photo.reason}
               </p>
               {photo.comments.length === 0 ? (
-                <p className="hint">コメントはありませんでした。</p>
+                <p className="hint result-no-comments">
+                  コメントはありませんでした。
+                </p>
               ) : (
                 <ul className="comments">
                   {photo.comments.map((c) => (

@@ -52,8 +52,10 @@
   /* 表と裏を同じ場所に重ね、高い方に合わせる */
   grid-area: 1 / 1;
   min-height: 76px;
-  padding: 12px 16px;
-  border-radius: var(--radius);
+  /* 上と左の余白をそろえる（左のアバターまでの距離が同じになる） */
+  padding: 12px;
+  /* 下に並ぶコメントのカード（.comment）と同じ角丸にする */
+  border-radius: var(--radius-inner);
   display: flex;
   align-items: flex-start;
   gap: 12px;

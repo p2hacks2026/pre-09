@@ -8,7 +8,7 @@
   height: 38dvh;
   /* 高さを変えるときは動かさない。ゆっくり縮めると、縮むあいだだけ中身があふれ、スクロールバーが一瞬出るため */
   background: var(--photo-bg);
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   display: flex;
   align-items: center;
   justify-content: center;

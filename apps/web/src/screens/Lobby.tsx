@@ -153,10 +153,10 @@ export function Lobby({
           )
         ) : (
           <section className="card lobby-room">
-            <div className="hint">ルーム ID</div>
+            <div className="hint room-code-label">ルーム ID</div>
             {/* 口で伝えるためのもの。コピーボタンや共有ボタンは作らない（CLAUDE.md の判断の基準） */}
             <div className="room-code">{formatRoomId(room.roomId)}</div>
-            <p className="hint">
+            <p className="hint room-code-note">
               {isHost
                 ? "このルーム ID を、一緒に遊ぶ人に口で伝えてください。"
                 : "まだ来ていない人には、このルーム ID を口で伝えてください。"}

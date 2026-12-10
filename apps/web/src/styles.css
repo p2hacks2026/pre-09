@@ -28,7 +28,22 @@
   --teal-soft: #e3f1f3;
   --error: #a63211;
   --photo-bg: #ebe7df;
-  --radius: 14px;
+  /* 枠の中に置く角丸のもの（写真・入力欄・コメントのカードなど）の角丸 */
+  --radius-inner: 6px;
+  /*
+   * 枠（.card など）の角丸。中に角丸のものを置くときは「外側の角丸 = 内側の角丸 + 間の余白」にすると、
+   * 角の線が平行にそろって見える。.card の内側の余白は 12px なので、--radius-inner に 12px を足す。
+   * 余白の違う枠（ポップアップ・ヘルプの吹き出し）は、その枠の CSS で同じように足す
+   */
+  --radius: calc(var(--radius-inner) + 12px);
+  /*
+   * 字の上と下の空きを詰める量（行の高さが 1.55 の文に使う）。
+   * Zen Maru Gothic は字の上に 0.27em ほどの空きがあり、行の高さ 1.55 で上下に 0.075em ずつ足されるので、
+   * 1 行目の字は行の上の端から約 0.34em、最後の行の字は行の下の端から約 0.2em 離れる。
+   * 枠の一番上・一番下に置く文はこのぶんを詰めて、上下の余白を左右の余白とそろえる
+   */
+  --trim-top: -0.3em;
+  --trim-bottom: -0.2em;
   /* 画面の幅の上限と、左右の余白。PC の幅では下の @media で広げる */
   --app-max: 1280px;
   --side: 12px;
@@ -202,9 +217,10 @@ h1 {
   padding: 12px;
 }
 
+/* 枠の一番上に置く見出し。字の上の空きを詰めて、枠の上の余白を左の余白とそろえる */
 .card-title {
   font-size: 15px;
-  margin: 0 0 8px;
+  margin: var(--trim-top) 0 8px;
 }
 
 .field-label {
@@ -218,7 +234,7 @@ input[type="text"],
 textarea {
   width: 100%;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: var(--surface);
   padding: 10px 12px;
 }
@@ -324,7 +340,7 @@ button:focus-visible {
 .placeholder {
   margin: 0;
   border: 1px dashed var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   padding: 16px;
   text-align: center;
   color: var(--muted);

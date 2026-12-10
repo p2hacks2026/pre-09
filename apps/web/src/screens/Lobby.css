@@ -54,6 +54,15 @@
   text-align: center;
 }
 
+/* 一番上と一番下の文は、字の上と下の空きを詰めて、上下の余白をそろえる */
+.lobby-room .room-code-label {
+  margin-top: var(--trim-top);
+}
+
+.lobby-room .room-code-note {
+  margin-bottom: var(--trim-bottom);
+}
+
 /* 口で伝えるので、離れていても読めるくらい大きく出す */
 .room-code {
   font-size: 40px;
@@ -298,6 +307,8 @@
 .member-action {
   flex: none;
   margin-left: auto;
+  /* アイコンはボタンの端から 8px 内側にあるので、そのぶん右に出して、アイコンの右端を枠の余白の位置（左のアバターと同じ）にそろえる */
+  margin-right: -8px;
   width: 32px;
   height: 32px;
   display: grid;
@@ -317,7 +328,7 @@
 }
 
 .lobby-discord .card-title {
-  margin: 0;
+  margin-bottom: 0;
 }
 
 .lobby-discord .hint {

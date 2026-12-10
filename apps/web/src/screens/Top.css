@@ -55,7 +55,7 @@
   min-height: 52px;
   gap: 0.5em;
   padding: 0 1em;
-  border-radius: var(--radius);
+  border-radius: 14px;
   font-size: 18px;
   white-space: nowrap;
 }

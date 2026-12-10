@@ -67,7 +67,8 @@
   gap: 4px;
   min-width: 200px;
   padding: 8px;
-  border-radius: var(--radius);
+  /* 外側の角丸 = 中の項目の角丸 + 内側の余白（8px） */
+  border-radius: calc(var(--radius-inner) + 8px);
   background: var(--surface);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.2);
 }
@@ -90,7 +91,7 @@
   min-height: 48px;
   padding: 8px 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: transparent;
   color: var(--ink);
   font-size: 17px;
@@ -126,7 +127,7 @@
   overflow: auto;
   margin: 0;
   padding: 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: var(--bg);
   /* 英語のライセンス文は等幅で読むことが多いので、端末に入っている等幅フォントで出す（外部から読み込まない） */
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
