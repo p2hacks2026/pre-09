@@ -1807,17 +1807,36 @@ button:focus-visible {
 }
 
 /* ひっくり返し: PC・横向きのタブレットでは、写真を左、本人のコメントとみんなのコメントを右に並べる。
-   写真は大きいまま変えず、右には開いたコメントを全部並べる */
+   写真は大きいまま変えず、右には開いたコメントを全部並べる。
+   右の一番上（本人のコメントのカード）の上端を写真の上端にそろえるため、写真の上の行（何枚目か）は 1 行目に、
+   写真と右の欄は 2 行目に置く（.reveal-main の中身を、そのまま .reveal のグリッドに並べる） */
 @media (min-width: 900px) and (orientation: landscape) {
   .reveal {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: 24px;
+    grid-template-rows: auto auto;
+    gap: 12px 24px;
     align-items: start;
   }
 
+  .reveal-main {
+    display: contents;
+  }
+
+  .reveal-head {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
   .reveal-main > .room-photo {
+    grid-column: 1;
+    grid-row: 2;
     height: 62dvh;
+  }
+
+  .reveal-side {
+    grid-column: 2;
+    grid-row: 2;
   }
 
   .reveal-comments > .past {
