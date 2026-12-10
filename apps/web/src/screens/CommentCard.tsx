@@ -1,5 +1,6 @@
 import { Search } from "lucide-react";
 import { Avatar } from "../avatar/Avatar";
+import "./CommentCard.css";
 
 type Props = {
   /** 書いた人の名前 */

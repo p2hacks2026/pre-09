@@ -1,5 +1,6 @@
 import { Timer } from "lucide-react";
 import { useEffect, useState } from "react";
+import "./Countdown.css";
 
 type Props = {
   /** 締め切りの時刻（UNIX 時間のミリ秒）。制限時間がなければ（アイデアハック）null */

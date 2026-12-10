@@ -1,12 +1,13 @@
 // フォント: Zen Maru Gothic（OFL）。Fontsource で入れ、外部 CDN は使わない。
-// 使う太さだけ読み込む（styles.css の font-weight と合わせる）
+// 使う太さだけ読み込む（CSS の font-weight と合わせる）
 import "@fontsource/zen-maru-gothic/400.css";
 import "@fontsource/zen-maru-gothic/700.css";
 import "@fontsource/zen-maru-gothic/900.css";
+// 全画面で使う見た目。部品ごとの CSS（部品の .tsx で読み込む）より先に読み込み、部品の CSS で上書きできるようにする
+import "./styles.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import "./styles.css";
 
 const root = document.getElementById("root");
 if (!root) {

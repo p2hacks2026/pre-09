@@ -5,6 +5,7 @@ import { Magnifier } from "../photo/Magnifier";
 import { RoomPhoto } from "../photo/RoomPhoto";
 import type { Room } from "../room";
 import { CommentCard } from "./CommentCard";
+import "./Result.css";
 
 type Props = {
   room: Room;

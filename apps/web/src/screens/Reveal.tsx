@@ -15,6 +15,7 @@ import { RoomPhoto } from "../photo/RoomPhoto";
 import { ReactionBar } from "../reaction/Reactions";
 import type { Room } from "../room";
 import { CommentCard } from "./CommentCard";
+import "./Reveal.css";
 
 type Props = {
   room: Room;
@@ -235,7 +236,7 @@ type ReasonCardProps = {
 };
 
 /**
- * 撮った理由（本人のコメント）のカード。ほかの人のコメントと同じく、左にアバターを置く（大きさは styles.css の .reason-avatar）。
+ * 撮った理由（本人のコメント）のカード。ほかの人のコメントと同じく、左にアバターを置く（大きさは Reveal.css の .reason-avatar）。
  * ひっくり返す前は、撮った人を隠したまま、人の形のアイコンと「本人のコメントは…？」を出す。
  * 文は、アイコンを除いた残りの幅の真ん中に置く（枠の幅の真ん中ではない）。
  * ひっくり返すと、ゆっくり回って裏の撮った人のアバター・名前・理由が出る

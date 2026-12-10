@@ -1,6 +1,8 @@
 import { LogOut } from "lucide-react";
 import { useRef } from "react";
 import { useBackdropClose } from "./useBackdropClose";
+import "./Modal.css";
+import "./ExitButton.css";
 
 type Props = {
   onExit: () => void;

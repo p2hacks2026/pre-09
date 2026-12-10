@@ -1,0 +1,363 @@
+/* 待機画面（ルーム ID・モード・お題の出し方・参加者・Discord 設定） */
+
+/* 待機画面の「はじめる」。ほかの下のボタンより少し大きくし、下にも余白を空ける */
+.screen-actions .start-button {
+  min-height: 56px;
+  margin-bottom: 12px;
+  font-size: 18px;
+}
+
+@media (min-width: 760px) {
+  .screen-actions .start-button {
+    min-width: 280px;
+    margin-bottom: 24px;
+  }
+}
+
+/* スマホ・縦向きのタブレットでは縦に並べる（ルーム ID → モード → 参加者） */
+.lobby {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+}
+
+/* PC・横向きのタブレットでは左右 6:4 に分ける */
+@media (min-width: 900px) and (orientation: landscape) {
+  .lobby {
+    grid-template-columns: 3fr 2fr;
+    /* 右の参加者の枠のほうが高いので、左はルーム ID の行を中身の高さにして、モードをすぐ下に置く */
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "room members" "mode members";
+  }
+
+  /* Discord の部屋で、上の枠（ルーム ID・VC のチャットに送るか）を出さないとき。空の行のすき間を残さない */
+
+  .lobby.no-room {
+    grid-template-rows: auto;
+    grid-template-areas: "mode members";
+  }
+
+  .lobby-room {
+    grid-area: room;
+  }
+
+  .lobby-mode {
+    grid-area: mode;
+  }
+
+  .lobby-members {
+    grid-area: members;
+  }
+}
+
+.lobby-room {
+  text-align: center;
+}
+
+/* 口で伝えるので、離れていても読めるくらい大きく出す */
+.room-code {
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  /* letter-spacing は最後の文字の後ろにも空きを足すので、そのままだと左に寄る。同じ幅を左にも足して真ん中にそろえる */
+  padding-left: 0.12em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.mode-switch {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.icon-button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.mode-name {
+  text-align: center;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+/* 説明の長さが変わっても、枠の高さは変えない（2 行ぶんに固定する） */
+.mode-description {
+  height: calc(1.55em * 2);
+  overflow: hidden;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* お題の出し方。モードの説明の下に、点線で区切って出す */
+.lobby-prompt {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+/* 「お題」と切り替えを 1 行に並べる。狭いときは折り返す。
+   切り替えの上に「オススメ！」の吹き出し（高さ 26px）を出すので、その場所を上にあけておく。
+   吹き出しの上の端は、切り替えの上の端から 23px 上（label が枠の線と内側の余白で 3px 下にあるため）。
+   点線の下の 10px（.lobby-prompt の padding-top）とこの 17px で、吹き出しと点線のあいだを 4px あける。
+   どのボタンがオススメでも、ホストかどうかでも、同じ高さになる。
+   折り返したときは、吹き出しが「お題」にかからないよう、行の間を 26px あける（row-gap は折り返したときだけ効く） */
+.lobby-prompt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 26px 8px;
+  padding-top: 17px;
+}
+
+.lobby-prompt-head .segmented-item {
+  position: relative;
+  display: flex;
+}
+
+/* 「オススメ！」の吹き出し。しっぽの先をボタンの上の端に付ける。
+   3 つのボタンからはみ出さないよう、左のボタンでは左の端、右のボタンでは右の端にそろえる */
+.recommend-bubble {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  /* transform は .appear のアニメーションが使うので、位置は translate でずらす */
+  translate: -50% 0;
+  z-index: 1;
+  width: 68px;
+  height: 26px;
+  pointer-events: none;
+}
+
+.segmented-item:first-child .recommend-bubble {
+  left: 0;
+  translate: none;
+}
+
+.segmented-item:last-child .recommend-bubble {
+  left: auto;
+  right: 0;
+  translate: none;
+}
+
+/* 絵は src/assets/recommend-bubble.svg（仮の絵。手描きの絵に差し替えるときは、同じ 68:26 の縦横比で、下の 6 をしっぽにする） */
+.recommend-bubble img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 文字は絵の本体（上の 20px）の真ん中に重ねる */
+.recommend-bubble-text {
+  position: absolute;
+  inset: 0 0 6px;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.lobby-prompt-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* 出し方が変わっても、高さを変えない（入力欄の高さにそろえる） */
+.lobby-prompt-body {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lobby-prompt-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* ホストが書くお題の入力欄。文字数は入力欄の右端の中に出す */
+.prompt-input {
+  position: relative;
+  width: 100%;
+}
+
+.prompt-input input[type="text"] {
+  height: 44px;
+  padding-right: 64px;
+}
+
+.prompt-input .char-count {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  margin: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.count {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* 最大の人数ぶんの枠を、点線で区切って出す。スマホでは 2 列にして縦に収める */
+.members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 12px;
+}
+
+.member {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 14px;
+}
+
+.member.empty {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* 空いている枠の人のアイコン。参加済みの人の頭文字の丸（.avatar）と同じ大きさ */
+.member-empty-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+@media (min-width: 900px) and (orientation: landscape) {
+  .members {
+    grid-template-columns: 1fr;
+  }
+
+  .member {
+    height: 52px;
+  }
+}
+
+/*
+ * スマホの幅（参加者を 2 列に並べると 1 列が狭い）では、名前が隠れないように、
+ * バッジはアイコンだけにし（文字は読み上げ用に残す）、「あなた」は名前を太字にして表す
+ */
+@media (max-width: 559px) {
+  .badge-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .me-badge {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .member.me .member-name {
+    font-weight: 900;
+  }
+}
+
+/* 参加者の行の右端に置くボタン（名前の変更・ホストの「…」）。名前のすぐ右ではなく、枠の右端に寄せる */
+.member-action {
+  flex: none;
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* Discord 設定。待機画面の、Web 版ではルーム ID を出す場所に置く */
+.lobby-discord {
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+
+.lobby-discord .card-title {
+  margin: 0;
+}
+
+.lobby-discord .hint {
+  margin: 0;
+}
+
+/* 設定の名前と、右端のトグルを 1 行に並べる */
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setting-label {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Bot（アプリ）がサーバーに入っているとき。終わったことなので青緑 */
+.bot-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.bot-status-icon {
+  flex: none;
+}
+
+.bot-add {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.bot-add .btn {
+  gap: 6px;
+}

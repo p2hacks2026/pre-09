@@ -4,6 +4,7 @@ import {
   PROMPT_MAX_LENGTH,
   REASON_MAX_LENGTH,
 } from "@repo/shared";
+import "./PrivacyPolicy.css";
 
 // プライバシーポリシーの本文。ヘルプ（HelpMenu）の「プライバシーポリシー」から、大きなポップアップで出す。
 // 集める情報・見える人・消す時期を変えたら、ここも直す（ルートの CLAUDE.md の「作業のルール」）

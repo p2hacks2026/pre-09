@@ -1,0 +1,127 @@
+/* トップ画面 */
+
+.top {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  /* 下は、右下の「？」ボタンとボタンが重ならないように空ける */
+  padding: 16px 0 80px;
+}
+
+/* キャラクター（画像は src/assets/character.webp。縦横比 約 7:10）。
+   スマホで 1 画面に収まるよう、画面の高さに合わせて小さくする */
+.top-character {
+  display: block;
+  width: auto;
+  height: min(30dvh, 360px);
+}
+
+/* ロゴとボタン */
+.top-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  width: 100%;
+}
+
+/* ロゴ（画像は src/assets/logo.webp。縦横比 5:2） */
+.brand-title {
+  width: min(100%, 400px);
+  margin: 0;
+  line-height: 0;
+}
+
+.brand-title img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ボタン 2 つを縦に並べる */
+.top-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 300px;
+}
+
+.top-button {
+  width: 100%;
+  min-height: 52px;
+  gap: 0.5em;
+  padding: 0 1em;
+  border-radius: var(--radius);
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.top-button-icon {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+/* PC・横向きのタブレットでは、左にキャラクター、右にロゴとボタンを並べる。
+   大きな画面でも小さく見えないよう、画面の幅と高さに合わせて大きくする */
+@media (min-width: 720px) and (orientation: landscape) {
+  /* 大きさは、トップ画面の枠の幅（cqi）と画面の高さ（dvh）から決める。
+     キャラクター 約 32% ＋ すき間 5% ＋ ロゴとボタン 46.5% にして、左右に 1 割弱ずつ余白を残す */
+
+  .top {
+    container-type: inline-size;
+    flex-direction: row;
+    gap: 5cqi;
+    padding: 16px 0;
+  }
+
+  /* 縦横比 約 7:10 なので、高さ 46cqi で幅が 32cqi になる。
+     上下にも 1 割ほど余白を残すよう、高さは画面の 72% まで */
+
+  .top-character {
+    height: min(72dvh, 46cqi);
+  }
+
+  .top-main {
+    flex: none;
+    width: 46.5cqi;
+    gap: 10dvh;
+  }
+
+  .brand-title {
+    width: 100%;
+  }
+
+  .top-menu {
+    width: 60%;
+    max-width: none;
+    gap: 4dvh;
+    /* ボタンの文字の大きさを、ボタンの幅に合わせて決める（cqi） */
+    container-type: inline-size;
+  }
+
+  .top-button {
+    min-height: max(52px, 10dvh);
+    gap: 0.7em;
+    padding: 0 0.9em;
+    border-radius: 0.45em;
+    /* 左右の余白 1.8 ＋ アイコン 1 ＋ すき間 0.7 ＋「ルームを作成」6 ＝ 文字 9.5 個分が、ボタンの幅からはみ出さない大きさにする */
+    font-size: clamp(18px, min(8.5cqi, 4dvh), 44px);
+  }
+
+  .top-button-icon {
+    width: 1em;
+    height: 1em;
+  }
+}
+
+.room-id-input[type="text"] {
+  font-size: 26px;
+  letter-spacing: 0.3em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

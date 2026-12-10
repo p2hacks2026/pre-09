@@ -7,6 +7,7 @@ import a04 from "../assets/avatars/04.webp";
 import a05 from "../assets/avatars/05.webp";
 import a06 from "../assets/avatars/06.webp";
 import { discordCdnUrl } from "../discord";
+import "./Avatar.css";
 
 // 参加者のアバターのイラスト。番号はサーバーが参加したときに選ぶ（同じ部屋の中では重ならない）。
 // 元の絵（2048px の PNG）を、絵のまわりで正方形に切り抜き、128px の WebP にしたもの

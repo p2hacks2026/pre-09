@@ -1,0 +1,17 @@
+/* 参加者のアバター */
+
+/* 参加者のアバター（src/avatar/Avatar.tsx。まわりが透明なイラスト） */
+.avatar {
+  flex: none;
+  display: block;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  user-select: none;
+}
+
+/* Discord のアイコン（写真）は丸く切り、枠いっぱいに出す。イラストのアバターはまわりが透明なので contain のまま */
+.avatar.avatar-icon {
+  border-radius: 50%;
+  object-fit: cover;
+}

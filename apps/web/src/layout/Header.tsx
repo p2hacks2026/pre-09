@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import logo from "../assets/logo.webp";
 import { PHASE_LABELS, PHASES } from "../phases";
 import { formatRoomId, isDiscordRoom, type Room } from "../room";
+import "./Header.css";
 
 type Props = {
   room: Room;

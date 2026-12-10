@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { useBackdropClose } from "./useBackdropClose";
+import "./Modal.css";
 
 type Props = {
   open: boolean;
