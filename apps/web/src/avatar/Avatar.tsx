@@ -17,6 +17,11 @@ if (AVATARS.length !== AVATAR_COUNT) {
   console.warn("アバターのイラストの数が AVATAR_COUNT と合っていません");
 }
 
+/** アバターのイラストの URL（画像に描くときに使う） */
+export function avatarArt(index: number): string {
+  return AVATARS[index] ?? (AVATARS[0] as string);
+}
+
 type Props = {
   /** アバターの番号（Player の avatar） */
   index: number;
@@ -40,7 +45,7 @@ export function Avatar({ index, url, size = 28, className }: Props) {
     .join(" ");
   return (
     <img
-      src={icon ?? AVATARS[index] ?? AVATARS[0]}
+      src={icon ?? avatarArt(index)}
       alt=""
       aria-hidden="true"
       width={size}
