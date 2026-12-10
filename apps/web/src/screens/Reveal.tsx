@@ -1,5 +1,6 @@
 import type {
   ClientMessage,
+  CommentId,
   Photo,
   PlayerId,
   ReactionKind,
@@ -12,6 +13,7 @@ import { Avatar } from "../avatar/Avatar";
 import { Screen } from "../layout/Screen";
 import { Magnifier } from "../photo/Magnifier";
 import { RoomPhoto } from "../photo/RoomPhoto";
+import { useHiddenMagnifiers } from "../photo/useHiddenMagnifiers";
 import { ReactionBar } from "../reaction/Reactions";
 import type { Room } from "../room";
 import { CommentCard } from "./CommentCard";
@@ -46,6 +48,8 @@ function actionLabel(cursor: RevealCursor, lastPhoto: boolean): string {
 export function Reveal({ room, roomState, connected, send, onReact }: Props) {
   // 押したときの step。サーバーから次の状態が届くまで、ボタンを押せないようにする
   const [pressedStep, setPressedStep] = useState<number | null>(null);
+  // コメントのカードのボタンで隠した虫眼鏡
+  const { hidden, toggle } = useHiddenMagnifiers();
   const cursor = roomState?.reveal ?? null;
   const photos = roomState?.photos ?? [];
   const photo = cursor ? photos[cursor.photoIndex] : undefined;
@@ -66,14 +70,17 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
       avatarUrl: p?.avatarUrl ?? null,
     };
   };
-  // 写真の上に置く虫眼鏡。コメントを開くあいだは、いま開いたコメントのものだけ。全部開いたら全部
+  // 写真の上に置く虫眼鏡。コメントを開くあいだは、いま開いたコメントのものだけ。全部開いたら全部。
+  // コメントのカードのボタンで隠したものは出さない
   const allOpened = cursor.openedComments >= cursor.totalComments;
-  const markers = allOpened
-    ? photo.comments
-    : photo.comments.slice(
-        Math.max(0, cursor.openedComments - 1),
-        cursor.openedComments,
-      );
+  const markers = (
+    allOpened
+      ? photo.comments
+      : photo.comments.slice(
+          Math.max(0, cursor.openedComments - 1),
+          cursor.openedComments,
+        )
+  ).filter((c) => !hidden.has(c.id));
   const isHost = roomState.players.some(
     (p) => p.id === room.playerId && p.isHost,
   );
@@ -153,6 +160,8 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
             photo={photo}
             playerOf={playerOf}
             me={room.playerId}
+            hiddenMagnifiers={hidden}
+            onToggleMagnifier={toggle}
           />
         </div>
       </div>
@@ -169,6 +178,9 @@ type BodyProps = {
     avatarUrl: string | null;
   };
   me: PlayerId;
+  /** コメントのカードのボタンで隠した虫眼鏡 */
+  hiddenMagnifiers: ReadonlySet<CommentId>;
+  onToggleMagnifier: (id: CommentId) => void;
 };
 
 /**
@@ -176,9 +188,17 @@ type BodyProps = {
  * ゆっくり回って理由と撮った人が出る。その下に、開いたみんなのコメントを並べ、いま開いたものを大きく出す。
  * スマホでは 1 画面に収まるよう、いま開いたコメントだけを出す（前に開いたものは CSS で隠す）
  */
-function RevealBody({ cursor, photo, playerOf, me }: BodyProps) {
+function RevealBody({
+  cursor,
+  photo,
+  playerOf,
+  me,
+  hiddenMagnifiers,
+  onToggleMagnifier,
+}: BodyProps) {
   // サーバーは、開いたコメントだけを送ってくる
   const opened = photo.comments;
+  const allOpened = cursor.openedComments >= cursor.totalComments;
   return (
     <>
       <ReasonCard
@@ -208,6 +228,13 @@ function RevealBody({ cursor, photo, playerOf, me }: BodyProps) {
                     {...playerOf(c.authorId)}
                     text={c.text}
                     pointed={c.point !== null}
+                    magnifierVisible={!hiddenMagnifiers.has(c.id)}
+                    // 写真の上に虫眼鏡を出しているもの（いま開いたものか、全部開いたあと）だけ切り替えられる
+                    onToggleMagnifier={
+                      current || allOpened
+                        ? () => onToggleMagnifier(c.id)
+                        : undefined
+                    }
                   />
                 </li>
               );

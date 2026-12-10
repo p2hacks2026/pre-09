@@ -18,7 +18,7 @@ const CLOUDFLARE_PRIVACY_URL = "https://www.cloudflare.com/privacypolicy/";
 /** Discord のプライバシーポリシー */
 const DISCORD_PRIVACY_URL = "https://discord.com/privacy";
 const ENACTED_ON = "2026年12月10日";
-const UPDATED_ON = "2026年12月10日";
+const UPDATED_ON = "2026年12月11日";
 
 /** ほかのサイトへのリンク。新しいタブで開き、このアプリの情報を渡さない */
 function ExternalLink({ href, children }: { href: string; children: string }) {
@@ -49,7 +49,7 @@ export function PrivacyPolicy() {
           </li>
           <li>
             写真へのコメント（{COMMENT_MAX_LENGTH}{" "}
-            文字まで）。写真の一部分へのコメントでは、虫眼鏡を置いた場所
+            文字まで）。写真の一部分へのコメントでは、虫眼鏡を置いた場所と大きさ
           </li>
           <li>
             お題の出し方を「ホストが決める」にしたとき、ホストが書いたお題（

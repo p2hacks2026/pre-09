@@ -269,13 +269,23 @@ export const CommentIdSchema = z.string().min(1).max(64);
 
 export type CommentId = z.infer<typeof CommentIdSchema>;
 
+/** 写真の一部分へのコメントで、虫眼鏡の大きさ。画面では「小」「中」「大」 */
+export const MagnifierSizeSchema = z.enum(["small", "medium", "large"]);
+
+export type MagnifierSize = z.infer<typeof MagnifierSizeSchema>;
+
+/** 虫眼鏡の大きさを選ばなかったときの大きさ */
+export const DEFAULT_MAGNIFIER_SIZE: MagnifierSize = "medium";
+
 /**
- * 写真の一部分へのコメントで、虫眼鏡を置いた場所。写真の左上を (0, 0)、右下を (1, 1) とした割合。
+ * 写真の一部分へのコメントで、虫眼鏡を置いた場所（写真の左上を (0, 0)、右下を (1, 1) とした割合）と大きさ。
  * 写真全体へのコメントでは null
  */
 export const CommentPointSchema = z.object({
   x: z.number().min(0).max(1),
   y: z.number().min(0).max(1),
+  // 大きさを選べるようにする前の画面（開いたままのタブ）から届いたときは、中にする
+  size: MagnifierSizeSchema.default(DEFAULT_MAGNIFIER_SIZE),
 });
 
 export type CommentPoint = z.infer<typeof CommentPointSchema>;

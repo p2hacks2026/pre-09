@@ -53,7 +53,7 @@ const base: RoomData = {
       postId: "post-b",
       authorId: "p1",
       text: "コメント-あおい→はると",
-      point: { x: 0.25, y: 0.75 },
+      point: { x: 0.25, y: 0.75, size: "large" },
     },
     {
       id: "c2",
@@ -259,7 +259,10 @@ describe("roomStateFor: commenting", () => {
 
   it("自分が書いたコメントだけを、虫眼鏡の場所と一緒に、写真の ID ごとに送る", () => {
     expect(stateFor("p1", { phase: "commenting" }).myComments).toEqual({
-      "post-b": { text: "コメント-あおい→はると", point: { x: 0.25, y: 0.75 } },
+      "post-b": {
+        text: "コメント-あおい→はると",
+        point: { x: 0.25, y: 0.75, size: "large" },
+      },
       "post-c": { text: "コメント-あおい→ゆい", point: null },
     });
   });
@@ -292,7 +295,7 @@ describe("roomStateFor: reveal", () => {
           id: "c1",
           authorId: "p1",
           text: "コメント-あおい→はると",
-          point: { x: 0.25, y: 0.75 },
+          point: { x: 0.25, y: 0.75, size: "large" },
         },
         {
           id: "c2",

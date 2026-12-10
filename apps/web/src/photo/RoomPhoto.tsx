@@ -44,7 +44,7 @@ type Props = {
   /** 写真の上に重ねるもの（虫眼鏡など）。写真の絵と同じ大きさの箱の中に置くので、割合（%）で位置を決められる */
   children?: ReactNode;
   /** 渡すと、写真を押せるようにし、押した場所（写真の幅・高さに対する割合）を受け取る */
-  onPick?: (point: CommentPoint) => void;
+  onPick?: (point: Pick<CommentPoint, "x" | "y">) => void;
   /** 写真を押せるときの、読み上げ用の説明 */
   pickLabel?: string;
 };

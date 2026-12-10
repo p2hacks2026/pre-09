@@ -24,6 +24,35 @@
   gap: 8px;
 }
 
+/* コメント画面: 入力欄の見出しと、虫眼鏡の大きさ（小・中・大）の切り替え。狭い画面では折り返す */
+.comment-field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-bottom: 4px;
+}
+
+.comment-field-head .field-label {
+  margin-bottom: 0;
+}
+
+.segmented.comment-magnifier-size {
+  align-items: center;
+}
+
+/* 何の大きさか分かるよう、先頭に虫眼鏡のアイコンを出す */
+.segmented.comment-magnifier-size > svg {
+  flex: none;
+  margin: 0 2px 0 8px;
+  color: var(--muted);
+}
+
+.segmented.comment-magnifier-size label {
+  padding: 2px 10px;
+}
+
 /* コメント画面の「戻る」は、「次へ」より小さくする */
 .screen-actions .back-button {
   flex: 0 0 auto;
