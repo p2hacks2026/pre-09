@@ -5,6 +5,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { HowToPlay } from "./HowToPlay";
 import { Modal } from "./Modal";
 import { PrivacyPolicy } from "./PrivacyPolicy";
 import "./HelpMenu.css";
@@ -12,10 +13,11 @@ import "./HelpMenu.css";
 /**
  * 画面の右下の「？」ボタン。押すと、ボタンの上に吹き出しで「遊び方」「プライバシーポリシー」「ライセンス」を出す。
  * 開いている間は、吹き出しと「？」ボタン以外を暗くする。暗いところを押すか Esc キーで閉じる。
- * 「プライバシーポリシー」「ライセンス」を押すと、大きなポップアップで全文を出す
+ * 「遊び方」「プライバシーポリシー」「ライセンス」を押すと、大きなポップアップで中身を出す
  */
 export function HelpMenu() {
   const [open, setOpen] = useState(false);
+  const [howToOpen, setHowToOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const menuId = useId();
@@ -53,8 +55,16 @@ export function HelpMenu() {
       />
       {/* 閉じている間は visibility: hidden にするので、フォーカスも読み上げも届かない */}
       <div id={menuId} className={open ? "help-bubble open" : "help-bubble"}>
-        {/* TODO: 遊び方で何を出すかを決めて、押したときの動きを足す */}
-        <button ref={firstItemRef} type="button" className="help-item">
+        <button
+          ref={firstItemRef}
+          type="button"
+          className="help-item"
+          onClick={() => {
+            // 先に吹き出しを閉じて「？」ボタンにフォーカスを戻す。ポップアップを閉じたとき、フォーカスがそこに戻る
+            close();
+            setHowToOpen(true);
+          }}
+        >
           <CircleQuestionMark className="help-item-icon" aria-hidden="true" />
           遊び方
         </button>
@@ -62,7 +72,7 @@ export function HelpMenu() {
           type="button"
           className="help-item"
           onClick={() => {
-            // 先に吹き出しを閉じて「？」ボタンにフォーカスを戻す。ポップアップを閉じたとき、フォーカスがそこに戻る
+            // 「遊び方」と同じく、先に吹き出しを閉じる
             close();
             setPrivacyOpen(true);
           }}
@@ -95,6 +105,14 @@ export function HelpMenu() {
         <QuestionMark className="help-button-icon" aria-hidden="true" />
       </button>
       <Modal
+        open={howToOpen}
+        onClose={() => setHowToOpen(false)}
+        title="遊び方"
+        size="large"
+      >
+        <HowToPlay />
+      </Modal>
+      <Modal
         open={privacyOpen}
         onClose={() => setPrivacyOpen(false)}
         title="プライバシーポリシー"
@@ -116,12 +134,12 @@ export function HelpMenu() {
 }
 
 /** ヘッダーのヘルプのボタンで、いま開いているポップアップ */
-type HeaderHelpPanel = "menu" | "privacy" | "license";
+type HeaderHelpPanel = "menu" | "howTo" | "privacy" | "license";
 
 /**
  * ヘッダーの右上に置くヘルプのボタン（アイコンと、その真下に「ヘルプ」。見た目は退出ボタンと同じ）。
  * Discord ではトップ画面を出さないので、右下の「？」の代わりに、待機画面のヘッダーの右上に置く。
- * 押すとポップアップで「プライバシーポリシー」「ライセンス」を選び、大きなポップアップで全文を出す
+ * 押すとポップアップで「遊び方」「プライバシーポリシー」「ライセンス」を選び、大きなポップアップで中身を出す
  */
 export function HeaderHelpButton() {
   const [panel, setPanel] = useState<HeaderHelpPanel | null>(null);
@@ -142,6 +160,14 @@ export function HeaderHelpButton() {
           <button
             type="button"
             className="btn ghost"
+            onClick={() => setPanel("howTo")}
+          >
+            <CircleQuestionMark size={18} aria-hidden="true" />
+            遊び方
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
             onClick={() => setPanel("privacy")}
           >
             <ShieldCheck size={18} aria-hidden="true" />
@@ -156,6 +182,14 @@ export function HeaderHelpButton() {
             ライセンス
           </button>
         </div>
+      </Modal>
+      <Modal
+        open={panel === "howTo"}
+        onClose={close}
+        title="遊び方"
+        size="large"
+      >
+        <HowToPlay />
       </Modal>
       <Modal
         open={panel === "privacy"}
