@@ -30,10 +30,15 @@
 .reason-box {
   margin: 0;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: var(--teal-soft);
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+
+/* コメントがなかったとき。上の本人のコメントの枠の中の文と、左の端をそろえる（.reason-box の左の余白と同じ） */
+.result-no-comments {
+  padding-left: 12px;
 }
 
 .reason-box-label {
