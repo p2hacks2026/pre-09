@@ -3,6 +3,7 @@ import { Avatar } from "../avatar/Avatar";
 import { Screen } from "../layout/Screen";
 import { Magnifier } from "../photo/Magnifier";
 import { RoomPhoto } from "../photo/RoomPhoto";
+import { useHiddenMagnifiers } from "../photo/useHiddenMagnifiers";
 import type { Room } from "../room";
 import { CommentCard } from "./CommentCard";
 import "./Result.css";
@@ -23,6 +24,8 @@ type Props = {
  */
 export function Result({ room, roomState, connected, send }: Props) {
   const photos = roomState?.photos ?? [];
+  // コメントのカードのボタンで隠した虫眼鏡
+  const { hidden, toggle } = useHiddenMagnifiers();
   const playerOf = (id: PlayerId | null) => {
     const p = roomState?.players.find((p) => p.id === id);
     return {
@@ -83,7 +86,8 @@ export function Result({ room, roomState, connected, send }: Props) {
             >
               {photo.comments.map(
                 (c) =>
-                  c.point && (
+                  c.point &&
+                  !hidden.has(c.id) && (
                     <Magnifier
                       key={c.id}
                       point={c.point}
@@ -114,6 +118,8 @@ export function Result({ room, roomState, connected, send }: Props) {
                         {...playerOf(c.authorId)}
                         text={c.text}
                         pointed={c.point !== null}
+                        magnifierVisible={!hidden.has(c.id)}
+                        onToggleMagnifier={() => toggle(c.id)}
                       />
                     </li>
                   ))}

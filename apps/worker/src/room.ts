@@ -5,8 +5,10 @@ import {
   ClientMessageSchema,
   CloseCode,
   type CommentPoint,
+  DEFAULT_MAGNIFIER_SIZE,
   DEFAULT_PROMPT_STYLE,
   type JoinResponse,
+  MagnifierSizeSchema,
   type Mode,
   type Phase,
   type PlayerId,
@@ -358,7 +360,8 @@ export class Room extends DurableObject<Env> {
       );
       addColumnIfMissing(sql, "posts", "display_order", "INTEGER");
       // コメントは、1 人が 1 枚の写真に 1 件（もう一度送ると書き直す）。seq は書かれた順。
-      // x・y は、写真の一部分へのコメントで虫眼鏡を置いた場所（写真の幅・高さに対する割合）。写真全体へのコメントは NULL
+      // x・y は、写真の一部分へのコメントで虫眼鏡を置いた場所（写真の幅・高さに対する割合）、
+      // size は虫眼鏡の大きさ（MagnifierSizeSchema）。写真全体へのコメントは NULL
       sql.exec(
         `CREATE TABLE IF NOT EXISTS comments (
           seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -368,11 +371,13 @@ export class Room extends DurableObject<Env> {
           text TEXT NOT NULL,
           x REAL,
           y REAL,
+          size TEXT,
           UNIQUE (post_id, author_id)
         )`,
       );
       addColumnIfMissing(sql, "comments", "x", "REAL");
       addColumnIfMissing(sql, "comments", "y", "REAL");
+      addColumnIfMissing(sql, "comments", "size", "TEXT");
       // commenting で、最後の写真で「次へ」を押した参加者
       sql.exec(
         "CREATE TABLE IF NOT EXISTS commenting_done (player_id TEXT PRIMARY KEY)",
@@ -848,15 +853,16 @@ export class Room extends DurableObject<Env> {
       return;
     }
     this.ctx.storage.sql.exec(
-      `INSERT INTO comments (id, post_id, author_id, text, x, y) VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO comments (id, post_id, author_id, text, x, y, size) VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (post_id, author_id) DO UPDATE
-         SET text = excluded.text, x = excluded.x, y = excluded.y`,
+         SET text = excluded.text, x = excluded.x, y = excluded.y, size = excluded.size`,
       crypto.randomUUID(),
       postId,
       sender.id,
       text,
       point?.x ?? null,
       point?.y ?? null,
+      point?.size ?? null,
     );
     // 自分のコメント（myComments）が変わるので送る。ほかの人に届く状態は変わらない
     this.broadcastState();
@@ -1642,14 +1648,27 @@ export class Room extends DurableObject<Env> {
         text: string;
         x: number | null;
         y: number | null;
-      }>("SELECT id, post_id, author_id, text, x, y FROM comments ORDER BY seq")
+        size: string | null;
+      }>(
+        "SELECT id, post_id, author_id, text, x, y, size FROM comments ORDER BY seq",
+      )
       .toArray()
       .map((r) => ({
         id: r.id,
         postId: r.post_id,
         authorId: r.author_id,
         text: r.text,
-        point: r.x !== null && r.y !== null ? { x: r.x, y: r.y } : null,
+        point:
+          r.x !== null && r.y !== null
+            ? {
+                x: r.x,
+                y: r.y,
+                // 大きさの列を足す前に書かれたコメントは NULL なので、中にする
+                size:
+                  MagnifierSizeSchema.safeParse(r.size).data ??
+                  DEFAULT_MAGNIFIER_SIZE,
+              }
+            : null,
       }));
   }
 
