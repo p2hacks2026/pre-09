@@ -15,6 +15,9 @@
   display: flex;
   justify-content: center;
   gap: 12px;
+  /* 連打したりなぞったりしても、ボタンとイラストが選択されて青くならないようにする */
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .reaction-button {
@@ -28,6 +31,8 @@
   cursor: pointer;
   /* 連打しても、ダブルタップで画面が拡大されないようにする */
   touch-action: manipulation;
+  /* タップしたときに出る四角い色（Android など）を出さない。押したことは縮む動きで伝える */
+  -webkit-tap-highlight-color: transparent;
 }
 
 .reaction-button img {
@@ -35,6 +40,8 @@
   height: 28px;
   /* 押したときにイラストではなくボタンが押されるよう、画像は操作を受けない */
   pointer-events: none;
+  /* iPhone で長押ししたときに、画像のメニュー（保存など）を出さない */
+  -webkit-touch-callout: none;
 }
 
 .reaction-button:disabled {
