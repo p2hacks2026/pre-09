@@ -16,12 +16,15 @@
   container-type: size;
 }
 
-/* 写真の絵とぴったり同じ大きさの箱。枠に収まる一番大きな大きさにする（--ratio は写真の 幅 / 高さ） */
+/* 写真の絵とぴったり同じ大きさの箱。枠に収まる一番大きな大きさにする（--ratio は写真の 幅 / 高さ）。
+   中の虫眼鏡が写真の大きさ（cqw・cqh）に合わせて大きさを変えられるよう、この箱もコンテナにする。
+   コンテナにすると中身から高さを決められないので、幅と高さはどちらも枠の大きさから決める */
 .room-photo-box {
   position: relative;
   flex: none;
   width: min(100cqw, 100cqh * var(--ratio, 1));
-  aspect-ratio: var(--ratio, 1);
+  height: min(100cqh, 100cqw / var(--ratio, 1));
+  container-type: size;
 }
 
 /* 投稿・コメントの写真。画面の高さに余裕があれば下に広げる。ただし、縦は横の 16/9 倍まで */

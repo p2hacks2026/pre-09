@@ -1,12 +1,18 @@
 /* 写真の上の虫眼鏡 */
 
-/* 写真の上の虫眼鏡（photo/Magnifier.tsx）。レンズの中心（アイコンの 11/24）を、置いた場所に合わせる */
+/* 写真の上の虫眼鏡（photo/Magnifier.tsx）。レンズの中心を、置いた場所に合わせる */
 .magnifier {
   /* 大きさ。中を 1 とした倍率で、下の .magnifier-small・.magnifier-large で変える */
   --magnifier-scale: 1;
+  /*
+   * 写真の大きさに合わせた 1px。写真の幅と高さを足して 680px（スマホのコメント画面くらい）のときに 1px になる。
+   * 虫眼鏡の大きさはこれで決め、写真を大きく出す画面でも小さく出す画面でも、写真に対して同じ大きさで出す
+   * （どの画面でも、レンズが写真の同じところを囲む）。cqw・cqh は、写真の箱（.room-photo-box）の幅と高さ
+   */
+  --magnifier-px: calc((100cqw + 100cqh) / 680);
   position: absolute;
   /* 絵（src/assets/magnifier.webp）の縦横比 */
-  width: calc(34px * var(--magnifier-scale));
+  width: calc(34 * var(--magnifier-px) * var(--magnifier-scale));
   aspect-ratio: 1172 / 1779;
   /* レンズの中心（絵の幅の 49.5%、高さの 32.6%）を、置いた場所に合わせる */
   transform: translate(-49.5%, -32.6%);
@@ -29,14 +35,9 @@
    元の絵（2048px）の透明なまわりを切り落とした 1680×1202 の範囲で、
    レンズの中心（絵の幅の 77.7%、高さの 31.3%）を、置いた場所に合わせる */
 .magnifier.magnifier-character {
-  width: calc(72px * var(--magnifier-scale));
+  width: calc(72 * var(--magnifier-px) * var(--magnifier-scale));
   aspect-ratio: 1680 / 1202;
   transform: translate(-77.7%, -31.3%);
-}
-
-/* コメントの待ち画面の小さい写真の枠（.room-photo.thumb）では、写真を隠しすぎないよう小さくする */
-.room-photo.thumb .magnifier.magnifier-character {
-  width: calc(44px * var(--magnifier-scale));
 }
 
 .magnifier-icon {
@@ -46,11 +47,12 @@
 }
 
 /* 書いた人のアバターを、柄の先（絵の左下。幅の 17.7%、高さのいちばん下）の左に小さく出す。
-   柄と少しだけ重ねる */
-.magnifier-avatar {
+   柄と少しだけ重ねる。虫眼鏡の大きさ（小・中・大）では変えず、写真の大きさにだけ合わせる。
+   アバターの大きさ（Avatar.css の .avatar）を上書きするので、親のクラスを付けて強くする */
+.magnifier .magnifier-avatar {
   position: absolute;
-  left: calc(17.7% - 18px);
-  top: calc(100% - 12px);
-  width: 20px;
-  height: 20px;
+  left: calc(17.7% - 18 * var(--magnifier-px));
+  top: calc(100% - 12 * var(--magnifier-px));
+  width: calc(20 * var(--magnifier-px));
+  height: calc(20 * var(--magnifier-px));
 }
