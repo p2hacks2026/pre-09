@@ -1,9 +1,16 @@
-import { PLAYER_NAME_MAX_LENGTH, PlayerNameSchema } from "@repo/shared";
+import {
+  COMMENT_MAX_LENGTH,
+  PLAYER_NAME_MAX_LENGTH,
+  PlayerNameSchema,
+  PROMPT_MAX_LENGTH,
+  REASON_MAX_LENGTH,
+  ROOM_CAPACITY,
+} from "@repo/shared";
 import { describe, expect, it } from "vitest";
 import {
   avatarUrlOf,
   botInGuildOf,
-  buildRevealMessage,
+  buildResultMessage,
   discordConfig,
   escapeMarkdown,
   playerNameOf,
@@ -99,55 +106,87 @@ describe("escapeMarkdown", () => {
   });
 });
 
-describe("buildRevealMessage", () => {
-  const input = {
+describe("buildResultMessage", () => {
+  const aoi = {
     author: { name: "あおい", avatarUrl: "https://cdn.discordapp.com/x.png" },
     reason: "空が*きれい*",
     comments: [
       { authorName: "はると", text: "雲の形", pointed: true },
       { authorName: "ゆい", text: "色がいい", pointed: false },
     ],
-    prompt: "好きな場所",
+  };
+  const haruto = {
+    author: { name: "はると", avatarUrl: null },
+    reason: "通学路",
+    comments: [],
   };
 
-  it("写真・撮った人・本人のコメント・みんなのコメントを 1 つの Embed にまとめる", () => {
-    const { payload, filename } = buildRevealMessage(input);
-    expect(payload.embeds).toHaveLength(1);
-    const [embed] = payload.embeds;
-    expect(embed?.author).toEqual({
+  it("写真ごとに、写真・撮った人・本人のコメント・みんなのコメントを 1 つの Embed にし、1 つのメッセージにまとめる", () => {
+    const { payload, filenames } = buildResultMessage(
+      [aoi, haruto],
+      "好きな場所",
+    );
+    expect(filenames).toEqual(["photo-1.jpg", "photo-2.jpg"]);
+    expect(payload.attachments).toEqual([
+      { id: 0, filename: "photo-1.jpg" },
+      { id: 1, filename: "photo-2.jpg" },
+    ]);
+    expect(payload.embeds).toHaveLength(2);
+    const [first, second] = payload.embeds;
+    expect(first?.author).toEqual({
       name: "あおいさんの写真",
       icon_url: "https://cdn.discordapp.com/x.png",
     });
-    expect(embed?.image.url).toBe(`attachment://${filename}`);
-    expect(payload.attachments).toEqual([{ id: 0, filename }]);
-    expect(embed?.fields).toEqual([
+    expect(first?.image.url).toBe("attachment://photo-1.jpg");
+    expect(first?.fields).toEqual([
       { name: "本人のコメント", value: "空が\\*きれい\\*" },
       { name: "はると（写真の一部分）", value: "雲の形" },
       { name: "ゆい", value: "色がいい" },
     ]);
-    expect(embed?.footer.text).toBe("ミカタ！ ・ お題: 好きな場所");
+    expect(first?.footer.text).toBe("ミカタ！ ・ お題: 好きな場所");
+    expect(second?.image.url).toBe("attachment://photo-2.jpg");
   });
 
   it("誰にも通知しない", () => {
-    expect(buildRevealMessage(input).payload.allowed_mentions).toEqual({
+    expect(buildResultMessage([aoi], null).payload.allowed_mentions).toEqual({
       parse: [],
     });
   });
 
   it("コメントがなければ、なかったと書く。お題とアイコンがなければ出さない", () => {
-    const { payload } = buildRevealMessage({
-      ...input,
-      author: { name: "あおい", avatarUrl: null },
-      comments: [],
-      prompt: null,
-    });
-    const [embed] = payload.embeds;
-    expect(embed?.author).toEqual({ name: "あおいさんの写真" });
+    const [embed] = buildResultMessage([haruto], null).payload.embeds;
+    expect(embed?.author).toEqual({ name: "はるとさんの写真" });
     expect(embed?.fields[1]).toEqual({
       name: "みんなのコメント",
       value: "コメントはありませんでした",
     });
     expect(embed?.footer.text).toBe("ミカタ！");
+  });
+
+  it("1 部屋の最大の人数ぶんでも、Discord の上限（Embed 10 個・文字 6000 字）に収まる", () => {
+    const long = (n: number) => "@".repeat(n);
+    const photo = {
+      author: { name: long(PLAYER_NAME_MAX_LENGTH), avatarUrl: null },
+      reason: long(REASON_MAX_LENGTH),
+      comments: Array.from({ length: ROOM_CAPACITY - 1 }, () => ({
+        authorName: long(PLAYER_NAME_MAX_LENGTH),
+        text: long(COMMENT_MAX_LENGTH),
+        pointed: true,
+      })),
+    };
+    const { payload } = buildResultMessage(
+      Array.from({ length: ROOM_CAPACITY }, () => photo),
+      long(PROMPT_MAX_LENGTH),
+    );
+    expect(payload.embeds.length).toBeLessThanOrEqual(10);
+    const chars = payload.embeds
+      .flatMap((e) => [
+        e.author.name,
+        e.footer.text,
+        ...e.fields.flatMap((f) => [f.name, f.value]),
+      ])
+      .join("").length;
+    expect(chars).toBeLessThanOrEqual(6000);
   });
 });
 

@@ -173,7 +173,7 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
           roomState.discord.botInGuild !== false && (
             <p className="hint with-icon">
               <Send size={14} aria-hidden="true" />
-              ひっくり返したあと、写真とコメントは VC のチャットにも残ります
+              結果に進んだら、写真とコメントは VC のチャットにも残ります
             </p>
           )}
       </div>

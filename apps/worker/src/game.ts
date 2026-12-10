@@ -74,14 +74,6 @@ export function nextRevealProgress(
   return null;
 }
 
-/** reveal で、いまの写真を開き終えたか（本人のコメントをひっくり返し、みんなのコメントを全部開いた） */
-export function isRevealComplete(
-  progress: RevealProgress,
-  totalComments: number,
-): boolean {
-  return progress.reasonRevealed && progress.openedComments >= totalComments;
-}
-
 /** ばらばらに並べ替えた新しい配列を返す（Fisher–Yates）。random はテストで差し替える */
 export function shuffle<T>(items: readonly T[], random = Math.random): T[] {
   const result = [...items];

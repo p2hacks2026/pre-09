@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   commentingDeadline,
   hasTimeLimit,
-  isRevealComplete,
   nextRevealProgress,
   photosToComment,
   pickAvatar,
@@ -114,38 +113,6 @@ describe("nextRevealProgress", () => {
         2,
       ),
     ).toBe(null);
-  });
-});
-
-describe("isRevealComplete", () => {
-  it("本人のコメントをひっくり返し、みんなのコメントを全部開いたら、開き終えている", () => {
-    expect(
-      isRevealComplete(
-        { photoIndex: 0, openedComments: 2, reasonRevealed: true },
-        2,
-      ),
-    ).toBe(true);
-    expect(
-      isRevealComplete(
-        { photoIndex: 0, openedComments: 1, reasonRevealed: true },
-        2,
-      ),
-    ).toBe(false);
-    expect(
-      isRevealComplete(
-        { photoIndex: 0, openedComments: 0, reasonRevealed: false },
-        0,
-      ),
-    ).toBe(false);
-  });
-
-  it("コメントのない写真は、本人のコメントをひっくり返したら開き終えている", () => {
-    expect(
-      isRevealComplete(
-        { photoIndex: 0, openedComments: 0, reasonRevealed: true },
-        0,
-      ),
-    ).toBe(true);
   });
 });
 
