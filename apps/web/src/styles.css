@@ -700,6 +700,19 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* 画面には出さず、読み上げだけで読ませる文 */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ---- 待機 ---- */
 
 /* スマホ・縦向きのタブレットでは縦に並べる（ルーム ID → モード → 参加者） */
@@ -794,13 +807,69 @@ button:focus-visible {
   border-top: 1px dashed var(--line);
 }
 
-/* 「お題」と切り替えを 1 行に並べる。狭いときは折り返す */
+/* 「お題」と切り替えを 1 行に並べる。狭いときは折り返す。
+   切り替えの上に「オススメ！」の吹き出し（高さ 26px）を出すので、その場所を上にあけておく。
+   吹き出しの上の端は、切り替えの上の端から 23px 上（label が枠の線と内側の余白で 3px 下にあるため）。
+   点線の下の 10px（.lobby-prompt の padding-top）とこの 17px で、吹き出しと点線のあいだを 4px あける。
+   どのボタンがオススメでも、ホストかどうかでも、同じ高さになる。
+   折り返したときは、吹き出しが「お題」にかからないよう、行の間を 26px あける（row-gap は折り返したときだけ効く） */
 .lobby-prompt-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 26px 8px;
+  padding-top: 17px;
+}
+
+.lobby-prompt-head .segmented-item {
+  position: relative;
+  display: flex;
+}
+
+/* 「オススメ！」の吹き出し。しっぽの先をボタンの上の端に付ける。
+   3 つのボタンからはみ出さないよう、左のボタンでは左の端、右のボタンでは右の端にそろえる */
+.recommend-bubble {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  /* transform は .appear のアニメーションが使うので、位置は translate でずらす */
+  translate: -50% 0;
+  z-index: 1;
+  width: 68px;
+  height: 26px;
+  pointer-events: none;
+}
+
+.segmented-item:first-child .recommend-bubble {
+  left: 0;
+  translate: none;
+}
+
+.segmented-item:last-child .recommend-bubble {
+  left: auto;
+  right: 0;
+  translate: none;
+}
+
+/* 絵は src/assets/recommend-bubble.svg（仮の絵。手描きの絵に差し替えるときは、同じ 68:26 の縦横比で、下の 6 をしっぽにする） */
+.recommend-bubble img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 文字は絵の本体（上の 20px）の真ん中に重ねる */
+.recommend-bubble-text {
+  position: absolute;
+  inset: 0 0 6px;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .lobby-prompt-title {
