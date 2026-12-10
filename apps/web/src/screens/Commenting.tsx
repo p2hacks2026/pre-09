@@ -237,12 +237,20 @@ function CommentingWait({
           ? "全員が書き終えるか、ホストが進めると、ひっくり返しに進みます。"
           : "全員が書き終えるか、時間になると、ひっくり返しに進みます。"}
       </p>
-      {/* PC では、自分が書いたコメントを左、みんなの進み具合を右に並べる。
-          スマホでは 1 画面に収めるため、自分が書いたコメントは出さない */}
+      {/* スマホでは、みんなの進み具合の下に破線を引き、その下に自分が書いたコメントを並べる（この画面はスクロールしてよい）。
+          PC では、自分が書いたコメントを左、みんなの進み具合を右に並べる */}
       <div className="wait">
-        <section className="card wait-main my-comments-card">
+        <section className="card wait-side">
+          <PlayerProgress
+            players={roomState.players}
+            me={room.playerId}
+            doneLabel="書き終えた"
+            workingLabel="書いています…"
+          />
+        </section>
+        <section className="wait-main my-comments">
           <h2 className="card-title">あなたが書いたコメント</h2>
-          <ul className="my-comments">
+          <ul className="my-comments-list">
             {roomState.photos.map((photo, i) => {
               const mine = roomState.myComments[photo.id];
               return (
@@ -279,14 +287,6 @@ function CommentingWait({
             <Lock size={14} aria-hidden="true" />
             全員が書き終えて開かれるまで、ほかの人には見えません
           </p>
-        </section>
-        <section className="card wait-side">
-          <PlayerProgress
-            players={roomState.players}
-            me={room.playerId}
-            doneLabel="書き終えた"
-            workingLabel="書いています…"
-          />
         </section>
       </div>
     </Screen>
