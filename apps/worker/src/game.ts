@@ -53,17 +53,17 @@ export function commentingDeadline(
 
 /**
  * reveal でホストが「次へ」を押したあとの位置。最後の写真まで開き終わっていたら null（result に進む）。
- * 写真ごとに、コメントを 1 件ずつ開く → 撮った理由をひっくり返す → 次の写真、の順に進む
+ * 写真ごとに、本人のコメント（撮った理由）をひっくり返す → みんなのコメントを 1 件ずつ開く → 次の写真、の順に進む
  */
 export function nextRevealProgress(
   current: RevealProgress,
   totalComments: number,
   totalPhotos: number,
 ): RevealProgress | null {
+  if (!current.reasonRevealed) return { ...current, reasonRevealed: true };
   if (current.openedComments < totalComments) {
     return { ...current, openedComments: current.openedComments + 1 };
   }
-  if (!current.reasonRevealed) return { ...current, reasonRevealed: true };
   if (current.photoIndex + 1 < totalPhotos) {
     return {
       photoIndex: current.photoIndex + 1,
@@ -72,6 +72,14 @@ export function nextRevealProgress(
     };
   }
   return null;
+}
+
+/** reveal で、いまの写真を開き終えたか（本人のコメントをひっくり返し、みんなのコメントを全部開いた） */
+export function isRevealComplete(
+  progress: RevealProgress,
+  totalComments: number,
+): boolean {
+  return progress.reasonRevealed && progress.openedComments >= totalComments;
 }
 
 /** ばらばらに並べ替えた新しい配列を返す（Fisher–Yates）。random はテストで差し替える */

@@ -1492,8 +1492,9 @@ button:focus-visible {
   height: 30dvh;
 }
 
+/* ひっくり返しで、本人のコメントのカードとコメントの欄も一緒に、スマホの 1 画面に収まる高さ */
 .room-photo.large {
-  height: 46dvh;
+  height: 44dvh;
 }
 
 .room-photo-image {
@@ -1554,6 +1555,21 @@ button:focus-visible {
   .screen-actions .back-button {
     min-width: 120px;
   }
+}
+
+/* ひっくり返し: スマホでは、写真 → 本人のコメント → みんなのコメントの順に縦に並べる */
+.reveal,
+.reveal-main,
+.reveal-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* スマホでは、いま開いたコメントだけを出す（1 画面に収めるため）。前に開いたものは PC で出す */
+.reveal-comments > .past {
+  display: none;
 }
 
 /* ひっくり返し: 写真の上の行 */
@@ -1625,11 +1641,6 @@ button:focus-visible {
     opacity: 1;
     transform: none;
   }
-}
-
-/* ひっくり返したあとのコメントの一覧。理由のカードを作り直さないよう、並びだけ CSS でカードの下に回す */
-.screen-body > .reveal-comments {
-  order: 1;
 }
 
 /* 撮った理由のカード。ひっくり返すと、ゆっくり回って裏が出る */
@@ -1792,6 +1803,25 @@ button:focus-visible {
 
   .room-photo.large {
     height: 52dvh;
+  }
+}
+
+/* ひっくり返し: PC・横向きのタブレットでは、写真を左、本人のコメントとみんなのコメントを右に並べる。
+   写真は大きいまま変えず、右には開いたコメントを全部並べる */
+@media (min-width: 900px) and (orientation: landscape) {
+  .reveal {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .reveal-main > .room-photo {
+    height: 62dvh;
+  }
+
+  .reveal-comments > .past {
+    display: block;
   }
 }
 

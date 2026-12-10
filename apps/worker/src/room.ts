@@ -29,6 +29,7 @@ import {
 import {
   commentingDeadline,
   hasTimeLimit,
+  isRevealComplete,
   nextRevealProgress,
   photosToComment,
   pickAvatar,
@@ -909,9 +910,14 @@ export class Room extends DurableObject<Env> {
         );
         if (next) {
           this.setRevealProgress(next);
-          // 本人のコメントをひっくり返したら、写真とコメントを VC のチャットに送る（Discord の部屋で、ホストがオンにしたとき）。
-          // 送るのに時間がかかっても、ゲームは待たせない
-          if (post && next.reasonRevealed && !room.reveal.reasonRevealed) {
+          // 写真を開き終えたら（本人のコメントとみんなのコメントを全部開いたら）、写真とコメントを VC のチャットに送る
+          // （Discord の部屋で、ホストがオンにしたとき）。まだ開いていないコメントを、チャットで先に見せないため。
+          // 開き終えた次は別の写真に進むので、1 枚につき 1 回だけ送る。送るのに時間がかかっても、ゲームは待たせない
+          if (
+            post &&
+            next.photoIndex === room.reveal.photoIndex &&
+            isRevealComplete(next, totalComments)
+          ) {
             this.ctx.waitUntil(this.postRevealToChannel(room, post));
           }
         } else {

@@ -314,9 +314,9 @@ export const RevealCursorSchema = z.object({
   photoIndex: z.number().int().nonnegative(),
   /** いまの写真で開いたコメントの数 */
   openedComments: z.number().int().nonnegative(),
-  /** いまの写真のコメントの数。ホストが「次のコメント」と「撮った理由をひっくり返す」のどちらを出すかに使う */
+  /** いまの写真のコメントの数。ホストが「次のコメント」と「次の写真へ」のどちらを出すかに使う */
   totalComments: z.number().int().nonnegative(),
-  /** いまの写真の撮った理由をひっくり返したか */
+  /** いまの写真の撮った理由（本人のコメント）をひっくり返したか。写真ごとに、みんなのコメントより先にひっくり返す */
   reasonRevealed: z.boolean(),
 });
 
