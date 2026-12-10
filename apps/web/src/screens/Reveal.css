@@ -1,0 +1,188 @@
+/* ひっくり返し */
+
+.room-photo.medium {
+  height: 30dvh;
+}
+
+/* ひっくり返しで、本人のコメントのカードとコメントの欄も一緒に、スマホの 1 画面に収まる高さ */
+.room-photo.large {
+  height: 44dvh;
+}
+
+/* ひっくり返し: スマホでは、写真 → 本人のコメント → みんなのコメントの順に縦に並べる */
+.reveal,
+.reveal-main,
+.reveal-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* スマホでは、いま開いたコメントだけを出す（1 画面に収めるため）。前に開いたものは PC で出す */
+.reveal-comments > .past {
+  display: none;
+}
+
+/* ひっくり返し: 写真の上の行 */
+.reveal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 撮った理由のカード。ひっくり返すと、ゆっくり回って裏が出る */
+.flip {
+  flex: none;
+  perspective: 1200px;
+}
+
+.flip-inner {
+  display: grid;
+  transition: transform 0.9s ease-in-out;
+  transform-style: preserve-3d;
+}
+
+/* 縦（上下）にひっくり返す。横に回すと、カードが左右にはみ出して、横のスクロールバーが一瞬出るため */
+.flip.flipped .flip-inner {
+  transform: rotateX(180deg);
+}
+
+.flip-face {
+  /* 表と裏を同じ場所に重ね、高い方に合わせる */
+  grid-area: 1 / 1;
+  min-height: 76px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  backface-visibility: hidden;
+}
+
+/* 本人のコメントのアバター（ひっくり返す前は人の形のアイコン）。左に置く。
+   大きさは、カードの高さ（76px）から上下の余白と枠を引いた 48px。ほかの人のコメントのアバターより少し大きい。
+   理由が 2 行以上になっても大きくしない */
+.flip-face .reason-avatar {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+.flip-face .reason-avatar.unknown {
+  color: var(--muted);
+}
+
+/* ひっくり返す前の文。アイコンを除いた残りの幅の真ん中に置く */
+.flip-question {
+  flex: 1;
+  align-self: center;
+  text-align: center;
+}
+
+/* ひっくり返したあとの名前と理由。理由が 1 行のときはアバターと上下の真ん中をそろえ、2 行以上なら上からそろえる */
+.flip-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.flip-face.front {
+  background: var(--surface);
+  border: 2px dashed var(--line);
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.flip-face.back {
+  background: var(--teal-soft);
+  border: 2px solid var(--teal);
+  transform: rotateX(180deg);
+}
+
+.flip-label {
+  color: var(--teal);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.flip-reason {
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* 動きを減らす設定のときは、動かさずに薄いところから出す。理由のカードは回さず、ふわっと入れ替える */
+@media (prefers-reduced-motion: reduce) {
+  .flip-inner,
+  .flip.flipped .flip-inner {
+    transform: none;
+    transition: none;
+  }
+
+  .flip-face.front,
+  .flip-face.back {
+    transform: none;
+    transition: opacity 0.6s ease-in-out;
+  }
+
+  .flip-face.back,
+  .flip.flipped .flip-face.front {
+    opacity: 0;
+  }
+
+  .flip.flipped .flip-face.back {
+    opacity: 1;
+  }
+}
+
+@media (min-width: 760px) {
+  .room-photo.medium {
+    height: 40dvh;
+  }
+
+  .room-photo.large {
+    height: 52dvh;
+  }
+}
+
+/* ひっくり返し: PC・横向きのタブレットでは、写真を左、本人のコメントとみんなのコメントを右に並べる。
+   写真は大きいまま変えず、右には開いたコメントを全部並べる。
+   右の一番上（本人のコメントのカード）の上端を写真の上端にそろえるため、写真の上の行（何枚目か）は 1 行目に、
+   写真と右の欄は 2 行目に置く（.reveal-main の中身を、そのまま .reveal のグリッドに並べる） */
+@media (min-width: 900px) and (orientation: landscape) {
+  .reveal {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: auto auto;
+    gap: 12px 24px;
+    align-items: start;
+  }
+
+  .reveal-main {
+    display: contents;
+  }
+
+  .reveal-head {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .reveal-main > .room-photo {
+    grid-column: 1;
+    grid-row: 2;
+    height: 62dvh;
+  }
+
+  .reveal-side {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .reveal-comments > .past {
+    display: block;
+  }
+}

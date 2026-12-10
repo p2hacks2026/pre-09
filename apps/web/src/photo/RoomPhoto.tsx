@@ -3,6 +3,7 @@ import { ImageOff } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { fetchPhoto } from "../api";
 import type { Room } from "../room";
+import "./RoomPhoto.css";
 
 // 部屋の写真を、サーバーからトークンを付けて受け取って出す（<img src> に API の URL を入れると、トークンを送れないため）。
 // 投稿 ID は写真を選び直すたびに変わり、同じ ID の写真は変わらないので、一度受け取った写真は object URL のまま覚えておく。

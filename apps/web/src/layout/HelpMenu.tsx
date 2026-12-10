@@ -7,6 +7,7 @@ import {
 import { useEffect, useId, useRef, useState } from "react";
 import { Modal } from "./Modal";
 import { PrivacyPolicy } from "./PrivacyPolicy";
+import "./HelpMenu.css";
 
 /**
  * 画面の右下の「？」ボタン。押すと、ボタンの上に吹き出しで「遊び方」「プライバシーポリシー」「ライセンス」を出す。

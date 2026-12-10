@@ -1,4 +1,5 @@
 import { Check, X } from "lucide-react";
+import "./Toggle.css";
 
 type Props = {
   checked: boolean;

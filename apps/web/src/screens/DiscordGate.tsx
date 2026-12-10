@@ -1,6 +1,7 @@
 import logo from "../assets/logo.webp";
 import type { DiscordGateState } from "../discord";
 import { Screen } from "../layout/Screen";
+import "./Watching.css";
 
 type Props = {
   gate: DiscordGateState;

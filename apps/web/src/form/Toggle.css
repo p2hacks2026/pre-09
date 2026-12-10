@@ -1,0 +1,44 @@
+/* トグル */
+
+/* オンはオレンジ、オフは灰色。つまみの中に、チェックかバツを出す */
+.toggle {
+  flex: none;
+  position: relative;
+  width: 56px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.toggle.on {
+  background: var(--accent);
+}
+
+/* ホスト以外は押せない。いまの設定が分かるよう、色は薄くしない */
+.toggle:disabled {
+  cursor: default;
+}
+
+.toggle-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--muted);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: transform 0.2s ease;
+}
+
+.toggle.on .toggle-knob {
+  transform: translateX(24px);
+  color: var(--accent);
+}

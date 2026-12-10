@@ -1,6 +1,7 @@
 import type { Player, PlayerId } from "@repo/shared";
 import { CircleCheck, Unplug } from "lucide-react";
 import { Avatar } from "../avatar/Avatar";
+import "./PlayerProgress.css";
 
 type Props = {
   players: Player[];

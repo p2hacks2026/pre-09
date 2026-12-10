@@ -32,6 +32,7 @@ import { Top } from "./screens/Top";
 import { Watching } from "./screens/Watching";
 import { clearSession, loadCurrentSession, saveSession } from "./session";
 import { type ConnectionEnd, useRoomConnection } from "./useRoomConnection";
+import "./App.css";
 
 /** 部屋に戻れなくなったときに、トップ画面に出すお知らせ */
 const END_NOTICES: Record<ConnectionEnd, string> = {

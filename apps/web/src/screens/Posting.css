@@ -1,0 +1,25 @@
+/* 投稿画面（お題・写真が送れなかったとき） */
+
+/* 投稿画面のお題。見出しのすぐ下に 1 行で出す（.screen-body の gap 12px を詰める） */
+.posting-prompt {
+  font-size: 14px;
+  line-height: 1.4;
+  margin: -8px 0 0;
+}
+
+.posting-prompt-label {
+  font-weight: 700;
+  margin-right: 0.5em;
+}
+
+/* 写真が送れなかったとき */
+.upload-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.upload-error .error {
+  margin: 0;
+}

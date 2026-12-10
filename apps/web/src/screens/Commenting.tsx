@@ -16,6 +16,8 @@ import type { Room } from "../room";
 import { Countdown } from "./Countdown";
 import { HostSkipButton } from "./HostSkipButton";
 import { PlayerProgress } from "./PlayerProgress";
+import "./Commenting.css";
+import "./wait.css";
 
 type Props = {
   room: Room;

@@ -2,6 +2,7 @@ import { ROOM_CAPACITY, type RoomState } from "@repo/shared";
 import { Eye } from "lucide-react";
 import { Screen } from "../layout/Screen";
 import { PHASE_LABELS } from "../phases";
+import "./Watching.css";
 
 type Props = {
   roomState: RoomState;

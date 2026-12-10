@@ -6,6 +6,7 @@ import {
 } from "@repo/shared";
 import { PHASE_LABELS, PHASES } from "../phases";
 import type { Room } from "../room";
+import "./DevPhaseSwitcher.css";
 
 /** トップ画面から直接フェーズを選んだときに使う、仮の部屋。サーバーにはつながない */
 const DEV_ROOM: Room = {

@@ -9,6 +9,7 @@ import { HelpMenu } from "../layout/HelpMenu";
 import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
 import { normalizeRoomIdInput, type Room } from "../room";
+import "./Top.css";
 
 type Props = {
   onEnter: (room: Room) => void;
