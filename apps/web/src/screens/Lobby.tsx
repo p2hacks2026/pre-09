@@ -257,7 +257,7 @@ export function Lobby({
               ) : (
                 // biome-ignore lint/suspicious/noArrayIndexKey: 枠の位置そのものが key
                 <li key={i} className="member empty">
-                  {/* 参加済みの人の頭文字の丸と同じ大きさにする */}
+                  {/* 丸の大きさを、参加済みの人のアバターとそろえる（Lobby.css） */}
                   <CircleUserRound
                     className="member-empty-icon"
                     aria-hidden="true"
