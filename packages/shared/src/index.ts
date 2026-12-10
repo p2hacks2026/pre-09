@@ -460,8 +460,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     text: CommentTextSchema,
     point: CommentPointSchema.nullable(),
   }),
-  // commenting: 最後の写真で「次へ」を押した
+  // commenting: 前に書いたコメントを消す（書き直して空にしたとき。コメントなしにする）
+  z.object({ type: z.literal("deleteComment"), postId: PostIdSchema }),
+  // commenting: 最後の写真で「次へ」を押した（書き直しのときは、書き直し終えた）
   z.object({ type: z.literal("finishCommenting") }),
+  // commenting: 書き終えたあとで、書き直すために戻る（書き終えていないことに戻す）。
+  // commenting のあいだ（制限時間が来るまで。アイデアハックではホストが進めるまで）できる
+  z.object({ type: z.literal("resumeCommenting") }),
   // ホストの「次へ」。reveal では 1 つずつ開き（コメントを開く → 次のコメント → 撮った理由をひっくり返す → 次の写真 → result）、
   // アイデアハックの posting と commenting では、終わっていない人がいても次に進める。
   // step は、押したときに画面に出ていた部屋の状態の step

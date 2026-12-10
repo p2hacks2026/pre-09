@@ -6,7 +6,7 @@ import {
   type PostId,
   type RoomState,
 } from "@repo/shared";
-import { Image as ImageIcon, Lock, Search } from "lucide-react";
+import { Image as ImageIcon, Lock, Pencil, Search } from "lucide-react";
 import { useState } from "react";
 import { isOverLimit, LimitedTextarea } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
@@ -29,16 +29,26 @@ type Props = {
 
 /**
  * コメント（commenting）。ほかの人の写真を 1 枚ずつ出し、思ったことを書いて「次へ」で進む。進むペースは各自。
- * 最後の写真で「書き終えた」を押したら、みんなを待つ
+ * 最後の写真で「書き終えた」を押したら、みんなを待つ。待っているあいだは、写真ごとに「書き直す」で書き直せる
  */
 export function Commenting(props: Props) {
-  const { room, roomState } = props;
+  const { room, roomState, send } = props;
   const me = roomState?.players.find((p) => p.id === room.playerId);
+  // 書き直している写真の番号。書き直していなければ null
+  const [rewrite, setRewrite] = useState<number | null>(null);
   // 写真がない人（ほかの人の写真がない人）は、サーバーがはじめから終えたことにする
   return roomState && me?.done ? (
-    <CommentingWait {...props} roomState={roomState} />
+    <CommentingWait
+      {...props}
+      roomState={roomState}
+      onRewrite={(i) => {
+        setRewrite(i);
+        // 書き終えていないことに戻すと、サーバーから届く状態で書く画面に切り替わる
+        send({ type: "resumeCommenting" });
+      }}
+    />
   ) : (
-    <CommentingForm {...props} />
+    <CommentingForm {...props} rewrite={rewrite} />
   );
 }
 
@@ -51,15 +61,26 @@ type Draft = {
   point?: CommentPoint | null;
 };
 
-function CommentingForm({ roomState, room, connected, question, send }: Props) {
+function CommentingForm({
+  roomState,
+  room,
+  connected,
+  question,
+  send,
+  rewrite,
+}: Props & {
+  /** 書き終えたあとで書き直すときの、写真の番号。その写真だけを書き直して、待ち画面に戻る */
+  rewrite: number | null;
+}) {
   const photos = roomState?.photos ?? [];
   const sent = roomState?.myComments ?? {};
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(rewrite ?? 0);
   const [drafts, setDrafts] = useState<Record<PostId, Draft>>({});
 
   const i = Math.min(index, Math.max(0, photos.length - 1));
   const photo = photos[i];
-  const last = i === photos.length - 1;
+  // 最後の写真か、書き直しのときは、「次へ」の代わりに「書き終えた」を出す
+  const finishing = i === photos.length - 1 || rewrite !== null;
   const draft = photo ? (drafts[photo.id] ?? {}) : {};
   const saved = photo ? sent[photo.id] : undefined;
   const text = draft.text ?? saved?.text ?? "";
@@ -72,12 +93,17 @@ function CommentingForm({ roomState, room, connected, question, send }: Props) {
     setDrafts((d) => ({ ...d, [photo.id]: { ...d[photo.id], ...patch } }));
   };
 
-  // 書いたコメントを送る。空なら送らない（コメントなしとして進む）。前に送ったものと同じなら送り直さない。
-  // 一部分を選んでも虫眼鏡を置いていなければ、写真全体へのコメントにする
+  // 書いたコメントを送る。空なら送らない（コメントなしとして進む）。前に送ったものを空にしたら消す。
+  // 前に送ったものと同じなら送り直さない。一部分を選んでも虫眼鏡を置いていなければ、写真全体へのコメントにする
   const saveCurrent = () => {
     if (!photo) return;
     const parsed = CommentTextSchema.safeParse(text);
-    if (!parsed.success) return;
+    if (!parsed.success) {
+      if (text.trim() === "" && saved) {
+        send({ type: "deleteComment", postId: photo.id });
+      }
+      return;
+    }
     const sendPoint = part ? point : null;
     if (
       parsed.data === saved?.text &&
@@ -96,9 +122,12 @@ function CommentingForm({ roomState, room, connected, question, send }: Props) {
 
   const next = () => {
     saveCurrent();
-    if (last) send({ type: "finishCommenting" });
+    if (finishing) send({ type: "finishCommenting" });
     else setIndex(i + 1);
   };
+
+  // 書き直しをやめる。書いた分は送らずに、待ち画面に戻る
+  const cancelRewrite = () => send({ type: "finishCommenting" });
 
   const back = () => {
     saveCurrent();
@@ -109,14 +138,25 @@ function CommentingForm({ roomState, room, connected, question, send }: Props) {
     <Screen
       actions={
         <>
-          {i > 0 && (
+          {rewrite !== null ? (
             <button
               type="button"
               className="btn ghost back-button"
-              onClick={back}
+              onClick={cancelRewrite}
+              disabled={!connected}
             >
-              戻る
+              やめる
             </button>
+          ) : (
+            i > 0 && (
+              <button
+                type="button"
+                className="btn ghost back-button"
+                onClick={back}
+              >
+                戻る
+              </button>
+            )
           )}
           <button
             type="button"
@@ -126,7 +166,7 @@ function CommentingForm({ roomState, room, connected, question, send }: Props) {
               !photo || !connected || isOverLimit(text, COMMENT_MAX_LENGTH)
             }
           >
-            {last ? "書き終えた" : "次へ"}
+            {finishing ? "書き終えた" : "次へ"}
           </button>
         </>
       }
@@ -210,8 +250,14 @@ function CommentingForm({ roomState, room, connected, question, send }: Props) {
 function CommentingWait({
   room,
   roomState,
+  connected,
   send,
-}: Props & { roomState: RoomState }) {
+  onRewrite,
+}: Props & {
+  roomState: RoomState;
+  /** 「書き直す」を押した。i は写真の番号 */
+  onRewrite: (i: number) => void;
+}) {
   const isHost = roomState.players.some(
     (p) => p.id === room.playerId && p.isHost,
   );
@@ -237,14 +283,71 @@ function CommentingWait({
           ? "全員が書き終えるか、ホストが進めると、ひっくり返しに進みます。"
           : "全員が書き終えるか、時間になると、ひっくり返しに進みます。"}
       </p>
-      <section className="card">
-        <PlayerProgress
-          players={roomState.players}
-          me={room.playerId}
-          doneLabel="書き終えた"
-          workingLabel="書いています…"
-        />
-      </section>
+      {/* スマホでは、みんなの進み具合の下に破線を引き、その下に自分が書いたコメントを並べる（この画面はスクロールしてよい）。
+          PC では、自分が書いたコメントを左、みんなの進み具合を右に並べる */}
+      <div className="wait">
+        <section className="card wait-side">
+          <PlayerProgress
+            players={roomState.players}
+            me={room.playerId}
+            doneLabel="書き終えた"
+            workingLabel="書いています…"
+          />
+        </section>
+        <section className="wait-main my-comments">
+          <h2 className="card-title">あなたが書いたコメント</h2>
+          <ul className="my-comments-list">
+            {roomState.photos.map((photo, i) => {
+              const mine = roomState.myComments[photo.id];
+              return (
+                <li key={photo.id} className="my-comment">
+                  <RoomPhoto
+                    room={room}
+                    postId={photo.id}
+                    alt={`${i + 1} 枚目の写真`}
+                    className="thumb"
+                  >
+                    {mine?.point && <Magnifier point={mine.point} />}
+                  </RoomPhoto>
+                  <div className="my-comment-body">
+                    <div className="my-comment-label">
+                      {i + 1} 枚目
+                      {mine?.point && (
+                        <span className="comment-pointed">
+                          <Search size={11} aria-hidden="true" />
+                          一部分
+                        </span>
+                      )}
+                    </div>
+                    {mine?.text ? (
+                      mine.text
+                    ) : (
+                      <span className="my-comment-empty">コメントなし</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn ghost small my-comment-rewrite"
+                    onClick={() => onRewrite(i)}
+                    disabled={!connected}
+                    aria-label={`${i + 1} 枚目のコメントを書き直す`}
+                  >
+                    <Pencil size={14} aria-hidden="true" />
+                    書き直す
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="hint with-icon">
+            <Lock size={14} aria-hidden="true" />
+            全員が書き終えて開かれるまで、ほかの人には見えません。
+            {ideahack
+              ? "ひっくり返しに進むまでは、書き直せます。"
+              : "時間内なら、書き直せます。"}
+          </p>
+        </section>
+      </div>
     </Screen>
   );
 }

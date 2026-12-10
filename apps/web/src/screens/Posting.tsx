@@ -215,28 +215,31 @@ function PostingWait({
           ? "全員がそろうか、ホストが進めると、コメントに進みます。"
           : "全員がそろうか、時間になると、コメントに進みます。"}
       </p>
-      {myPost && (
-        <>
-          <RoomPhoto
-            room={room}
-            postId={myPost.id}
-            alt="あなたの写真"
-            className="small"
+      {/* PC では、自分の写真を左、みんなの進み具合を右に並べる */}
+      <div className="wait">
+        {myPost && (
+          <div className="wait-main">
+            <RoomPhoto
+              room={room}
+              postId={myPost.id}
+              alt="あなたの写真"
+              className="small"
+            />
+            <p className="hint with-icon">
+              <Lock size={14} aria-hidden="true" />
+              あなたのコメント: {myPost.reason}
+            </p>
+          </div>
+        )}
+        <section className="card wait-side">
+          <PlayerProgress
+            players={roomState.players}
+            me={room.playerId}
+            doneLabel="投稿済み"
+            workingLabel="考え中…"
           />
-          <p className="hint with-icon">
-            <Lock size={14} aria-hidden="true" />
-            あなたのコメント: {myPost.reason}
-          </p>
-        </>
-      )}
-      <section className="card">
-        <PlayerProgress
-          players={roomState.players}
-          me={room.playerId}
-          doneLabel="投稿済み"
-          workingLabel="考え中…"
-        />
-      </section>
+        </section>
+      </div>
     </Screen>
   );
 }
