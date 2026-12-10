@@ -19,6 +19,7 @@ const base: RoomData = {
       name: "あおい",
       isHost: true,
       avatar: 0,
+      avatarUrl: null,
     },
     {
       id: "p2",
@@ -26,6 +27,7 @@ const base: RoomData = {
       name: "はると",
       isHost: false,
       avatar: 1,
+      avatarUrl: null,
     },
     {
       id: "p3",
@@ -33,6 +35,7 @@ const base: RoomData = {
       name: "ゆい",
       isHost: false,
       avatar: 2,
+      avatarUrl: null,
     },
   ],
   connectedIds: new Set(["p1", "p3"]),
@@ -75,6 +78,7 @@ const base: RoomData = {
     },
   ],
   commentingDoneIds: new Set(["p1"]),
+  discord: null,
   reveal: null,
 };
 
@@ -125,6 +129,7 @@ describe("roomStateFor: どのフェーズでも", () => {
         name: "あおい",
         isHost: true,
         avatar: 0,
+        avatarUrl: null,
         connected: true,
         done: false,
       },
@@ -133,6 +138,7 @@ describe("roomStateFor: どのフェーズでも", () => {
         name: "はると",
         isHost: false,
         avatar: 1,
+        avatarUrl: null,
         connected: false,
         done: false,
       },
@@ -141,6 +147,7 @@ describe("roomStateFor: どのフェーズでも", () => {
         name: "ゆい",
         isHost: false,
         avatar: 2,
+        avatarUrl: null,
         connected: true,
         done: false,
       },
@@ -347,5 +354,67 @@ describe("roomStateFor: result", () => {
     const json = jsonFor("p2", { phase: "result" });
     for (const reason of reasons) expect(json).toContain(reason.text);
     for (const comment of comments) expect(json).toContain(comment.text);
+  });
+});
+
+describe("roomStateFor: 観戦している人（Discord でゲームの途中に開いた人）", () => {
+  // 参加者ではない人
+  const watcher = "w1";
+
+  it("参加者でなければ watching にする。参加者は watching にしない", () => {
+    expect(stateFor(watcher, {}).watching).toBe(true);
+    expect(stateFor("p1", {}).watching).toBe(false);
+  });
+
+  it.each(["lobby", "posting", "commenting"] as const)(
+    "%s: 写真を送らない",
+    (phase) => {
+      expect(stateFor(watcher, { phase }).photos).toEqual([]);
+    },
+  );
+
+  it("commenting: 撮った理由・コメントも送らない", () => {
+    const json = jsonFor(watcher, { phase: "commenting" });
+    for (const reason of reasons) expect(json).not.toContain(reason.text);
+    for (const comment of comments) expect(json).not.toContain(comment.text);
+  });
+
+  it("reveal: 参加者と同じく、開いたところまでを送る", () => {
+    const patch = {
+      phase: "reveal" as const,
+      reveal: { photoIndex: 1, openedComments: 1, reasonRevealed: false },
+    };
+    const photos = stateFor(watcher, patch).photos;
+    expect(photos.map((p) => p.id)).toEqual(["post-b", "post-c", "post-a"]);
+    expect(photos[1]?.comments.map((c) => c.id)).toEqual(["c3"]);
+    expect(photos[1]?.reason).toBeNull();
+    expect(photos[2]?.reason).toBeNull();
+  });
+
+  it("result: 全員の写真を全部送る", () => {
+    const json = jsonFor(watcher, { phase: "result" });
+    for (const reason of reasons) expect(json).toContain(reason.text);
+  });
+
+  it("自分の投稿・自分のコメントはない", () => {
+    const state = stateFor(watcher, { phase: "commenting" });
+    expect(state.myPost).toBeNull();
+    expect(state.myComments).toEqual({});
+  });
+});
+
+describe("roomStateFor: Discord の部屋", () => {
+  it("Discord の部屋の設定を、そのまま送る。Web 版の部屋では null", () => {
+    const discord = { canPost: true, postToChannel: false };
+    expect(stateFor("p2", { discord }).discord).toEqual(discord);
+    expect(stateFor("p2", {}).discord).toBeNull();
+  });
+
+  it("Discord のアイコンの URL を送る", () => {
+    const url = "https://cdn.discordapp.com/avatars/1/abc.png?size=64";
+    const players = base.players.map((p) =>
+      p.id === "p1" ? { ...p, avatarUrl: url } : p,
+    );
+    expect(stateFor("p2", { players }).players[0]?.avatarUrl).toBe(url);
   });
 });

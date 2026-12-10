@@ -29,6 +29,14 @@
   /* 画面の幅の上限と、左右の余白。PC の幅では下の @media で広げる */
   --app-max: 1280px;
   --side: 12px;
+  /*
+   * 画面の上下左右で、内側にずらす量（ノッチ・ホームバーと、Discord のアクティビティで重なる Discord の UI の分）。
+   * Discord の中では Discord が --discord-safe-area-inset-* を入れる。ほかでは env(safe-area-inset-*) を使う
+   */
+  --sait: var(--discord-safe-area-inset-top, env(safe-area-inset-top));
+  --saib: var(--discord-safe-area-inset-bottom, env(safe-area-inset-bottom));
+  --sail: var(--discord-safe-area-inset-left, env(safe-area-inset-left));
+  --sair: var(--discord-safe-area-inset-right, env(safe-area-inset-right));
   /* ライトテーマ基調。OS が暗い色の設定でも、明るい色で出す */
   color-scheme: light;
 }
@@ -78,7 +86,7 @@ select {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--sait);
 }
 
 @supports (height: 100dvh) {
@@ -178,7 +186,7 @@ select {
   flex: none;
   display: flex;
   gap: 10px;
-  padding: 10px var(--side) calc(10px + env(safe-area-inset-bottom));
+  padding: 10px var(--side) calc(10px + var(--saib));
   border-top: 1px solid var(--line);
   background: var(--bg);
 }
@@ -576,8 +584,8 @@ button:focus-visible {
 /* 「？」ボタンの大きさと、画面の端からの距離。吹き出しの位置もここから決める */
 :root {
   --help-size: 56px;
-  --help-right: calc(16px + env(safe-area-inset-right));
-  --help-bottom: calc(16px + env(safe-area-inset-bottom));
+  --help-right: calc(16px + var(--sair));
+  --help-bottom: calc(16px + var(--saib));
 }
 
 .help-button {
@@ -688,8 +696,8 @@ button:focus-visible {
 @media (min-width: 720px) and (orientation: landscape) {
   :root {
     --help-size: clamp(64px, 10.5dvh, 96px);
-    --help-right: calc(max(24px, 2.2vw) + env(safe-area-inset-right));
-    --help-bottom: calc(max(24px, 3dvh) + env(safe-area-inset-bottom));
+    --help-right: calc(max(24px, 2.2vw) + var(--sair));
+    --help-bottom: calc(max(24px, 3dvh) + var(--saib));
   }
 }
 
@@ -729,6 +737,12 @@ button:focus-visible {
     /* 右の参加者の枠のほうが高いので、左はルーム ID の行を中身の高さにして、モードをすぐ下に置く */
     grid-template-rows: auto 1fr;
     grid-template-areas: "room members" "mode members";
+  }
+
+  /* Discord の部屋で、上の枠（ルーム ID・VC のチャットに送るか）を出さないとき。空の行のすき間を残さない */
+  .lobby.no-room {
+    grid-template-rows: auto;
+    grid-template-areas: "mode members";
   }
 
   .lobby-room {
@@ -1799,7 +1813,7 @@ button:focus-visible {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(84px + env(safe-area-inset-bottom));
+  bottom: calc(84px + var(--saib));
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100% - 32px);
@@ -1822,6 +1836,52 @@ button:focus-visible {
     opacity: 1;
     transform: translate(-50%, 0);
   }
+}
+
+/* ---- Discord Activity ---- */
+
+/* Discord のアイコン（写真）は丸く切り、枠いっぱいに出す。イラストのアバターはまわりが透明なので contain のまま */
+.avatar.avatar-icon {
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* VC のチャットに送るかの切り替え。待機画面の、Web 版ではルーム ID を出す場所に置く */
+.lobby-channel {
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+
+.lobby-channel .card-title {
+  margin: 0;
+}
+
+.lobby-channel .hint {
+  margin: 0;
+}
+
+/* 部屋に入るまでの画面と、観戦して待つ画面。中身を真ん中にまとめる */
+.discord-gate,
+.watching {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.discord-gate img {
+  width: min(320px, 70vw);
+  height: auto;
+}
+
+.watching-icon {
+  width: 40px;
+  height: 40px;
+  color: var(--muted);
 }
 
 /* ---- 開発用 ---- */

@@ -20,6 +20,8 @@ export type PlayerRow = {
   isHost: boolean;
   /** アバターのイラストの番号 */
   avatar: number;
+  /** Discord の部屋で、Discord のアイコンの URL。なければ null */
+  avatarUrl: string | null;
 };
 
 /** 投稿（写真 1 枚と撮った理由）。並び順は、サーバーがばらばらにした順 */
@@ -65,22 +67,29 @@ export type RoomData = {
   commentingDoneIds: ReadonlySet<PlayerId>;
   /** reveal のときだけ入れる */
   reveal: RevealProgress | null;
+  /** Discord の部屋の設定。Web 版の部屋では null */
+  discord: RoomState["discord"];
 };
 
 /**
- * viewerId の参加者に送る部屋の状態を作る。CLAUDE.md の「判断の基準」の実装上のルールを、ここで守る。
+ * viewerId の人に送る部屋の状態を作る。CLAUDE.md の「判断の基準」の実装上のルールを、ここで守る。
  * - トークンは誰にも送らない
  * - 撮った理由と投稿者は、reveal でひっくり返すまで、投稿した本人以外に送らない
  * - コメントは、reveal で開かれるまで、書いた本人以外に送らない
  * - 自分の写真は、自分の commenting には出さない
  * - ホストが書いたお題は、lobby ではホストにだけ送る（ほかの人には posting で初めて見せる）
+ * viewerId が参加者でなければ、観戦している人（Discord でゲームの途中に開いた人）として作る。
+ * 観戦している人には、reveal と result の写真だけを送る
  */
 export function roomStateFor(viewerId: PlayerId, room: RoomData): RoomState {
+  const watching = !room.players.some((p) => p.id === viewerId);
   const myPost = room.posts.find((p) => p.authorId === viewerId) ?? null;
   const viewerIsHost = room.players.some((p) => p.id === viewerId && p.isHost);
   return {
     roomId: room.roomId,
     phase: room.phase,
+    watching,
+    discord: room.discord,
     mode: room.mode,
     promptStyle: room.promptStyle,
     customPrompt:
@@ -91,13 +100,17 @@ export function roomStateFor(viewerId: PlayerId, room: RoomData): RoomState {
       name: p.name,
       isHost: p.isHost,
       avatar: p.avatar,
+      avatarUrl: p.avatarUrl,
       connected: room.connectedIds.has(p.id),
       done: isDone(room, p.id),
     })),
     step: room.step,
     deadline: room.deadline,
     myPost: myPost && { id: myPost.id, reason: myPost.reason },
-    photos: photosFor(viewerId, room),
+    photos:
+      watching && room.phase !== "reveal" && room.phase !== "result"
+        ? []
+        : photosFor(viewerId, room),
     myComments:
       room.phase === "commenting"
         ? Object.fromEntries(

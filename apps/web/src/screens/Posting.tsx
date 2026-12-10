@@ -4,7 +4,7 @@ import {
   ReasonTextSchema,
   type RoomState,
 } from "@repo/shared";
-import { Lock } from "lucide-react";
+import { Lock, Send } from "lucide-react";
 import { useRef, useState } from "react";
 import { ApiError, uploadPhoto } from "../api";
 import { isOverLimit, LimitedTextarea } from "../form/LimitedTextarea";
@@ -170,6 +170,13 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
           <Lock size={14} aria-hidden="true" />
           書いたことは、ひっくり返しまであなた以外には見えません
         </p>
+        {/* Discord の部屋で、ホストが「VC のチャットに送る」をオンにしているとき */}
+        {roomState?.discord?.canPost && roomState.discord.postToChannel && (
+          <p className="hint with-icon">
+            <Send size={14} aria-hidden="true" />
+            ひっくり返したあと、写真とコメントは VC のチャットにも送られます
+          </p>
+        )}
       </div>
     </Screen>
   );

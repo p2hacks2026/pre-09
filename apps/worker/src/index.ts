@@ -1,4 +1,9 @@
 import {
+  AnyRoomIdSchema,
+  type DiscordConfigResponse,
+  DiscordJoinRequestSchema,
+  DiscordTokenRequestSchema,
+  type DiscordTokenResponse,
   type ErrorResponse,
   JoinRequestSchema,
   type JoinResponse,
@@ -14,6 +19,16 @@ import {
   type UploadPhotoResponse,
 } from "@repo/shared";
 import { type Context, Hono } from "hono";
+import {
+  avatarUrlOf,
+  DiscordApiError,
+  discordConfig,
+  exchangeCode,
+  fetchActivityInstance,
+  fetchCurrentMember,
+  fetchCurrentUser,
+  playerNameOf,
+} from "./discord";
 import { isJpeg, readBodyUpTo } from "./photo";
 import type { JoinFailure } from "./room";
 
@@ -45,11 +60,15 @@ const JOIN_FAILURE_MESSAGES: Record<JoinFailure, string> = {
   started: "この部屋はもう始まっています",
 };
 
-/** URL のルーム ID を確かめ、部屋の Durable Object の ID を探す。だめならエラーのレスポンスを返す */
+/**
+ * URL の部屋の ID を確かめ、部屋の Durable Object の ID を探す。だめならエラーのレスポンスを返す。
+ * Discord の部屋の ID も受け付ける（参加者が写真や WebSocket を使うため）。
+ * Web 版の参加（POST /api/rooms/:roomId/players）だけは、6 桁のルーム ID しか受け付けない
+ */
 async function findRoom(
   c: AppContext,
 ): Promise<{ roomId: RoomId; objectId: string } | Response> {
-  const roomId = RoomIdSchema.safeParse(c.req.param("roomId"));
+  const roomId = AnyRoomIdSchema.safeParse(c.req.param("roomId"));
   if (!roomId.success) return c.json(error(INVALID_ROOM_ID), 400);
   const objectId = await registry(c.env).find(roomId.data);
   if (!objectId) return c.json(error(ROOM_NOT_FOUND), 404);
@@ -99,8 +118,12 @@ app.get("/api/rooms/:roomId", async (c) => {
   return c.json({ roomId: room.roomId } satisfies RoomResponse);
 });
 
-// 部屋に参加する。参加者 ID と、本人だけが知るトークンを返す
+// 部屋に参加する。参加者 ID と、本人だけが知るトークンを返す。
+// 6 桁のルーム ID だけを受け付け、Discord の部屋には入れない（Discord の部屋の ID は推測できず、画面にも出さない）
 app.post("/api/rooms/:roomId/players", async (c) => {
+  if (!RoomIdSchema.safeParse(c.req.param("roomId")).success) {
+    return c.json(error(INVALID_ROOM_ID), 400);
+  }
   const room = await findRoom(c);
   if (room instanceof Response) return room;
   const body = await readJoinRequest(c);
@@ -193,6 +216,80 @@ app.get("/api/rooms/:roomId/photos/:postId", async (c) => {
       "X-Content-Type-Options": "nosniff",
     },
   });
+});
+
+// ---- Discord Activity（apps/worker/CLAUDE.md の「Discord Activity」） ----
+
+const DISCORD_NOT_CONFIGURED = "Discord で遊ぶための設定がまだです";
+const DISCORD_UNAVAILABLE =
+  "Discord につながりませんでした。もう一度試してください";
+
+// Discord のアプリの ID を返す（画面は、これで SDK を始める）。秘密の値ではない
+app.get("/api/discord/config", (c) => {
+  const config = discordConfig(c.env);
+  if (!config) return c.json(error(DISCORD_NOT_CONFIGURED), 503);
+  return c.json({ clientId: config.clientId } satisfies DiscordConfigResponse);
+});
+
+// SDK の authorize でもらったコードを、アクセストークンに換える。
+// アクセストークンは画面の authenticate と、次の POST /api/discord/rooms に使う。サーバーには保存しない
+app.post("/api/discord/token", async (c) => {
+  const config = discordConfig(c.env);
+  if (!config) return c.json(error(DISCORD_NOT_CONFIGURED), 503);
+  const body = DiscordTokenRequestSchema.safeParse(
+    await c.req.json().catch(() => null),
+  );
+  if (!body.success) return c.json(error("認可のコードがありません"), 400);
+  try {
+    const accessToken = await exchangeCode(config, body.data.code);
+    return c.json({ accessToken } satisfies DiscordTokenResponse);
+  } catch (e) {
+    console.error(e);
+    return c.json(error("Discord の認可ができませんでした"), 401);
+  }
+});
+
+// アクティビティのインスタンスの部屋に入る。部屋がなければ作り、最初の人をホストにする。
+// Discord のクライアントから来るデータはそのまま信じず、アクセストークンで本人を、
+// Bot のトークンで本人がそのインスタンスにいるかを、Discord に確かめてから入れる
+app.post("/api/discord/rooms", async (c) => {
+  const config = discordConfig(c.env);
+  if (!config) return c.json(error(DISCORD_NOT_CONFIGURED), 503);
+  const accessToken = c.req.header("Authorization")?.replace(/^Bearer /, "");
+  if (!accessToken) return c.json(error("Discord の認可がありません"), 401);
+  const body = DiscordJoinRequestSchema.safeParse(
+    await c.req.json().catch(() => null),
+  );
+  if (!body.success) return c.json(error("インスタンスがありません"), 400);
+  try {
+    const user = await fetchCurrentUser(accessToken);
+    const instance = await fetchActivityInstance(config, body.data.instanceId);
+    if (!instance?.users.includes(user.id)) {
+      return c.json(error("このアクティビティに参加していません"), 403);
+    }
+    const guildId = instance.location.guild_id ?? null;
+    const member = guildId
+      ? await fetchCurrentMember(accessToken, guildId)
+      : null;
+    const { roomId, objectId } = await registry(c.env).findOrCreateDiscord(
+      body.data.instanceId,
+    );
+    const joined = await roomObject(c.env, objectId).joinDiscord(roomId, {
+      discordUserId: user.id,
+      name: playerNameOf(user, member),
+      avatarUrl: avatarUrlOf(user, member, guildId),
+      channelId: instance.location.channel_id,
+      // VC のチャットに送れるのは、サーバーのチャンネル（gc）だけ。DM・グループ DM の通話（pc）では送れない
+      canPost: instance.location.kind === "gc" && guildId !== null,
+    });
+    return c.json(joined satisfies JoinResponse, 201);
+  } catch (e) {
+    console.error(e);
+    if (e instanceof DiscordApiError && e.status === 401) {
+      return c.json(error("Discord の認可が切れました"), 401);
+    }
+    return c.json(error(DISCORD_UNAVAILABLE), 502);
+  }
 });
 
 // 部屋の WebSocket につなぐ。つないだら最初に hello でトークンを送る

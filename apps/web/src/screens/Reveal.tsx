@@ -56,7 +56,11 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
 
   const playerOf = (id: PlayerId) => {
     const p = roomState.players.find((p) => p.id === id);
-    return { name: p?.name ?? "？", avatar: p?.avatar ?? 0 };
+    return {
+      name: p?.name ?? "？",
+      avatar: p?.avatar ?? 0,
+      avatarUrl: p?.avatarUrl ?? null,
+    };
   };
   // 写真の上に置く虫眼鏡。コメントを開くあいだは、いま開いたコメントのものだけ。ひっくり返したら全部
   const markers = cursor.reasonRevealed
@@ -84,7 +88,10 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
     <Screen
       actions={
         <>
-          <ReactionBar onReact={onReact} disabled={!connected} />
+          {/* 観戦している人（Discord でゲームの途中に開いた人）は、見るだけ。ほかの人のリアクションは浮かぶ */}
+          {!roomState.watching && (
+            <ReactionBar onReact={onReact} disabled={!connected} />
+          )}
           {isHost ? (
             <button
               type="button"
@@ -110,6 +117,7 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
         {photo.authorId === room.playerId && !cursor.reasonRevealed && (
           <span className="badge">あなたの写真</span>
         )}
+        {roomState.watching && <span className="badge muted">観戦中</span>}
       </div>
       {/* 写真を変えたら作り直し、ふわっと出す */}
       <RoomPhoto
@@ -126,6 +134,7 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
                 key={c.id}
                 point={c.point}
                 avatar={playerOf(c.authorId).avatar}
+                avatarUrl={playerOf(c.authorId).avatarUrl}
                 appear
               />
             ),
@@ -144,7 +153,11 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
 type BodyProps = {
   cursor: RevealCursor;
   photo: Photo;
-  playerOf: (id: PlayerId) => { name: string; avatar: number };
+  playerOf: (id: PlayerId) => {
+    name: string;
+    avatar: number;
+    avatarUrl: string | null;
+  };
   me: PlayerId;
 };
 

@@ -2,7 +2,7 @@ import type { Phase } from "@repo/shared";
 import type { ReactNode } from "react";
 import logo from "../assets/logo.webp";
 import { PHASE_LABELS, PHASES } from "../phases";
-import { formatRoomId, type Room } from "../room";
+import { formatRoomId, isDiscordRoom, type Room } from "../room";
 
 type Props = {
   room: Room;
@@ -14,7 +14,10 @@ type Props = {
 /** 進み具合のバーに出すフェーズ。待機（lobby）はゲームの前なので出さない */
 const STEPS: readonly Phase[] = PHASES.filter((p) => p !== "lobby");
 
-/** 部屋に入っているあいだ、上に出すヘッダー。ルーム ID と、ゲーム中はいまのフェーズを出す */
+/**
+ * 部屋に入っているあいだ、上に出すヘッダー。ルーム ID と、ゲーム中はいまのフェーズを出す。
+ * Discord の部屋には、口で伝えるルーム ID がないので出さない
+ */
 export function Header({ room, phase, leading }: Props) {
   const current = STEPS.indexOf(phase);
   return (
@@ -28,9 +31,11 @@ export function Header({ room, phase, leading }: Props) {
           width={800}
           height={320}
         />
-        <span className="room-label">
-          ルーム ID <b>{formatRoomId(room.roomId)}</b>
-        </span>
+        {!isDiscordRoom(room) && (
+          <span className="room-label">
+            ルーム ID <b>{formatRoomId(room.roomId)}</b>
+          </span>
+        )}
       </div>
       {phase !== "lobby" && (
         <ol className="steps" aria-label="フェーズ">

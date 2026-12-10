@@ -21,6 +21,11 @@ import {
 } from "@repo/shared";
 import { cleanupTime, earliest, roomPhotoPrefix } from "./cleanup";
 import {
+  buildRevealMessage,
+  discordConfig,
+  postChannelMessage,
+} from "./discord";
+import {
   commentingDeadline,
   hasTimeLimit,
   nextRevealProgress,
@@ -40,7 +45,10 @@ import {
   roomStateFor,
 } from "./roomState";
 
-/** WebSocket の attachment（2KB まで）。参加者 ID だけを入れる */
+/**
+ * WebSocket の attachment（2KB まで）。参加者 ID だけを入れる。
+ * 観戦している人（Discord でゲームの途中に開いた人）も、ここに観戦者の ID を入れる
+ */
 type Attachment = { playerId: PlayerId };
 
 /** 参加できなかったときの理由 */
@@ -49,6 +57,27 @@ export type JoinFailure = "full" | "started";
 export type JoinResult =
   | { ok: true; value: JoinResponse }
   | { ok: false; reason: JoinFailure };
+
+/** Discord の部屋に入るときに、Worker（index.ts）が Discord に確かめてから渡すもの */
+export type DiscordJoinInput = {
+  /** Discord のユーザー ID。同じ人が開き直したら、同じ参加者に戻すのに使う */
+  discordUserId: string;
+  /** 参加者の名前（サーバーニックネームなどを、名前の上限までにしたもの） */
+  name: PlayerName;
+  avatarUrl: string | null;
+  /** アクティビティを開いたチャンネル（VC。DM・グループ DM の通話も） */
+  channelId: string;
+  /** VC のチャットに投稿できる場所か（サーバーのチャンネルなら true） */
+  canPost: boolean;
+};
+
+/** Discord の部屋の設定。Web 版の部屋では null */
+type DiscordRoomInfo = {
+  channelId: string;
+  canPost: boolean;
+  /** 本人のコメントをひっくり返したときに、VC のチャットに送るか */
+  postToChannel: boolean;
+};
 
 export type LeaveResult = "ok" | "invalid" | "started";
 
@@ -127,6 +156,7 @@ type RoomInfo = {
   resultAt: number | null;
   /** 部屋の全員の接続が切れた時刻。だれかがつながっていれば null */
   emptySince: number | null;
+  discord: DiscordRoomInfo | null;
 };
 
 type RoomRow = {
@@ -143,6 +173,10 @@ type RoomRow = {
   reveal_reason_revealed: number;
   result_at: number | null;
   empty_since: number | null;
+  discord: number;
+  discord_channel_id: string | null;
+  discord_can_post: number;
+  channel_post: number;
 };
 type PlayerSqlRow = {
   id: string;
@@ -150,7 +184,18 @@ type PlayerSqlRow = {
   name: string;
   is_host: number;
   avatar: number;
+  avatar_url: string | null;
 };
+/** 観戦している人（Discord でゲームの途中に開いた人と、部屋がいっぱいで入れなかった人） */
+type WatcherSqlRow = {
+  id: string;
+  token: string;
+  discord_user_id: string;
+  name: string;
+  avatar_url: string | null;
+};
+/** つながっている接続。watching は観戦している人の接続 */
+type Connection = { ws: WebSocket; playerId: PlayerId; watching: boolean };
 type PostSqlRow = {
   author_id: string;
   photo_key: string;
@@ -229,6 +274,23 @@ export class Room extends DurableObject<Env> {
         "TEXT NOT NULL DEFAULT ''",
       );
       addColumnIfMissing(sql, "room", "prompt", "TEXT");
+      // Discord の部屋の設定。discord は Discord の部屋か（1）、discord_channel_id はアクティビティを開いたチャンネル、
+      // discord_can_post はそのチャンネル（VC のチャット）に投稿できる場所か、
+      // channel_post は本人のコメントをひっくり返したときに VC のチャットに送るか（ホストが選ぶ。はじめはオン）
+      addColumnIfMissing(sql, "room", "discord", "INTEGER NOT NULL DEFAULT 0");
+      addColumnIfMissing(sql, "room", "discord_channel_id", "TEXT");
+      addColumnIfMissing(
+        sql,
+        "room",
+        "discord_can_post",
+        "INTEGER NOT NULL DEFAULT 0",
+      );
+      addColumnIfMissing(
+        sql,
+        "room",
+        "channel_post",
+        "INTEGER NOT NULL DEFAULT 1",
+      );
       // seq は参加した順
       ctx.storage.sql.exec(
         `CREATE TABLE IF NOT EXISTS players (
@@ -246,6 +308,21 @@ export class Room extends DurableObject<Env> {
         "players",
         "avatar",
         "INTEGER NOT NULL DEFAULT 0",
+      );
+      // Discord の部屋で、Discord のユーザー ID（開き直したときに同じ参加者に戻す）とアイコンの URL
+      addColumnIfMissing(sql, "players", "discord_user_id", "TEXT");
+      addColumnIfMissing(sql, "players", "avatar_url", "TEXT");
+      // 観戦している人（Discord でゲームの途中に開いた人と、部屋がいっぱいで入れなかった人）。seq は開いた順。
+      // 次のゲームが始まるとき（「ルームに戻る」「もう一度」）に、つながっている人から参加者に移す
+      sql.exec(
+        `CREATE TABLE IF NOT EXISTS watchers (
+          seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          id TEXT NOT NULL UNIQUE,
+          token TEXT NOT NULL UNIQUE,
+          discord_user_id TEXT NOT NULL UNIQUE,
+          name TEXT NOT NULL,
+          avatar_url TEXT
+        )`,
       );
       // 投稿は 1 人 1 行（1 人 1 枚）。写真の画像は R2 に置き、ここには R2 のキー（photo_key）だけを置く。
       // 写真を選び直したら、id（投稿 ID）と photo_key を新しくする。reason は撮った理由を受け取るまで NULL。
@@ -324,6 +401,86 @@ export class Room extends DurableObject<Env> {
     return { ok: true, value: { roomId, playerId, token } };
   }
 
+  /**
+   * Discord の部屋に入る。本人がそのインスタンスにいることは、呼ぶ前に Worker（index.ts）で確かめておく。
+   * - 前に入ったことがある人（同じ Discord のユーザー ID）は、同じ参加者（か観戦者）に戻す
+   * - 待機中で空きがあれば参加者にする。部屋を開いた最初の人がホストになる
+   * - ゲームの途中か、部屋がいっぱいなら、観戦者にする（次のゲームが始まるときに参加者に移す）
+   */
+  async joinDiscord(
+    roomId: RoomId,
+    input: DiscordJoinInput,
+  ): Promise<JoinResponse> {
+    // 部屋を作って最初の人を入れるまでは await を挟まない（同時に開いた人がいても、最初の人がホストになるように）
+    const created = !this.readRoom();
+    if (created) {
+      // 作った人が WebSocket でつながらないまま放っておかれても片付くよう、はじめは「全員の接続が切れている」ことにする
+      this.ctx.storage.sql.exec(
+        `INSERT INTO room (id, room_id, phase, empty_since, discord, discord_channel_id, discord_can_post)
+         VALUES (1, ?, ?, ?, 1, ?, ?)`,
+        roomId,
+        "lobby" satisfies Phase,
+        Date.now(),
+        input.channelId,
+        input.canPost ? 1 : 0,
+      );
+    }
+    const room = this.readRoom();
+    const player = this.ctx.storage.sql
+      .exec<{ id: string; token: string }>(
+        "SELECT id, token FROM players WHERE discord_user_id = ?",
+        input.discordUserId,
+      )
+      .toArray()[0];
+    if (player) {
+      // アイコンは変わっているかもしれないので新しくする。名前は待機画面で変えたかもしれないので、そのままにする
+      this.ctx.storage.sql.exec(
+        "UPDATE players SET avatar_url = ? WHERE id = ?",
+        input.avatarUrl,
+        player.id,
+      );
+      this.broadcastState();
+      return { roomId, playerId: player.id, token: player.token };
+    }
+    const watcher = this.ctx.storage.sql
+      .exec<{ id: string; token: string }>(
+        "SELECT id, token FROM watchers WHERE discord_user_id = ?",
+        input.discordUserId,
+      )
+      .toArray()[0];
+    if (watcher) {
+      return { roomId, playerId: watcher.id, token: watcher.token };
+    }
+    const id = crypto.randomUUID();
+    const token = randomToken();
+    const players = this.readPlayers();
+    if (room?.phase === "lobby" && players.length < ROOM_CAPACITY) {
+      this.ctx.storage.sql.exec(
+        `INSERT INTO players (id, token, name, is_host, avatar, discord_user_id, avatar_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        id,
+        token,
+        input.name,
+        players.length === 0 ? 1 : 0,
+        pickAvatar(players.map((p) => p.avatar)),
+        input.discordUserId,
+        input.avatarUrl,
+      );
+      this.broadcastState();
+    } else {
+      this.ctx.storage.sql.exec(
+        "INSERT INTO watchers (id, token, discord_user_id, name, avatar_url) VALUES (?, ?, ?, ?, ?)",
+        id,
+        token,
+        input.discordUserId,
+        input.name,
+        input.avatarUrl,
+      );
+    }
+    if (created) await this.syncAlarm();
+    return { roomId, playerId: id, token };
+  }
+
   /** 待機画面の「退出」 */
   async removePlayer(token: SessionToken): Promise<LeaveResult> {
     const player = this.findPlayerByToken(token);
@@ -381,7 +538,9 @@ export class Room extends DurableObject<Env> {
     token: SessionToken,
     postId: PostId,
   ): Promise<FindPhotoResult> {
-    const viewer = this.findPlayerByToken(token);
+    // 観戦している人も、reveal からは写真を見られる
+    const player = this.findPlayerByToken(token);
+    const viewer = player ?? this.findWatcherByToken(token);
     if (!viewer) return { ok: false, reason: "invalid" };
     const room = this.readRoom();
     const post = this.ctx.storage.sql
@@ -393,10 +552,12 @@ export class Room extends DurableObject<Env> {
     if (
       !room ||
       !post ||
-      !canViewPhoto(room.phase, viewer.id, {
-        authorId: post.author_id,
-        reason: post.reason,
-      })
+      !canViewPhoto(
+        room.phase,
+        viewer.id,
+        { authorId: post.author_id, reason: post.reason },
+        player === null,
+      )
     ) {
       return { ok: false, reason: "notFound" };
     }
@@ -441,7 +602,74 @@ export class Room extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) {
       if (attachmentOf(ws)?.playerId === player.id) ws.close(code, reason);
     }
+    // 空きができたので、部屋がいっぱいで観戦していた人を入れる（Discord の部屋だけ）
+    this.promoteWatchers();
     this.broadcastState();
+  }
+
+  /**
+   * Discord の部屋で、観戦している人を参加者に移す。次のゲームが始まるとき（「ルームに戻る」「もう一度」）と、
+   * 待機中に空きができたときに呼ぶ。つながっている人から、開いた順に、定員まで移す。
+   * つながっていない観戦者は消す（開き直したら、また観戦者か参加者として入れる）。
+   * 移した人の接続の attachment は観戦者の ID のままで、それが参加者 ID になるので、つなぎ直さなくてよい
+   */
+  private promoteWatchers() {
+    const room = this.readRoom();
+    if (!room?.discord) return;
+    if (room.phase !== "lobby" && room.phase !== "posting") return;
+    const connected = new Set(
+      this.connectedSockets()
+        .filter((c) => c.watching)
+        .map((c) => c.playerId),
+    );
+    const watchers = this.ctx.storage.sql
+      .exec<WatcherSqlRow>(
+        "SELECT id, token, discord_user_id, name, avatar_url FROM watchers ORDER BY seq",
+      )
+      .toArray();
+    for (const w of watchers) {
+      if (!connected.has(w.id)) {
+        this.ctx.storage.sql.exec("DELETE FROM watchers WHERE id = ?", w.id);
+        continue;
+      }
+      const players = this.readPlayers();
+      if (players.length >= ROOM_CAPACITY) continue;
+      this.ctx.storage.sql.exec(
+        `INSERT INTO players (id, token, name, is_host, avatar, discord_user_id, avatar_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        w.id,
+        w.token,
+        w.name,
+        players.length === 0 ? 1 : 0,
+        pickAvatar(players.map((p) => p.avatar)),
+        w.discord_user_id,
+        w.avatar_url,
+      );
+      this.ctx.storage.sql.exec("DELETE FROM watchers WHERE id = ?", w.id);
+    }
+  }
+
+  /**
+   * Discord の部屋で、ホストの接続が切れていたら、つながっている参加者のうち一番先に入った人にホストを移す
+   * （Discord ではアクティビティを閉じたら戻ってこないことが多く、ホストがいないと進められなくなるため）。
+   * 閉じた人が戻ってきても、ホストには戻さない。closing は閉じかけの接続で、つながっている人に数えない
+   */
+  private handOverHostIfAway(closing?: WebSocket) {
+    if (!this.readRoom()?.discord) return;
+    const players = this.readPlayers();
+    const connected = new Set(
+      this.connectedSockets(closing)
+        .filter((c) => !c.watching)
+        .map((c) => c.playerId),
+    );
+    const host = players.find((p) => p.isHost);
+    if (host && connected.has(host.id)) return;
+    const next = players.find((p) => connected.has(p.id));
+    if (!next) return;
+    this.ctx.storage.sql.exec(
+      "UPDATE players SET is_host = CASE WHEN id = ? THEN 1 ELSE 0 END",
+      next.id,
+    );
   }
 
   // ---- WebSocket ----
@@ -475,7 +703,13 @@ export class Room extends DurableObject<Env> {
     // hello のあとのメッセージは、送った参加者が決まっている
     const sender = this.senderOf(ws);
     if (!sender) {
-      send(ws, { type: "error", error: "先に hello を送ってください" });
+      // 観戦している人は、見るだけで、何も送れない
+      send(ws, {
+        type: "error",
+        error: attachmentOf(ws)
+          ? "観戦しているあいだはできません"
+          : "先に hello を送ってください",
+      });
       return;
     }
     switch (parsed.type) {
@@ -486,6 +720,7 @@ export class Room extends DurableObject<Env> {
       case "setMode":
       case "setPromptStyle":
       case "setCustomPrompt":
+      case "setChannelPost":
         await this.lobbyAction(ws, sender, parsed);
         return;
       case "start":
@@ -649,8 +884,16 @@ export class Room extends DurableObject<Env> {
           totalComments,
           posts.length,
         );
-        if (next) this.setRevealProgress(next);
-        else this.setPhase("result", null);
+        if (next) {
+          this.setRevealProgress(next);
+          // 本人のコメントをひっくり返したら、写真とコメントを VC のチャットに送る（Discord の部屋で、ホストがオンにしたとき）。
+          // 送るのに時間がかかっても、ゲームは待たせない
+          if (post && next.reasonRevealed && !room.reveal.reasonRevealed) {
+            this.ctx.waitUntil(this.postRevealToChannel(room, post));
+          }
+        } else {
+          this.setPhase("result", null);
+        }
         break;
       }
       case "lobby":
@@ -701,8 +944,58 @@ export class Room extends DurableObject<Env> {
       to,
       to === "posting" ? postingDeadline(room.mode, Date.now()) : null,
     );
+    // 次のゲームが始まるので、観戦していた人を参加者に移す（Discord の部屋だけ）
+    this.promoteWatchers();
     await this.commit();
     for (const key of keys) await this.deletePhotoObject(key);
+  }
+
+  /**
+   * 本人のコメントをひっくり返した写真を、写真・撮った人・本人のコメント・みんなのコメントを 1 つの Embed にして、
+   * VC のチャットに送る。Discord の部屋で、投稿できる場所で、ホストがオンにしているときだけ。
+   * 送れなくても（Bot がサーバーにいない・権限がない など）、ゲームは止めずにログだけ残す
+   */
+  private async postRevealToChannel(room: RoomInfo, post: PostRow) {
+    const discord = room.discord;
+    if (!discord?.canPost || !discord.postToChannel) return;
+    const config = discordConfig(this.env);
+    if (!config) return;
+    // await の前に、送る中身を SQLite から読んでおく（待っているあいだに次のゲームになって消えても困らないように）
+    const photoKey = this.ctx.storage.sql
+      .exec<{ photo_key: string }>(
+        "SELECT photo_key FROM posts WHERE id = ?",
+        post.id,
+      )
+      .toArray()[0]?.photo_key;
+    if (!photoKey) return;
+    const players = this.readPlayers();
+    const playerOf = (id: PlayerId) => players.find((p) => p.id === id);
+    const author = playerOf(post.authorId);
+    const message = buildRevealMessage({
+      author: {
+        name: author?.name ?? "？",
+        avatarUrl: author?.avatarUrl ?? null,
+      },
+      reason: post.reason,
+      comments: this.readComments()
+        .filter((c) => c.postId === post.id)
+        .map((c) => ({
+          authorName: playerOf(c.authorId)?.name ?? "？",
+          text: c.text,
+          pointed: c.point !== null,
+        })),
+      prompt: room.prompt,
+    });
+    try {
+      const object = await this.env.PHOTOS.get(photoKey);
+      if (!object) return;
+      await postChannelMessage(config, discord.channelId, message.payload, {
+        bytes: await object.arrayBuffer(),
+        filename: message.filename,
+      });
+    } catch (e) {
+      console.error("VC のチャットに送れませんでした", e);
+    }
   }
 
   /**
@@ -945,7 +1238,8 @@ export class Room extends DurableObject<Env> {
           | "kick"
           | "setMode"
           | "setPromptStyle"
-          | "setCustomPrompt";
+          | "setCustomPrompt"
+          | "setChannelPost";
       }
     >,
   ) {
@@ -954,6 +1248,24 @@ export class Room extends DurableObject<Env> {
       return;
     }
     switch (parsed.type) {
+      case "setChannelPost":
+        if (!sender.isHost) {
+          send(ws, { type: "error", error: "ホストだけができます" });
+          return;
+        }
+        if (!this.readRoom()?.discord?.canPost) {
+          send(ws, {
+            type: "error",
+            error: "この部屋では VC のチャットに送れません",
+          });
+          return;
+        }
+        this.ctx.storage.sql.exec(
+          "UPDATE room SET channel_post = ? WHERE id = 1",
+          parsed.enabled ? 1 : 0,
+        );
+        this.broadcastState();
+        return;
       case "setMode":
         if (!sender.isHost) {
           send(ws, { type: "error", error: "ホストだけができます" });
@@ -1046,6 +1358,8 @@ export class Room extends DurableObject<Env> {
       // すでに閉じている
     }
     if (this.deleted) return;
+    // Discord の部屋でホストが閉じたら、ほかの人にホストを移す
+    this.handOverHostIfAway(ws);
     // 切れた人を「切断中」にして、ほかの人に知らせる
     this.broadcastState(ws);
     await this.updateConnections(ws);
@@ -1053,24 +1367,30 @@ export class Room extends DurableObject<Env> {
 
   async webSocketError(ws: WebSocket) {
     if (this.deleted) return;
+    this.handOverHostIfAway(ws);
     this.broadcastState(ws);
     await this.updateConnections(ws);
   }
 
-  /** トークンで参加者を見分け、この接続をその参加者のものにする（再接続も同じ） */
+  /** トークンで参加者（か観戦者）を見分け、この接続をその人のものにする（再接続も同じ） */
   private async hello(ws: WebSocket, token: SessionToken) {
-    const player = this.findPlayerByToken(token);
-    if (!player) {
+    const person =
+      this.findPlayerByToken(token) ?? this.findWatcherByToken(token);
+    if (!person) {
       ws.close(CloseCode.InvalidSession, "この部屋の参加者ではありません");
       return;
     }
-    // 同じ参加者の古い接続（別のタブなど）は閉じて、新しい接続を残す
+    // 同じ人の古い接続（別のタブなど）は閉じて、新しい接続を残す
     for (const other of this.ctx.getWebSockets()) {
-      if (other !== ws && attachmentOf(other)?.playerId === player.id) {
+      if (other !== ws && attachmentOf(other)?.playerId === person.id) {
         other.close(CloseCode.Replaced, "別の画面でつながりました");
       }
     }
-    ws.serializeAttachment({ playerId: player.id } satisfies Attachment);
+    ws.serializeAttachment({ playerId: person.id } satisfies Attachment);
+    // ホストが閉じたまま、ひとりきりだった部屋に人が来たときも、ホストを移す（Discord の部屋だけ）
+    this.handOverHostIfAway();
+    // 部屋がいっぱいで観戦していた人が、待機中に開き直したら、空きがあれば入れる
+    if (this.inLobby()) this.promoteWatchers();
     this.broadcastState();
     await this.updateConnections();
   }
@@ -1091,7 +1411,9 @@ export class Room extends DurableObject<Env> {
       customPrompt: room.customPrompt,
       prompt: room.prompt,
       players: this.readPlayers(),
-      connectedIds: new Set(sockets.map((s) => s.playerId)),
+      connectedIds: new Set(
+        sockets.filter((s) => !s.watching).map((s) => s.playerId),
+      ),
       step: room.step,
       deadline: room.deadline,
       posts: this.readGamePosts(),
@@ -1103,26 +1425,36 @@ export class Room extends DurableObject<Env> {
           .map((r) => r.player_id),
       ),
       reveal: room.phase === "reveal" ? room.reveal : null,
+      discord: room.discord && {
+        canPost: room.discord.canPost,
+        postToChannel: room.discord.postToChannel,
+      },
     };
+    // 観戦している人にも、その人に向けた状態（reveal と result の写真だけ）を送る
     for (const { ws, playerId } of sockets) {
       send(ws, { type: "state", state: roomStateFor(playerId, data) });
     }
   }
 
   /**
-   * 参加者が決まっている（hello を済ませた）接続。closing は閉じかけの接続で、入れない。
-   * 退出・キックで閉じた接続もまだ残っていることがあるので、参加者がいなくなった接続も入れない
+   * 参加者か観戦者が決まっている（hello を済ませた）接続。closing は閉じかけの接続で、入れない。
+   * 退出・キックで閉じた接続もまだ残っていることがあるので、参加者・観戦者がいなくなった接続も入れない
    */
-  private connectedSockets(
-    closing?: WebSocket,
-  ): { ws: WebSocket; playerId: PlayerId }[] {
+  private connectedSockets(closing?: WebSocket): Connection[] {
     const playerIds = new Set(this.readPlayers().map((p) => p.id));
-    return this.ctx.getWebSockets().flatMap((ws) => {
+    const watcherIds = new Set(
+      this.ctx.storage.sql
+        .exec<{ id: string }>("SELECT id FROM watchers")
+        .toArray()
+        .map((w) => w.id),
+    );
+    return this.ctx.getWebSockets().flatMap((ws): Connection[] => {
       if (ws === closing) return [];
-      const attachment = attachmentOf(ws);
-      return attachment && playerIds.has(attachment.playerId)
-        ? [{ ws, playerId: attachment.playerId }]
-        : [];
+      const playerId = attachmentOf(ws)?.playerId;
+      if (!playerId) return [];
+      if (playerIds.has(playerId)) return [{ ws, playerId, watching: false }];
+      if (watcherIds.has(playerId)) return [{ ws, playerId, watching: true }];
+      return [];
     });
   }
 
@@ -1144,7 +1476,8 @@ export class Room extends DurableObject<Env> {
       .exec<RoomRow>(
         `SELECT room_id, phase, mode, prompt_style, custom_prompt, prompt, step, deadline,
            reveal_photo_index, reveal_opened, reveal_reason_revealed,
-           result_at, empty_since
+           result_at, empty_since,
+           discord, discord_channel_id, discord_can_post, channel_post
          FROM room WHERE id = 1`,
       )
       .toArray()[0];
@@ -1165,6 +1498,14 @@ export class Room extends DurableObject<Env> {
           },
           resultAt: row.result_at,
           emptySince: row.empty_since,
+          discord:
+            row.discord === 1 && row.discord_channel_id
+              ? {
+                  channelId: row.discord_channel_id,
+                  canPost: row.discord_can_post === 1,
+                  postToChannel: row.channel_post === 1,
+                }
+              : null,
         }
       : null;
   }
@@ -1207,7 +1548,7 @@ export class Room extends DurableObject<Env> {
   private readPlayers(): PlayerRow[] {
     return this.ctx.storage.sql
       .exec<PlayerSqlRow>(
-        "SELECT id, token, name, is_host, avatar FROM players ORDER BY seq",
+        "SELECT id, token, name, is_host, avatar, avatar_url FROM players ORDER BY seq",
       )
       .toArray()
       .map(toPlayerRow);
@@ -1216,11 +1557,19 @@ export class Room extends DurableObject<Env> {
   private findPlayerByToken(token: SessionToken): PlayerRow | null {
     const row = this.ctx.storage.sql
       .exec<PlayerSqlRow>(
-        "SELECT id, token, name, is_host, avatar FROM players WHERE token = ?",
+        "SELECT id, token, name, is_host, avatar, avatar_url FROM players WHERE token = ?",
         token,
       )
       .toArray()[0];
     return row ? toPlayerRow(row) : null;
+  }
+
+  /** 観戦している人。トークンが観戦者のものでなければ null */
+  private findWatcherByToken(token: SessionToken): { id: PlayerId } | null {
+    const row = this.ctx.storage.sql
+      .exec<{ id: string }>("SELECT id FROM watchers WHERE token = ?", token)
+      .toArray()[0];
+    return row ? { id: row.id } : null;
   }
 }
 
@@ -1231,5 +1580,6 @@ function toPlayerRow(row: PlayerSqlRow): PlayerRow {
     name: row.name,
     isHost: row.is_host === 1,
     avatar: row.avatar,
+    avatarUrl: row.avatar_url,
   };
 }

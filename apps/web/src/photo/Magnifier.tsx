@@ -12,12 +12,14 @@ type Props = {
   point: CommentPoint;
   /** 書いた人のアバター。どのコメントの虫眼鏡か分かるように、柄の先に小さく出す */
   avatar?: number;
+  /** 書いた人の Discord のアイコン（Discord の部屋だけ） */
+  avatarUrl?: string | null;
   /** ふわっと出す */
   appear?: boolean;
 };
 
 /** 写真の上の虫眼鏡。写真の枠（RoomPhoto の .room-photo-box）の中に置く */
-export function Magnifier({ point, avatar, appear }: Props) {
+export function Magnifier({ point, avatar, avatarUrl, appear }: Props) {
   return (
     <span
       className={appear ? "magnifier appear-fade" : "magnifier"}
@@ -33,7 +35,12 @@ export function Magnifier({ point, avatar, appear }: Props) {
         className="magnifier-icon"
       />
       {avatar !== undefined && (
-        <Avatar index={avatar} size={20} className="magnifier-avatar" />
+        <Avatar
+          index={avatar}
+          url={avatarUrl}
+          size={20}
+          className="magnifier-avatar"
+        />
       )}
     </span>
   );

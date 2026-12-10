@@ -114,6 +114,68 @@ export function HelpMenu() {
   );
 }
 
+/** ヘッダーのヘルプのボタンで、いま開いているポップアップ */
+type HeaderHelpPanel = "menu" | "privacy" | "license";
+
+/**
+ * ヘッダーの左上に置くヘルプのボタン（アイコンと、その真下に「ヘルプ」）。
+ * Discord ではトップ画面を出さないので、右下の「？」の代わりに、待機画面のヘッダー（Web 版の退出ボタンの場所）に置く。
+ * 押すとポップアップで「プライバシーポリシー」「ライセンス」を選び、大きなポップアップで全文を出す
+ */
+export function HeaderHelpButton() {
+  const [panel, setPanel] = useState<HeaderHelpPanel | null>(null);
+  const close = () => setPanel(null);
+  return (
+    <>
+      <button
+        type="button"
+        className="exit-button"
+        aria-haspopup="dialog"
+        onClick={() => setPanel("menu")}
+      >
+        <CircleQuestionMark size={22} aria-hidden="true" />
+        <span>ヘルプ</span>
+      </button>
+      <Modal open={panel === "menu"} onClose={close} title="ヘルプ">
+        <div className="menu-actions">
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => setPanel("privacy")}
+          >
+            <ShieldCheck size={18} aria-hidden="true" />
+            プライバシーポリシー
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => setPanel("license")}
+          >
+            <FileText size={18} aria-hidden="true" />
+            ライセンス
+          </button>
+        </div>
+      </Modal>
+      <Modal
+        open={panel === "privacy"}
+        onClose={close}
+        title="プライバシーポリシー"
+        size="large"
+      >
+        <PrivacyPolicy />
+      </Modal>
+      <Modal
+        open={panel === "license"}
+        onClose={close}
+        title="ライセンス"
+        size="large"
+      >
+        {panel === "license" && <LicenseText />}
+      </Modal>
+    </>
+  );
+}
+
 /** ライセンスの全文の置き場所（apps/web/public から、そのまま配信している） */
 const LICENSE_URL = "/third-party-licenses.txt";
 

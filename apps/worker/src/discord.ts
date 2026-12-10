@@ -1,0 +1,343 @@
+import { PLAYER_NAME_MAX_LENGTH } from "@repo/shared";
+import { z } from "zod";
+
+// Discord Activity で使う、Discord の API の呼び出しと、入力と出力だけで確かめられる関数。
+// 決まりごとは apps/worker/CLAUDE.md の「Discord Activity」にある
+
+const DISCORD_API = "https://discord.com/api/v10";
+const DISCORD_CDN = "https://cdn.discordapp.com";
+
+/**
+ * Bot として Discord の API を呼ぶときの User-Agent。
+ * Discord は Bot のリクエストに「DiscordBot (URL, 版)」の形を求めている
+ */
+const BOT_USER_AGENT = "DiscordBot (https://mikata.hiraganas.workers.dev, 1)";
+
+/** Discord のアプリの設定。値は wrangler secret（本番）と .dev.vars（手元）に置き、リポジトリには書かない */
+export type DiscordConfig = {
+  clientId: string;
+  clientSecret: string;
+  botToken: string;
+};
+
+/**
+ * 環境変数から Discord の設定を読む。どれか 1 つでもなければ null（Discord Activity は使えない）。
+ * 秘密の値は wrangler types の型に出ないことがある（.dev.vars がない CI など）ので、ここで確かめて読む
+ */
+export function discordConfig(env: object): DiscordConfig | null {
+  const values = env as Record<string, unknown>;
+  const read = (key: string) => {
+    const v = values[key];
+    return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
+  };
+  const clientId = read("DISCORD_CLIENT_ID");
+  const clientSecret = read("DISCORD_CLIENT_SECRET");
+  const botToken = read("DISCORD_BOT_TOKEN");
+  if (!clientId || !clientSecret || !botToken) return null;
+  return { clientId, clientSecret, botToken };
+}
+
+// ---- Discord の API ----
+
+/** Discord の API が思った答えを返さなかった */
+export class DiscordApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+const TokenResponseSchema = z.object({ access_token: z.string().min(1) });
+
+/** Discord の ID（snowflake）。数字の文字列 */
+const SnowflakeSchema = z.string().regex(/^\d{1,25}$/);
+
+const UserSchema = z.object({
+  id: SnowflakeSchema,
+  username: z.string(),
+  global_name: z.string().nullish(),
+  avatar: z.string().nullish(),
+});
+
+export type DiscordUser = z.infer<typeof UserSchema>;
+
+const GuildMemberSchema = z.object({
+  nick: z.string().nullish(),
+  avatar: z.string().nullish(),
+});
+
+export type DiscordGuildMember = z.infer<typeof GuildMemberSchema>;
+
+const ActivityInstanceSchema = z.object({
+  users: z.array(z.string()),
+  location: z.object({
+    /** gc: サーバーのチャンネル、pc: DM やグループ DM */
+    kind: z.string(),
+    channel_id: SnowflakeSchema,
+    guild_id: SnowflakeSchema.nullish(),
+  }),
+});
+
+export type DiscordActivityInstance = z.infer<typeof ActivityInstanceSchema>;
+
+async function readJson<T>(res: Response, schema: z.ZodType<T>): Promise<T> {
+  const result = schema.safeParse(await res.json().catch(() => null));
+  if (!result.success) {
+    throw new DiscordApiError("Discord の API の答えが読めませんでした", 502);
+  }
+  return result.data;
+}
+
+/** SDK の authorize でもらったコードを、アクセストークンに換える */
+export async function exchangeCode(
+  config: DiscordConfig,
+  code: string,
+): Promise<string> {
+  const res = await fetch(`${DISCORD_API}/oauth2/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
+      grant_type: "authorization_code",
+      code,
+    }),
+  });
+  if (!res.ok) {
+    throw new DiscordApiError("認可のコードを換えられませんでした", res.status);
+  }
+  return (await readJson(res, TokenResponseSchema)).access_token;
+}
+
+/** アクセストークンの持ち主（本人） */
+export async function fetchCurrentUser(
+  accessToken: string,
+): Promise<DiscordUser> {
+  const res = await fetch(`${DISCORD_API}/users/@me`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) {
+    throw new DiscordApiError(
+      "Discord のユーザーを確かめられませんでした",
+      res.status,
+    );
+  }
+  return readJson(res, UserSchema);
+}
+
+/** 本人の、そのサーバーでのニックネームとアイコン（スコープ guilds.members.read）。取れなければ null */
+export async function fetchCurrentMember(
+  accessToken: string,
+  guildId: string,
+): Promise<DiscordGuildMember | null> {
+  const res = await fetch(`${DISCORD_API}/users/@me/guilds/${guildId}/member`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) return null;
+  const result = GuildMemberSchema.safeParse(
+    await res.json().catch(() => null),
+  );
+  return result.success ? result.data : null;
+}
+
+/**
+ * アクティビティのインスタンス（同じ VC でアクティビティを開いている人たち）。Bot のトークンで呼ぶ。
+ * インスタンスがなければ null
+ */
+export async function fetchActivityInstance(
+  config: DiscordConfig,
+  instanceId: string,
+): Promise<DiscordActivityInstance | null> {
+  const res = await fetch(
+    `${DISCORD_API}/applications/${config.clientId}/activity-instances/${encodeURIComponent(instanceId)}`,
+    {
+      headers: {
+        Authorization: `Bot ${config.botToken}`,
+        "User-Agent": BOT_USER_AGENT,
+      },
+    },
+  );
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw new DiscordApiError(
+      "インスタンスを確かめられませんでした",
+      res.status,
+    );
+  }
+  return readJson(res, ActivityInstanceSchema);
+}
+
+/**
+ * Bot としてチャンネルにメッセージを送る（写真を 1 枚付ける）。
+ * VC のチャットには、VC のチャンネル ID に送る。Bot がそのサーバーに入っていて、
+ * 「チャンネルを見る」「メッセージを送信」「埋め込みリンク」「ファイルを添付」を持っている必要がある
+ */
+export async function postChannelMessage(
+  config: DiscordConfig,
+  channelId: string,
+  payload: DiscordMessagePayload,
+  photo: { bytes: ArrayBuffer; filename: string },
+): Promise<void> {
+  const form = new FormData();
+  form.append("payload_json", JSON.stringify(payload));
+  form.append(
+    "files[0]",
+    new Blob([photo.bytes], { type: "image/jpeg" }),
+    photo.filename,
+  );
+  const res = await fetch(`${DISCORD_API}/channels/${channelId}/messages`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bot ${config.botToken}`,
+      "User-Agent": BOT_USER_AGENT,
+    },
+    body: form,
+  });
+  if (!res.ok) {
+    throw new DiscordApiError(
+      `チャンネルに送れませんでした: ${await res.text().catch(() => "")}`,
+      res.status,
+    );
+  }
+}
+
+// ---- 名前とアイコン ----
+
+/**
+ * 参加者の名前にする文字列。サーバーニックネーム → 表示名 → ユーザー名の順に、あるものを使う。
+ * 名前の上限（PLAYER_NAME_MAX_LENGTH）を超える分は切る。絵文字などを途中で切らないよう、文字ごとに数える
+ */
+export function playerNameOf(
+  user: Pick<DiscordUser, "username" | "global_name">,
+  member: DiscordGuildMember | null,
+): string {
+  const full =
+    [member?.nick, user.global_name, user.username]
+      .map((n) => n?.trim() ?? "")
+      .find((n) => n !== "") ?? "";
+  let name = "";
+  for (const char of full) {
+    // PlayerNameSchema は UTF-16 の長さで数えるので、それを超えないところまで足す
+    if (name.length + char.length > PLAYER_NAME_MAX_LENGTH) break;
+    name += char;
+  }
+  return name.trim() || "ゲスト";
+}
+
+/** アイコンの画像のハッシュ（動くアイコンは a_ で始まる） */
+const AVATAR_HASH = /^(a_)?[0-9a-f]{32}$/;
+
+/** 画面で出すアイコンの大きさ（px）。画面では 20〜36px で出す */
+const AVATAR_SIZE = 64;
+
+/**
+ * 参加者のアイコンの URL。サーバープロフィールのアイコン → Discord のアイコンの順に、あるものを使う。
+ * どちらもなければ null（画面ではイラストのアバターを出す）。動くアイコンも、止まった PNG で出す
+ */
+export function avatarUrlOf(
+  user: Pick<DiscordUser, "id" | "avatar">,
+  member: DiscordGuildMember | null,
+  guildId: string | null,
+): string | null {
+  if (!SnowflakeSchema.safeParse(user.id).success) return null;
+  if (
+    guildId &&
+    SnowflakeSchema.safeParse(guildId).success &&
+    member?.avatar &&
+    AVATAR_HASH.test(member.avatar)
+  ) {
+    return `${DISCORD_CDN}/guilds/${guildId}/users/${user.id}/avatars/${member.avatar}.png?size=${AVATAR_SIZE}`;
+  }
+  if (user.avatar && AVATAR_HASH.test(user.avatar)) {
+    return `${DISCORD_CDN}/avatars/${user.id}/${user.avatar}.png?size=${AVATAR_SIZE}`;
+  }
+  return null;
+}
+
+// ---- VC のチャットに送るメッセージ ----
+
+/** Discord に送るメッセージの本文（multipart の payload_json） */
+export type DiscordMessagePayload = {
+  embeds: {
+    color: number;
+    author: { name: string; icon_url?: string };
+    fields: { name: string; value: string }[];
+    image: { url: string };
+    footer: { text: string };
+  }[];
+  attachments: { id: number; filename: string }[];
+  /** 名前やコメントに @ が入っていても、誰にも通知しない */
+  allowed_mentions: { parse: never[] };
+};
+
+/** Embed の左の線の色（アプリの主な色のオレンジ） */
+const EMBED_COLOR = 0xf98f1f;
+
+/** 写真の添付ファイルの名前。Embed の画像は attachment:// でこれを指す */
+const PHOTO_FILENAME = "photo.jpg";
+
+/**
+ * Discord の書式（太字・引用・リンクなど）として読まれる文字の前に \ を付け、書いたとおりに出す。
+ * Embed のフィールドの値は書式が効くので、参加者が書いた文はこれを通す
+ */
+export function escapeMarkdown(text: string): string {
+  return text.replace(/[\\*_~`|>#[\]()<:@-]/g, "\\$&");
+}
+
+export type RevealPostInput = {
+  /** 撮った人 */
+  author: { name: string; avatarUrl: string | null };
+  /** 本人のコメント */
+  reason: string;
+  /** みんなのコメント（開いた順） */
+  comments: { authorName: string; text: string; pointed: boolean }[];
+  /** ゲームのお題。出さないときは null */
+  prompt: string | null;
+};
+
+/**
+ * 本人のコメントをひっくり返したときに、VC のチャットに送るメッセージ。
+ * 写真・撮った人・本人のコメント・みんなのコメント（書いた人の名前付き）を、1 つの Embed にまとめる。
+ * 写真は photo.jpg として添付し、Embed の画像にする
+ */
+export function buildRevealMessage(input: RevealPostInput): {
+  payload: DiscordMessagePayload;
+  filename: string;
+} {
+  const fields = [
+    { name: "本人のコメント", value: escapeMarkdown(input.reason) },
+    ...(input.comments.length === 0
+      ? [{ name: "みんなのコメント", value: "コメントはありませんでした" }]
+      : input.comments.map((c) => ({
+          name: c.pointed ? `${c.authorName}（写真の一部分）` : c.authorName,
+          value: escapeMarkdown(c.text),
+        }))),
+  ];
+  return {
+    filename: PHOTO_FILENAME,
+    payload: {
+      embeds: [
+        {
+          color: EMBED_COLOR,
+          author: {
+            name: `${input.author.name}さんの写真`,
+            ...(input.author.avatarUrl
+              ? { icon_url: input.author.avatarUrl }
+              : {}),
+          },
+          fields,
+          image: { url: `attachment://${PHOTO_FILENAME}` },
+          footer: {
+            text: input.prompt
+              ? `ミカタ！ ・ お題: ${input.prompt}`
+              : "ミカタ！",
+          },
+        },
+      ],
+      attachments: [{ id: 0, filename: PHOTO_FILENAME }],
+      allowed_mentions: { parse: [] },
+    },
+  };
+}

@@ -16,8 +16,18 @@ export const RoomIdSchema = z.string().regex(/^[1-9]\d{5}$/);
 
 export type RoomId = z.infer<typeof RoomIdSchema>;
 
+/**
+ * Discord の部屋の ID。"d" と 32 桁の 16 進数（推測できない乱数）。
+ * Discord では同じアクティビティのインスタンスの人が自動で同じ部屋に入るので、画面には出さない。
+ * Web 版の参加（6 桁のルーム ID を入れる）では入れない
+ */
+export const DiscordRoomIdSchema = z.string().regex(/^d[0-9a-f]{32}$/);
+
+/** 部屋の ID。Web 版の 6 桁のルーム ID か、Discord の部屋の ID */
+export const AnyRoomIdSchema = z.union([RoomIdSchema, DiscordRoomIdSchema]);
+
 /** POST /api/rooms（部屋を作る）と GET /api/rooms/:roomId（部屋があるか）のレスポンス */
-export const RoomResponseSchema = z.object({ roomId: RoomIdSchema });
+export const RoomResponseSchema = z.object({ roomId: AnyRoomIdSchema });
 
 export type RoomResponse = z.infer<typeof RoomResponseSchema>;
 
@@ -139,12 +149,41 @@ export type JoinRequest = z.infer<typeof JoinRequestSchema>;
 
 /** POST /api/rooms と POST /api/rooms/:roomId/players のレスポンス。自分の参加者 ID とトークン */
 export const JoinResponseSchema = z.object({
-  roomId: RoomIdSchema,
+  roomId: AnyRoomIdSchema,
   playerId: PlayerIdSchema,
   token: SessionTokenSchema,
 });
 
 export type JoinResponse = z.infer<typeof JoinResponseSchema>;
+
+// ---- Discord Activity ----
+
+/** GET /api/discord/config のレスポンス。Discord のアプリの ID（公開してよい値） */
+export const DiscordConfigResponseSchema = z.object({
+  clientId: z.string().min(1),
+});
+
+export type DiscordConfigResponse = z.infer<typeof DiscordConfigResponseSchema>;
+
+/** POST /api/discord/token のリクエスト。SDK の authorize でもらったコード */
+export const DiscordTokenRequestSchema = z.object({
+  code: z.string().min(1).max(512),
+});
+
+/** POST /api/discord/token のレスポンス。SDK の authenticate に使う。サーバーには保存しない */
+export const DiscordTokenResponseSchema = z.object({
+  accessToken: z.string().min(1),
+});
+
+export type DiscordTokenResponse = z.infer<typeof DiscordTokenResponseSchema>;
+
+/**
+ * POST /api/discord/rooms（アクティビティのインスタンスの部屋に入る）のリクエスト。
+ * Discord のアクセストークンは Authorization ヘッダーで送る。レスポンスは JoinResponse
+ */
+export const DiscordJoinRequestSchema = z.object({
+  instanceId: z.string().min(1).max(256),
+});
 
 /** 部屋の状態に入れる参加者。トークンは入れない */
 export const PlayerSchema = z.object({
@@ -157,6 +196,11 @@ export const PlayerSchema = z.object({
     .int()
     .min(0)
     .max(AVATAR_COUNT - 1),
+  /**
+   * Discord の部屋で、Discord のアイコンの URL（https://cdn.discordapp.com/...）。
+   * あればイラストの代わりに出す。Web 版の部屋と、アイコンを設定していない人は null
+   */
+  avatarUrl: z.string().nullable(),
   /** WebSocket がつながっているか。切れていても参加者は消さず「切断中」にする */
   connected: z.boolean(),
   /**
@@ -292,8 +336,22 @@ export function acceptReaction(
  * 撮った理由・コメント・投稿者など、本人以外に見せないものは、明かされるまで入れない
  */
 export const RoomStateSchema = z.object({
-  roomId: RoomIdSchema,
+  roomId: AnyRoomIdSchema,
   phase: PhaseSchema,
+  /**
+   * 自分が観戦しているか。Discord の部屋で、ゲームの途中に開いた人（と、部屋がいっぱいで入れなかった人）。
+   * 観戦している人は players に入らず、reveal と result だけ見られる。次のゲームが始まるときに参加者になる
+   */
+  watching: z.boolean(),
+  /** Discord の部屋の設定。Web 版の部屋では null */
+  discord: z
+    .object({
+      /** VC のチャットに投稿できる場所か（サーバーのチャンネル。DM やグループ DM の通話ではできない） */
+      canPost: z.boolean(),
+      /** 本人のコメントをひっくり返したときに、写真とコメントを VC のチャットに送るか。ホストが待機画面で選ぶ */
+      postToChannel: z.boolean(),
+    })
+    .nullable(),
   mode: ModeSchema,
   /** お題の出し方 */
   promptStyle: PromptStyleSchema,
@@ -352,6 +410,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("setPromptStyle"), style: PromptStyleSchema }),
   // lobby: ホストがお題を書く（書きかけで送ることもある）
   z.object({ type: z.literal("setCustomPrompt"), text: CustomPromptSchema }),
+  // lobby: Discord の部屋で、ホストが VC のチャットに送るかを選ぶ
+  z.object({ type: z.literal("setChannelPost"), enabled: z.boolean() }),
   // lobby: ホストが「はじめる」を押す（posting に進む）
   z.object({ type: z.literal("start") }),
   // posting: 撮った理由を送って投稿を終える。写真は先に HTTP（POST /api/rooms/:roomId/photos）でアップロードしておく

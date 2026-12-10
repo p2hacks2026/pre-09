@@ -24,7 +24,11 @@ export function Result({ room, roomState, connected, send }: Props) {
   const photos = roomState?.photos ?? [];
   const playerOf = (id: PlayerId | null) => {
     const p = roomState?.players.find((p) => p.id === id);
-    return { name: p?.name ?? "？", avatar: p?.avatar ?? 0 };
+    return {
+      name: p?.name ?? "？",
+      avatar: p?.avatar ?? 0,
+      avatarUrl: p?.avatarUrl ?? null,
+    };
   };
   const isHost =
     roomState?.players.some((p) => p.id === room.playerId && p.isHost) ?? false;
@@ -62,6 +66,9 @@ export function Result({ room, roomState, connected, send }: Props) {
       <p className="lead">
         一つの写真に、こんなにたくさんの見え方がありました。
       </p>
+      {roomState?.watching && (
+        <p className="hint">観戦中です。次のゲームから参加できます。</p>
+      )}
       {photos.length === 0 && (
         <p className="placeholder">写真が出されませんでした。</p>
       )}
@@ -82,13 +89,14 @@ export function Result({ room, roomState, connected, send }: Props) {
                       key={c.id}
                       point={c.point}
                       avatar={playerOf(c.authorId).avatar}
+                      avatarUrl={playerOf(c.authorId).avatarUrl}
                     />
                   ),
               )}
             </RoomPhoto>
             <div className="result-detail">
               <p className="result-author">
-                <Avatar index={author.avatar} />
+                <Avatar index={author.avatar} url={author.avatarUrl} />
                 {photo.authorId === room.playerId
                   ? "あなたの写真"
                   : `${author.name}さんの写真`}

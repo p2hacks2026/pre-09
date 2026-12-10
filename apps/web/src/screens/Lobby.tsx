@@ -30,7 +30,7 @@ import { NameField } from "../form/NameField";
 import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
 import { MODE_INFO, PROMPT_STYLE_LABEL, shiftMode } from "../modes";
-import { formatRoomId, type Room } from "../room";
+import { formatRoomId, isDiscordRoom, type Room } from "../room";
 
 type Props = {
   room: Room;
@@ -51,6 +51,8 @@ type Props = {
   onSetPromptStyle: (style: PromptStyle) => void;
   /** ホストが、お題を書く（打つのが止まってから送る） */
   onSetCustomPrompt: (text: string) => void;
+  /** Discord の部屋で、ホストが VC のチャットに送るかを選ぶ */
+  onSetChannelPost: (enabled: boolean) => void;
 };
 
 /** お題を打つのが止まってから、サーバーに送るまでの時間 */
@@ -115,7 +117,8 @@ const hostFirst = (players: Player[]) =>
 
 /**
  * 待機（lobby）。PC・横向きのタブレットでは左右 6:4 に分け、左にルーム ID とモード、右に参加者を出す。
- * 縦向きのタブレットとスマホでは、ルーム ID → モード → 参加者の順に縦に並べる
+ * 縦向きのタブレットとスマホでは、ルーム ID → モード → 参加者の順に縦に並べる。
+ * Discord の部屋では、ルーム ID の代わりに「VC のチャットに送る」の切り替えを出す（送れない場所では出さない）
  */
 export function Lobby({
   room,
@@ -128,7 +131,9 @@ export function Lobby({
   onSetMode,
   onSetPromptStyle,
   onSetCustomPrompt,
+  onSetChannelPost,
 }: Props) {
+  const discordRoom = isDiscordRoom(room);
   // モードとお題の出し方はサーバーが持ち、ホストが切り替えると全員の画面がそろって変わる
   const mode = roomState?.mode ?? "casual";
   const info = MODE_INFO[mode];
@@ -182,17 +187,33 @@ export function Lobby({
         )
       }
     >
-      <div className="lobby">
-        <section className="card lobby-room">
-          <div className="hint">ルーム ID</div>
-          {/* 口で伝えるためのもの。コピーボタンや共有ボタンは作らない（CLAUDE.md の判断の基準） */}
-          <div className="room-code">{formatRoomId(room.roomId)}</div>
-          <p className="hint">
-            {isHost
-              ? "このルーム ID を、一緒に遊ぶ人に口で伝えてください。"
-              : "まだ来ていない人には、このルーム ID を口で伝えてください。"}
-          </p>
-        </section>
+      <div
+        className={
+          discordRoom && !roomState?.discord?.canPost
+            ? "lobby no-room"
+            : "lobby"
+        }
+      >
+        {discordRoom ? (
+          roomState?.discord?.canPost && (
+            <ChannelPostField
+              enabled={roomState.discord.postToChannel}
+              isHost={isHost}
+              onChange={onSetChannelPost}
+            />
+          )
+        ) : (
+          <section className="card lobby-room">
+            <div className="hint">ルーム ID</div>
+            {/* 口で伝えるためのもの。コピーボタンや共有ボタンは作らない（CLAUDE.md の判断の基準） */}
+            <div className="room-code">{formatRoomId(room.roomId)}</div>
+            <p className="hint">
+              {isHost
+                ? "このルーム ID を、一緒に遊ぶ人に口で伝えてください。"
+                : "まだ来ていない人には、このルーム ID を口で伝えてください。"}
+            </p>
+          </section>
+        )}
 
         <section className="card lobby-mode" aria-labelledby="mode-title">
           <h2 id="mode-title" className="card-title">
@@ -252,7 +273,7 @@ export function Lobby({
                   key={m.id}
                   className={m.id === room.playerId ? "member me" : "member"}
                 >
-                  <Avatar index={m.avatar} />
+                  <Avatar index={m.avatar} url={m.avatarUrl} />
                   <span className="member-name">{m.name}</span>
                   {/* スマホの幅では、バッジはアイコンだけにする（文字は読み上げ用に残す） */}
                   {m.isHost && (
@@ -277,6 +298,7 @@ export function Lobby({
                     isHost && (
                       <HostMenuButton
                         player={m}
+                        discordRoom={discordRoom}
                         onTransferHost={onTransferHost}
                         onKick={onKick}
                       />
@@ -299,6 +321,66 @@ export function Lobby({
         </section>
       </div>
     </Screen>
+  );
+}
+
+type ChannelPostFieldProps = {
+  enabled: boolean;
+  isHost: boolean;
+  onChange: (enabled: boolean) => void;
+};
+
+/**
+ * Discord の部屋で、本人のコメントをひっくり返したときに、写真とコメントを VC のチャットに送るか。
+ * ホストだけが切り替えられ、ほかの人はいまの設定が見えるだけ。
+ * 送った写真はチャットに残り、ゲームに参加していない人にも見えるので、そのことも出す
+ */
+function ChannelPostField({
+  enabled,
+  isHost,
+  onChange,
+}: ChannelPostFieldProps) {
+  return (
+    <section
+      className="card lobby-room lobby-channel"
+      aria-labelledby="channel-post-title"
+    >
+      <div className="lobby-prompt-head">
+        <h2 id="channel-post-title" className="card-title">
+          VC のチャットに送る{" "}
+          {!isHost && <span className="count">（ホストが選びます）</span>}
+        </h2>
+        <fieldset
+          className="segmented"
+          aria-labelledby="channel-post-title"
+          disabled={!isHost}
+        >
+          <label>
+            <input
+              type="radio"
+              name="channel-post"
+              checked={enabled}
+              onChange={() => onChange(true)}
+            />
+            送る
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="channel-post"
+              checked={!enabled}
+              onChange={() => onChange(false)}
+            />
+            送らない
+          </label>
+        </fieldset>
+      </div>
+      <p className="hint">
+        {enabled
+          ? "本人のコメントをひっくり返したら、写真とコメントを VC のチャットに送ります。チャンネルが見える人は、ゲームのあとも見られます。"
+          : "写真とコメントは、VC のチャットに送りません。"}
+      </p>
+    </section>
   );
 }
 
@@ -480,6 +562,8 @@ function RenameForm({ name, onSubmit }: RenameFormProps) {
 
 type HostMenuButtonProps = {
   player: Player;
+  /** Discord の部屋か（キックした人がもう一度入る方法の説明が変わる） */
+  discordRoom: boolean;
   onTransferHost: (playerId: PlayerId) => void;
   onKick: (playerId: PlayerId) => void;
 };
@@ -493,6 +577,7 @@ type MenuStep = "menu" | "transfer" | "kick";
  */
 function HostMenuButton({
   player,
+  discordRoom,
   onTransferHost,
   onKick,
 }: HostMenuButtonProps) {
@@ -562,8 +647,10 @@ function HostMenuButton({
         {step === "kick" && (
           <>
             <p className="confirm-text">
-              {who}を部屋から外しますか？ルーム ID
-              を入れれば、もう一度入れます。
+              {who}を部屋から外しますか？
+              {discordRoom
+                ? "アクティビティを開き直せば、もう一度入れます。"
+                : "ルーム ID を入れれば、もう一度入れます。"}
             </p>
             <div className="confirm-actions">
               <button
