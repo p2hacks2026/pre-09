@@ -207,9 +207,9 @@ export function discordCdnUrl(url: string): string {
 
 /** Rich Presence に出す中身（Discord のプロフィールに出る） */
 export type Presence = {
-  /** 1 行目: いまの進み具合 */
+  /** 1 行目: モード */
   details: string;
-  /** 2 行目: モード。うしろに Discord が Party の人数（「(3 of 6)」など）を付ける */
+  /** 2 行目: いまの進み具合。うしろに Discord が Party の人数（「(3 of 6)」など）を付ける */
   state: string;
   /** Party の人数: 参加者の数（観戦している人は数えない）と定員 */
   partySize: [number, number];
@@ -233,8 +233,8 @@ export function presenceOf(state: RoomState): Presence {
       ? `${PHASE_PRESENCE.reveal}（${state.reveal.photoIndex + 1} / ${state.photos.length} 枚目）`
       : PHASE_PRESENCE[state.phase];
   return {
-    details: state.watching ? `観戦中 ・ ${progress}` : progress,
-    state: MODE_INFO[state.mode].label,
+    details: MODE_INFO[state.mode].label,
+    state: state.watching ? `観戦中 ・ ${progress}` : progress,
     partySize: [state.players.length, ROOM_CAPACITY],
   };
 }
