@@ -43,6 +43,7 @@ function actionLabel(cursor: RevealCursor, lastPhoto: boolean): string {
  * そのあとみんなのコメントを 1 件ずつ開く。
  * 開くのはホストで、サーバーが全員の画面で同時に開く。みんなはリアクションを送れる。
  * PC・横向きのタブレットでは、写真を左、本人のコメントとみんなのコメントを右に並べる。
+ * 開いたコメントは、新しく開いたものを一番上に出し、前に開いたものは下へずらしていく。
  * 演出では光の点滅・強い画面の反転・急な場面転換を使わず、ふわっと出す・ゆっくり回す（CLAUDE.md の判断の基準）
  */
 export function Reveal({ room, roomState, connected, send, onReact }: Props) {
@@ -85,7 +86,7 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
     (p) => p.id === room.playerId && p.isHost,
   );
   const lastPhoto = cursor.photoIndex === photos.length - 1;
-  // スマホでの写真の大きさ。コメントを開いたら少し小さくし、理由のカードとコメントも 1 画面に収める
+  // スマホでの写真の大きさ。コメントを開いたら少し小さくし、理由のカードとコメントが入るようにする
   // （PC では、写真の横にカードを並べるので、大きさを変えない）
   const photoSize = cursor.openedComments > 0 ? "medium" : "large";
   const advance = () => {
@@ -185,8 +186,9 @@ type BodyProps = {
 
 /**
  * 写真の下（PC では写真の右）。いちばん上に本人のコメント（撮った理由）のカードを置き、ひっくり返すと
- * ゆっくり回って理由と撮った人が出る。その下に、開いたみんなのコメントを並べ、いま開いたものを大きく出す。
- * スマホでは 1 画面に収まるよう、いま開いたコメントだけを出す（前に開いたものは CSS で隠す）
+ * ゆっくり回って理由と撮った人が出る。その下に、開いたみんなのコメントを全部並べる。
+ * いま開いたものを一番上に大きく（オレンジの枠で）出し、前に開いたものはその下へずらしていく。
+ * スマホで 1 画面に入りきらないときは、画面の中身をスクロールする
  */
 function RevealBody({
   cursor,
@@ -196,8 +198,8 @@ function RevealBody({
   hiddenMagnifiers,
   onToggleMagnifier,
 }: BodyProps) {
-  // サーバーは、開いたコメントだけを送ってくる
-  const opened = photo.comments;
+  // サーバーは、開いたコメントだけを、開いた順に送ってくる。新しく開いたものを一番上に出すので、逆に並べる
+  const opened = [...photo.comments].reverse();
   const allOpened = cursor.openedComments >= cursor.totalComments;
   return (
     <>
@@ -220,22 +222,29 @@ function RevealBody({
           </p>
           <ul className="comments reveal-comments">
             {opened.map((c, i) => {
-              const current = i === opened.length - 1;
+              const current = i === 0;
               return (
-                <li key={c.id} className={current ? undefined : "past"}>
-                  <CommentCard
-                    big={current}
-                    {...playerOf(c.authorId)}
-                    text={c.text}
-                    pointed={c.point !== null}
-                    magnifierVisible={!hiddenMagnifiers.has(c.id)}
-                    // 写真の上に虫眼鏡を出しているもの（いま開いたものか、全部開いたあと）だけ切り替えられる
-                    onToggleMagnifier={
-                      current || allOpened
-                        ? () => onToggleMagnifier(c.id)
-                        : undefined
-                    }
-                  />
+                // コメント ID を key にして、前に開いたカードは作り直さずに下へずらす
+                <li
+                  key={c.id}
+                  className={current ? "reveal-comment-new" : undefined}
+                >
+                  {/* 新しく開いたときに、高さを 0 から広げるための箱（Reveal.css） */}
+                  <div className="reveal-comment-body">
+                    <CommentCard
+                      big={current}
+                      {...playerOf(c.authorId)}
+                      text={c.text}
+                      pointed={c.point !== null}
+                      magnifierVisible={!hiddenMagnifiers.has(c.id)}
+                      // 写真の上に虫眼鏡を出しているもの（いま開いたものか、全部開いたあと）だけ切り替えられる
+                      onToggleMagnifier={
+                        current || allOpened
+                          ? () => onToggleMagnifier(c.id)
+                          : undefined
+                      }
+                    />
+                  </div>
                 </li>
               );
             })}
