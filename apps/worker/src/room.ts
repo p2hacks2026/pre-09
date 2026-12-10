@@ -756,8 +756,14 @@ export class Room extends DurableObject<Env> {
       case "comment":
         this.comment(ws, sender, parsed.postId, parsed.text, parsed.point);
         return;
+      case "deleteComment":
+        this.deleteComment(ws, sender, parsed.postId);
+        return;
       case "finishCommenting":
         await this.finishCommenting(ws, sender);
+        return;
+      case "resumeCommenting":
+        await this.resumeCommenting(ws, sender);
         return;
       case "advance":
         await this.advance(ws, sender, parsed.step);
@@ -856,7 +862,40 @@ export class Room extends DurableObject<Env> {
     this.broadcastState();
   }
 
-  /** commenting: 最後の写真で「次へ」を押した */
+  /** commenting: 前に書いたコメントを消す（書き直して空にしたとき） */
+  private deleteComment(ws: WebSocket, sender: PlayerRow, postId: PostId) {
+    if (this.readRoom()?.phase !== "commenting") {
+      send(ws, { type: "error", error: "いまはコメントできません" });
+      return;
+    }
+    this.ctx.storage.sql.exec(
+      "DELETE FROM comments WHERE post_id = ? AND author_id = ?",
+      postId,
+      sender.id,
+    );
+    // 自分のコメント（myComments）が変わるので送る。ほかの人に届く状態は変わらない
+    this.broadcastState();
+  }
+
+  /**
+   * commenting: 書き終えたあとで、書き直すために戻る。書き終えていないことに戻すので、全員がそろうのを待つ。
+   * 制限時間が来たら（アイデアハックではホストが進めたら）、書き直している途中でも、ほかのときと同じく進む
+   */
+  private async resumeCommenting(ws: WebSocket, sender: PlayerRow) {
+    if (this.readRoom()?.phase !== "commenting") {
+      send(ws, { type: "error", error: "いまは書き直せません" });
+      return;
+    }
+    // コメントする写真がない人（はじめから終えたことにした人）には、書き直すものがない
+    if (photosToComment(this.readGamePosts(), sender.id) === 0) return;
+    this.ctx.storage.sql.exec(
+      "DELETE FROM commenting_done WHERE player_id = ?",
+      sender.id,
+    );
+    await this.commit();
+  }
+
+  /** commenting: 最後の写真で「次へ」を押した（書き直しのときは、書き直し終えた） */
   private async finishCommenting(ws: WebSocket, sender: PlayerRow) {
     if (this.readRoom()?.phase !== "commenting") {
       send(ws, { type: "error", error: "いまはコメントのときではありません" });

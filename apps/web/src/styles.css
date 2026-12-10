@@ -1908,6 +1908,12 @@ button:focus-visible {
   color: var(--muted);
 }
 
+/* 「書き直す」。右に置く */
+.my-comment-rewrite {
+  flex: none;
+  gap: 4px;
+}
+
 /* PC・横向きのタブレットでは、自分の写真（コメントの待ち画面では自分が書いたコメント）を左、
    みんなの進み具合を右に、ひっくり返しと同じ 3:2 で並べる。左と右の上端はそろえる */
 @media (min-width: 900px) and (orientation: landscape) {

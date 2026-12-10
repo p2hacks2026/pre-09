@@ -15,8 +15,8 @@ export const ROOM_ID_MAX_ATTEMPTS = 20;
 /** posting の制限時間 */
 export const POSTING_TIME_LIMIT_MS = 3 * 60 * 1000;
 
-/** commenting の制限時間の、写真 1 枚あたりの時間 */
-export const COMMENTING_TIME_LIMIT_PER_PHOTO_MS = 60 * 1000;
+/** commenting の制限時間の、写真 1 枚あたりの時間（2 枚なら 4 分、3 枚なら 6 分） */
+export const COMMENTING_TIME_LIMIT_PER_PHOTO_MS = 2 * 60 * 1000;
 
 // 部屋の後片付け（apps/worker/CLAUDE.md の「後片付け」）
 
