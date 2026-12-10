@@ -9,6 +9,8 @@ type Props = {
   phase: Phase;
   /** 左上に置くもの（待機画面の退出ボタンなど） */
   leading?: ReactNode;
+  /** 右上に置くもの（Discord の待機画面のヘルプなど） */
+  trailing?: ReactNode;
 };
 
 /** 進み具合のバーに出すフェーズ。待機（lobby）はゲームの前なので出さない */
@@ -18,7 +20,7 @@ const STEPS: readonly Phase[] = PHASES.filter((p) => p !== "lobby");
  * 部屋に入っているあいだ、上に出すヘッダー。ルーム ID と、ゲーム中はいまのフェーズを出す。
  * Discord の部屋には、口で伝えるルーム ID がないので出さない
  */
-export function Header({ room, phase, leading }: Props) {
+export function Header({ room, phase, leading, trailing }: Props) {
   const current = STEPS.indexOf(phase);
   return (
     <header className="app-header">
@@ -36,6 +38,7 @@ export function Header({ room, phase, leading }: Props) {
             ルーム ID <b>{formatRoomId(room.roomId)}</b>
           </span>
         )}
+        {trailing}
       </div>
       {phase !== "lobby" && (
         <ol className="steps" aria-label="フェーズ">

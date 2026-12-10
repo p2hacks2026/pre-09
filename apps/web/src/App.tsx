@@ -160,14 +160,15 @@ export function App() {
         <Header
           room={room}
           phase={phase}
-          // Discord では退出ボタンを出さず（抜けるときは Discord の操作で閉じる）、
-          // トップ画面がないので、その場所にヘルプを置く
+          // Discord では退出ボタンを出さない（抜けるときは Discord の操作で閉じる）。
+          // トップ画面がないので、待機画面の右上にヘルプを置く
           leading={
-            phase !== "lobby" ? undefined : IN_DISCORD ? (
-              <HeaderHelpButton />
-            ) : (
+            phase === "lobby" && !IN_DISCORD ? (
               <ExitButton onExit={exit} />
-            )
+            ) : undefined
+          }
+          trailing={
+            phase === "lobby" && IN_DISCORD ? <HeaderHelpButton /> : undefined
           }
         />
       )}
