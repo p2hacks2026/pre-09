@@ -194,33 +194,9 @@ function CommentingForm({
       </div>
       {photo ? (
         <>
-          <div className="comment-target-row">
-            <p className="counter">
-              {i + 1} / {photos.length} 枚目
-            </p>
-            <fieldset className="segmented" aria-label="コメントする場所">
-              <label>
-                <input
-                  type="radio"
-                  name="comment-target"
-                  checked={!part}
-                  onChange={() => update({ part: false })}
-                />
-                <ImageIcon size={14} aria-hidden="true" />
-                写真全体
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="comment-target"
-                  checked={part}
-                  onChange={() => update({ part: true })}
-                />
-                <Search size={14} aria-hidden="true" />
-                一部分
-              </label>
-            </fieldset>
-          </div>
+          <p className="counter">
+            {i + 1} / {photos.length} 枚目
+          </p>
           <RoomPhoto
             room={room}
             postId={photo.id}
@@ -240,13 +216,32 @@ function CommentingForm({
                 <span className="pick-hint">気になったところを押そう</span>
               ))}
           </RoomPhoto>
-          <div>
-            <div className="comment-field-head">
-              <label htmlFor="comment" className="field-label">
-                {part && point
-                  ? "虫眼鏡のところを見て思ったこと"
-                  : "この写真を見て思ったこと"}
-              </label>
+          <div className="comment-field">
+            {/* 写真全体／一部分の切り替えと、虫眼鏡の大きさ（一部分のときだけ）。
+                スマホでは入力欄の見出しの上に、PC では見出しと同じ行の右端に置く（Commenting.css） */}
+            <div className="comment-controls">
+              <fieldset className="segmented" aria-label="コメントする場所">
+                <label>
+                  <input
+                    type="radio"
+                    name="comment-target"
+                    checked={!part}
+                    onChange={() => update({ part: false })}
+                  />
+                  <ImageIcon size={14} aria-hidden="true" />
+                  写真全体
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="comment-target"
+                    checked={part}
+                    onChange={() => update({ part: true })}
+                  />
+                  <Search size={14} aria-hidden="true" />
+                  一部分
+                </label>
+              </fieldset>
               {part && (
                 <fieldset
                   className="segmented comment-magnifier-size"
@@ -267,6 +262,11 @@ function CommentingForm({
                 </fieldset>
               )}
             </div>
+            <label htmlFor="comment" className="field-label">
+              {part && point
+                ? "虫眼鏡のところを見て思ったこと"
+                : "この写真を見て思ったこと"}
+            </label>
             <LimitedTextarea
               // 写真を変えたら、入力欄も作り直す
               key={photo.id}
