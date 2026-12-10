@@ -1,4 +1,11 @@
-import type { Phase, PlayerId } from "@repo/shared";
+import {
+  PHOTO_MAX_BYTES,
+  type Phase,
+  type PlayerId,
+  type PostId,
+  PostIdSchema,
+  ROOM_CAPACITY,
+} from "@repo/shared";
 import { roomPhotoPrefix } from "./cleanup";
 
 // 写真のアップロードと配信で使う関数。部屋の Durable Object（room.ts）と Worker（index.ts）から使う。
@@ -41,6 +48,34 @@ export async function readBodyUpTo(
     offset += chunk.byteLength;
   }
   return bytes;
+}
+
+/**
+ * 結果の画像（写真に虫眼鏡を重ねたもの）をまとめて送るリクエストの、本文の大きさの上限。
+ * 1 部屋の人数ぶんの写真と、multipart の区切りなどの分
+ */
+export const RESULT_IMAGES_MAX_BYTES =
+  PHOTO_MAX_BYTES * ROOM_CAPACITY + 64 * 1024;
+
+/**
+ * 結果の画像を読む。multipart の本文に、名前を投稿 ID にした JPEG のファイルを、写真の数だけ入れる。
+ * どれか 1 つでも正しくなければ（ファイルでない・名前が投稿 ID でない・同じ名前が 2 つ・大きすぎる・JPEG でない）、
+ * 全部を断って null を返す。ゲームに出た写真とちょうど同じかは、部屋の Durable Object で確かめる
+ */
+export async function readResultImages(
+  form: FormData,
+): Promise<Map<PostId, ArrayBuffer> | null> {
+  const images = new Map<PostId, ArrayBuffer>();
+  for (const [name, value] of form.entries()) {
+    const postId = PostIdSchema.safeParse(name);
+    if (!postId.success || images.has(postId.data)) return null;
+    if (typeof value === "string" || value.size > PHOTO_MAX_BYTES) return null;
+    const bytes = await value.arrayBuffer();
+    if (!isJpeg(new Uint8Array(bytes))) return null;
+    images.set(postId.data, bytes);
+  }
+  if (images.size === 0 || images.size > ROOM_CAPACITY) return null;
+  return images;
 }
 
 /**

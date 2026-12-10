@@ -16,6 +16,7 @@ import { useHiddenMagnifiers } from "../photo/useHiddenMagnifiers";
 import type { Room } from "../room";
 import { CommentCard } from "./CommentCard";
 import "./Result.css";
+import { useResultChannelPost } from "./useResultChannelPost";
 
 /** 保存する画像。写真の番号（photos の何番目か）か、全部まとめた画像 */
 type SaveTarget = number | "all";
@@ -52,6 +53,9 @@ export function Result({ room, roomState, connected, send }: Props) {
   };
   const isHost =
     roomState?.players.some((p) => p.id === room.playerId && p.isHost) ?? false;
+  // Discord の部屋では、ホストの画面で写真に虫眼鏡を重ねた画像を作り、VC のチャットに送る
+  useResultChannelPost(room, roomState, isHost);
+
   // 作っている画像と、作れなかった画像
   const [saving, setSaving] = useState<SaveTarget | null>(null);
   const [saveFailed, setSaveFailed] = useState<SaveTarget | null>(null);

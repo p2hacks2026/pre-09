@@ -9,8 +9,9 @@ import {
   PLAIN_MAGNIFIER,
   PLAIN_MAGNIFIER_ART,
 } from "./magnifierArt";
+import { PHOTO_QUALITY } from "./photoConfig";
 
-// 写真・虫眼鏡・アバターを canvas に描く（結果の画像の保存で使う）。
+// 写真・虫眼鏡・アバターを canvas に描く（結果の画像の保存と、Discord に送る画像で使う）。
 // 虫眼鏡は、画面（Magnifier.tsx）と同じ形・同じ割合の大きさで描く。
 // 描く画像は、どれも同じオリジンのもの（アプリの中の絵・部屋の写真の object URL・/discord-cdn のアイコン）にする。
 // 外のサイトの画像を描くと、canvas から画像を書き出せなくなるため
@@ -193,4 +194,24 @@ export function createCanvas(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("画像を作れませんでした");
   return { canvas, ctx };
+}
+
+/**
+ * 写真に虫眼鏡を重ねた画像（JPEG）を、写真のもとの大きさで作る。Discord の VC のチャットに送る画像
+ */
+export async function composeMagnifierPhoto(
+  photoUrl: string,
+  marks: readonly MagnifierMark[],
+): Promise<Blob> {
+  const photo = await loadImage(photoUrl);
+  const { canvas, ctx } = createCanvas(photo.naturalWidth, photo.naturalHeight);
+  ctx.drawImage(photo, 0, 0);
+  await drawMagnifiers(ctx, marks, {
+    x: 0,
+    y: 0,
+    w: canvas.width,
+    h: canvas.height,
+  });
+  // 写真を送るときと同じ画質にする（大きさの上限 PHOTO_MAX_BYTES に収まるように）
+  return canvasToJpeg(canvas, PHOTO_QUALITY);
 }
