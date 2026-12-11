@@ -115,7 +115,7 @@
 
 /* 「お題」と切り替えを 1 行に並べる。狭いときは折り返す。
    切り替えの上に「オススメ！」の吹き出し（高さ 26px）を出すので、その場所を上にあけておく。
-   吹き出しの上の端は、切り替えの上の端から 23px 上（label が枠の線と内側の余白で 3px 下にあるため）。
+   吹き出しの上の端は、切り替えの上の端から 23px 上（オレンジが枠の線と label の透明な border で 3px 下にあるため）。
    点線の下の 10px（.lobby-prompt の padding-top）とこの 17px で、吹き出しと点線のあいだを 4px あける。
    どのボタンがオススメでも、ホストかどうかでも、同じ高さになる。
    折り返したときは、吹き出しが「お題」にかからないよう、行の間を 26px あける（row-gap は折り返したときだけ効く） */
@@ -133,11 +133,12 @@
   display: flex;
 }
 
-/* 「オススメ！」の吹き出し。しっぽの先をボタンの上の端に付ける。
-   3 つのボタンからはみ出さないよう、左のボタンでは左の端、右のボタンでは右の端にそろえる */
+/* 「オススメ！」の吹き出し。しっぽの先をオレンジの上の端に付け、ボタンの真ん中に置く。
+   label の上の端から、透明な border（2px）の分だけ下げる（styles.css の .segmented label）。
+   ボタン（「なし」は幅 50px ほど）より広いときは左右に少しはみ出すが、カードの内側の余白（12px）に収まる */
 .recommend-bubble {
   position: absolute;
-  bottom: 100%;
+  bottom: calc(100% - 2px);
   left: 50%;
   /* transform は .appear のアニメーションが使うので、位置は translate でずらす */
   translate: -50% 0;
@@ -145,17 +146,6 @@
   width: 68px;
   height: 26px;
   pointer-events: none;
-}
-
-.segmented-item:first-child .recommend-bubble {
-  left: 0;
-  translate: none;
-}
-
-.segmented-item:last-child .recommend-bubble {
-  left: auto;
-  right: 0;
-  translate: none;
 }
 
 /* 絵は src/assets/recommend-bubble.svg（仮の絵。手描きの絵に差し替えるときは、同じ 68:26 の縦横比で、下の 6 をしっぽにする） */
