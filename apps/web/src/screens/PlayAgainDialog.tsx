@@ -74,7 +74,7 @@ function PlayAgainForm({ prompt, connected, onStart }: FormProps) {
   return (
     <form className="modal-form" onSubmit={submit}>
       <fieldset className="again-choices">
-        <legend className="again-lead">次のゲームのお題を選んでね</legend>
+        <legend className="again-lead">次のゲームのお題はどうしますか？</legend>
         <label className="again-choice">
           <input
             type="radio"
