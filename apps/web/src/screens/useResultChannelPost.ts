@@ -36,7 +36,11 @@ export function useResultChannelPost(
     sentFor.current = key;
     void (async () => {
       try {
-        const players = roomState?.players ?? [];
+        // 抜けた人のコメントの虫眼鏡も描く
+        const players = [
+          ...(roomState?.players ?? []),
+          ...(roomState?.leftPlayers ?? []),
+        ];
         // 写真に虫眼鏡を重ねた画像。作れなかったとき・大きすぎたときは、もとの写真を送る
         const imageOf = async (photo: Photo): Promise<Blob> => {
           const marks = photo.comments.flatMap((c) => {
@@ -71,5 +75,5 @@ export function useResultChannelPost(
         console.error("VC のチャットに送る画像を送れませんでした", e);
       }
     })();
-  }, [enabled, photos, key, room, roomState?.players]);
+  }, [enabled, photos, key, room, roomState?.players, roomState?.leftPlayers]);
 }

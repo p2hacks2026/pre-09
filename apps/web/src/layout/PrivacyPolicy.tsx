@@ -18,7 +18,7 @@ const CLOUDFLARE_PRIVACY_URL = "https://www.cloudflare.com/privacypolicy/";
 /** Discord のプライバシーポリシー */
 const DISCORD_PRIVACY_URL = "https://discord.com/privacy";
 const ENACTED_ON = "2026年12月10日";
-const UPDATED_ON = "2026年12月11日";
+const UPDATED_ON = "2026年12月12日";
 
 /** ほかのサイトへのリンク。新しいタブで開き、このアプリの情報を渡さない */
 function ExternalLink({ href, children }: { href: string; children: string }) {
@@ -142,6 +142,12 @@ export function PrivacyPolicy() {
           </li>
           <li>
             待機中に部屋から出たときや、ホストに部屋から外されたとき：その人の名前とアバターを消します。
+          </li>
+          <li>
+            ゲームの途中（投稿・コメントの段階）で部屋から出たとき：その人の名前・アバター・写真・本人のコメント・その人が書いたコメントと、その人の写真にほかの人が書いたコメントを、すぐに消します。
+          </li>
+          <li>
+            ゲームの途中（「ひっくり返し」・結果の段階）で部屋から出たとき：写真とコメントはほかの参加者に見えたまま残し、撮った人・書いた人として名前とアバターも残します。これらは、ホストが「ルームに戻る」か「もう一度」を選んだときか、部屋の情報をすべて消すときに消します。
           </li>
           <li>
             写真は、上のどれかで消えなかった場合でも、保存してから 1
