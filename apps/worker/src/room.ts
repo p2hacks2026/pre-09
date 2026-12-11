@@ -33,6 +33,7 @@ import {
   nextRevealProgress,
   photosToComment,
   pickAvatar,
+  pickDiscordAvatar,
   pickPrompt,
   postingDeadline,
   shuffle,
@@ -347,7 +348,8 @@ export class Room extends DurableObject<Env> {
           avatar INTEGER NOT NULL DEFAULT 0
         )`,
       );
-      // avatar はアバターのイラストの番号。参加したときに、部屋の中でまだ使われていないものからランダムに選ぶ
+      // avatar はアバターのイラストの番号。参加したときに選ぶ（Web 版は game.ts の pickAvatar、Discord は pickDiscordAvatar）。
+      // ホストが変わっても入れ替えない
       addColumnIfMissing(
         sql,
         "players",
@@ -436,7 +438,10 @@ export class Room extends DurableObject<Env> {
     }
     const playerId = crypto.randomUUID();
     const token = randomToken();
-    const avatar = pickAvatar(this.readPlayers().map((p) => p.avatar));
+    const avatar = pickAvatar(
+      this.readPlayers().map((p) => p.avatar),
+      asHost,
+    );
     this.ctx.storage.sql.exec(
       "INSERT INTO players (id, token, name, is_host, avatar) VALUES (?, ?, ?, ?, ?)",
       playerId,
@@ -513,7 +518,7 @@ export class Room extends DurableObject<Env> {
         token,
         input.name,
         players.length === 0 ? 1 : 0,
-        pickAvatar(players.map((p) => p.avatar)),
+        pickDiscordAvatar(players.map((p) => p.avatar)),
         input.discordUserId,
         input.avatarUrl,
       );
@@ -759,7 +764,7 @@ export class Room extends DurableObject<Env> {
         w.token,
         w.name,
         players.length === 0 ? 1 : 0,
-        pickAvatar(players.map((p) => p.avatar)),
+        pickDiscordAvatar(players.map((p) => p.avatar)),
         w.discord_user_id,
         w.avatar_url,
       );

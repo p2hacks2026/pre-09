@@ -84,17 +84,48 @@ export function shuffle<T>(items: readonly T[], random = Math.random): T[] {
   return result;
 }
 
+/** ホスト（部屋を作った人）のアバターの番号。イラストの 01 */
+export const HOST_AVATAR = 0;
+
+/** 同じ部屋の人がまだ使っていないアバターの番号（小さい順） */
+function freeAvatars(used: readonly number[]): number[] {
+  return Array.from({ length: AVATAR_COUNT }, (_, i) => i).filter(
+    (i) => !used.includes(i),
+  );
+}
+
 /**
- * 参加した人のアバターを選ぶ。同じ部屋の人と重ならないよう、まだ使われていないものからランダムに選ぶ。
- * 全部使われていたら（定員と同じ数なので、ふつうは起きない）0。random はテストで差し替える
+ * Web 版の部屋で、参加した人のアバターを選ぶ（CLAUDE.md の「ホスト・人数・名前・モード」）。
+ * - ホストとして入る人（部屋を作った人）は、必ず HOST_AVATAR（01）
+ * - ほかの人は、同じ部屋の人と重ならないよう、HOST_AVATAR 以外のまだ使われていないものからランダムに選ぶ。
+ *   HOST_AVATAR はホストの絵なので、空いていても（持っていた人が抜けたあとなど）、
+ *   ほかが全部使われているときだけ使う
+ * - 全部使われていたら（定員と同じ数なので、ふつうは起きない）HOST_AVATAR
+ *
+ * random はテストで差し替える
  */
 export function pickAvatar(
   used: readonly number[],
+  asHost: boolean,
   random = Math.random,
 ): number {
-  const free = Array.from({ length: AVATAR_COUNT }, (_, i) => i).filter(
-    (i) => !used.includes(i),
-  );
+  if (asHost) return HOST_AVATAR;
+  const free = freeAvatars(used);
+  const others = free.filter((i) => i !== HOST_AVATAR);
+  const candidates = others.length > 0 ? others : free;
+  return candidates[Math.floor(random() * candidates.length)] ?? HOST_AVATAR;
+}
+
+/**
+ * Discord の部屋で、参加した人のアバターを選ぶ。Discord ではアイコンを読み込めないときだけイラストを出すので、
+ * ホストも 01 に決めず、同じ部屋の人と重ならないよう、まだ使われていないものからランダムに選ぶ。
+ * 全部使われていたら（定員と同じ数なので、ふつうは起きない）0。random はテストで差し替える
+ */
+export function pickDiscordAvatar(
+  used: readonly number[],
+  random = Math.random,
+): number {
+  const free = freeAvatars(used);
   return free[Math.floor(random() * free.length)] ?? 0;
 }
 

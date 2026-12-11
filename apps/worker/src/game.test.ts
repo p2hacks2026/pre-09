@@ -2,10 +2,12 @@ import { MODE_PROMPTS } from "@repo/shared";
 import { describe, expect, it } from "vitest";
 import {
   commentingDeadline,
+  HOST_AVATAR,
   hasTimeLimit,
   nextRevealProgress,
   photosToComment,
   pickAvatar,
+  pickDiscordAvatar,
   pickPrompt,
   postingDeadline,
   shuffle,
@@ -138,28 +140,72 @@ describe("shuffle", () => {
 });
 
 describe("pickAvatar", () => {
-  it("まだ使われていない番号から、乱数に合わせて選ぶ", () => {
+  it("ホストとして入る人は、乱数によらず 01（HOST_AVATAR）にする", () => {
+    expect(HOST_AVATAR).toBe(0);
+    expect(pickAvatar([], true, () => 0)).toBe(HOST_AVATAR);
+    expect(pickAvatar([], true, () => 0.99)).toBe(HOST_AVATAR);
+  });
+
+  it("ほかの人は、01 以外のまだ使われていない番号から、乱数に合わせて選ぶ", () => {
     // 使われていないのは 2・4・5。乱数が 0 なら最初、0.99 なら最後
-    expect(pickAvatar([0, 1, 3], () => 0)).toBe(2);
-    expect(pickAvatar([0, 1, 3], () => 0.5)).toBe(4);
-    expect(pickAvatar([0, 1, 3], () => 0.99)).toBe(5);
+    expect(pickAvatar([0, 1, 3], false, () => 0)).toBe(2);
+    expect(pickAvatar([0, 1, 3], false, () => 0.5)).toBe(4);
+    expect(pickAvatar([0, 1, 3], false, () => 0.99)).toBe(5);
+  });
+
+  it("何度選んでも、01 と使われている番号は選ばない", () => {
+    const used = [0, 2, 4];
+    for (let i = 0; i < 100; i++) {
+      const avatar = pickAvatar(used, false);
+      expect(used).not.toContain(avatar);
+      expect(avatar).not.toBe(HOST_AVATAR);
+    }
+  });
+
+  it("01 が空いていても（持っていた人が抜けたあと）、ほかが空いていれば 01 は選ばない", () => {
+    // 使われていないのは 0・3・5
+    expect(pickAvatar([1, 2, 4], false, () => 0)).toBe(3);
+    expect(pickAvatar([1, 2, 4], false, () => 0.99)).toBe(5);
+  });
+
+  it("02〜06 が全部使われていたら、空いている 01 にする", () => {
+    expect(pickAvatar([1, 2, 3, 4, 5], false, () => 0.5)).toBe(HOST_AVATAR);
+  });
+
+  it("ホストのあとに 1 人ずつ入っていくと、6 人全員が違う番号になる", () => {
+    const used = [pickAvatar([], true)];
+    for (let i = 0; i < 5; i++) used.push(pickAvatar(used, false));
+    expect([...used].sort()).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it("全部使われていたら 01 にする", () => {
+    expect(pickAvatar([0, 1, 2, 3, 4, 5], false)).toBe(HOST_AVATAR);
+  });
+});
+
+describe("pickDiscordAvatar", () => {
+  it("01 も含めて、まだ使われていない番号から、乱数に合わせて選ぶ", () => {
+    // 使われていないのは 0・2・5
+    expect(pickDiscordAvatar([1, 3, 4], () => 0)).toBe(0);
+    expect(pickDiscordAvatar([1, 3, 4], () => 0.5)).toBe(2);
+    expect(pickDiscordAvatar([1, 3, 4], () => 0.99)).toBe(5);
   });
 
   it("何度選んでも、使われている番号は選ばない", () => {
     const used = [0, 2, 4];
     for (let i = 0; i < 100; i++) {
-      expect(used).not.toContain(pickAvatar(used));
+      expect(used).not.toContain(pickDiscordAvatar(used));
     }
   });
 
   it("1 人ずつ入っていくと、6 人全員が違う番号になる", () => {
     const used: number[] = [];
-    for (let i = 0; i < 6; i++) used.push(pickAvatar(used));
+    for (let i = 0; i < 6; i++) used.push(pickDiscordAvatar(used));
     expect([...used].sort()).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
   it("全部使われていたら 0 にする", () => {
-    expect(pickAvatar([0, 1, 2, 3, 4, 5])).toBe(0);
+    expect(pickDiscordAvatar([0, 1, 2, 3, 4, 5])).toBe(0);
   });
 });
 
