@@ -29,6 +29,7 @@ import {
   type ResultPostPhoto,
 } from "./discord";
 import {
+  closesAfterLeave,
   commentingDeadline,
   everyoneDone,
   hasTimeLimit,
@@ -559,6 +560,7 @@ export class Room extends DurableObject<Env> {
    * - ひっくり返し・結果のあいだは、写真とコメントを残す（もう全員に見えている）。撮った人・書いた人として出せるよう、
    *   名前とアバターを取っておく
    * - ホストが抜けたら、残った人のうち一番先に入った人がホストになる（deletePlayer）
+   * - ゲームの途中で、つながっている参加者がいなくなったら、すぐに部屋を片付ける（cleanup）
    */
   async removePlayer(token: SessionToken): Promise<LeaveResult> {
     const player = this.findPlayerByToken(token);
@@ -578,6 +580,15 @@ export class Room extends DurableObject<Env> {
       photoKeys = this.deleteContributions(player.id);
     }
     this.deletePlayer(player, CloseCode.InvalidSession, "退出しました");
+    // ゲームの途中の退出で、つながっている参加者がいなくなったら、すぐに部屋を片付ける（R2 の写真も全部消す）。
+    // 切断中の人が残っていても片付ける（戻ってきても、部屋がないので、トップ画面に戻る）
+    const connectedPlayers = this.connectedSockets().filter(
+      (c) => !c.watching,
+    ).length;
+    if (closesAfterLeave(room.phase, connectedPlayers)) {
+      await this.cleanup(room);
+      return "ok";
+    }
     if (room.phase === "posting") {
       if (this.allPostingDone()) this.enterCommenting(room);
     } else if (room.phase === "commenting") {

@@ -53,6 +53,17 @@ export function keepsLeaverContributions(phase: Phase): boolean {
   return phase === "reveal" || phase === "result";
 }
 
+/**
+ * ゲームの途中の退出のあとで、部屋をすぐに片付けるか。つながっている参加者が 1 人もいなくなったら片付ける
+ * （切断中の人が残っていても）。待機中の退出は、いままでどおり、全員の接続が切れてから時間がたったら片付ける
+ */
+export function closesAfterLeave(
+  phase: Phase,
+  connectedPlayers: number,
+): boolean {
+  return phase !== "lobby" && connectedPlayers === 0;
+}
+
 /** commenting で playerId の人がコメントする写真の数（自分の写真は除く） */
 export function photosToComment(
   posts: readonly { authorId: PlayerId }[],
