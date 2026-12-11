@@ -3,6 +3,7 @@ import {
   FileText,
   MonitorSmartphone,
   QuestionMark,
+  ScrollText,
   ShieldCheck,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -11,18 +12,20 @@ import { HowToPlay } from "./HowToPlay";
 import { InstallGuide } from "./InstallGuide";
 import { Modal } from "./Modal";
 import { PrivacyPolicy } from "./PrivacyPolicy";
+import { TermsOfService } from "./TermsOfService";
 import "./HelpMenu.css";
 
 /**
  * 画面の右下の「？」ボタン（トップ画面だけに置く）。押すと、ボタンの上に吹き出しで「遊び方」「アプリとして追加」
- * 「プライバシーポリシー」「ライセンス」を出す。「アプリとして追加」は、追加したアプリで開いているときは出さない。
+ * 「利用規約」「プライバシーポリシー」「ライセンス」を出す。「アプリとして追加」は、追加したアプリで開いているときは出さない。
  * 開いている間は、吹き出しと「？」ボタン以外を暗くする。暗いところを押すか Esc キーで閉じる。
- * 「遊び方」「プライバシーポリシー」「ライセンス」を押すと、大きなポップアップで中身を出す
+ * 「遊び方」「利用規約」「プライバシーポリシー」「ライセンス」を押すと、大きなポップアップで中身を出す
  */
 export function HelpMenu() {
   const [open, setOpen] = useState(false);
   const [howToOpen, setHowToOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
   // 追加したアプリで開いているかは、開いているあいだは変わらない
@@ -95,6 +98,18 @@ export function HelpMenu() {
           onClick={() => {
             // 「遊び方」と同じく、先に吹き出しを閉じる
             close();
+            setTermsOpen(true);
+          }}
+        >
+          <ScrollText className="help-item-icon" aria-hidden="true" />
+          利用規約
+        </button>
+        <button
+          type="button"
+          className="help-item"
+          onClick={() => {
+            // 「遊び方」と同じく、先に吹き出しを閉じる
+            close();
             setPrivacyOpen(true);
           }}
         >
@@ -141,6 +156,14 @@ export function HelpMenu() {
         <InstallGuide onDone={() => setInstallOpen(false)} />
       </Modal>
       <Modal
+        open={termsOpen}
+        onClose={() => setTermsOpen(false)}
+        title="利用規約"
+        size="large"
+      >
+        <TermsOfService />
+      </Modal>
+      <Modal
         open={privacyOpen}
         onClose={() => setPrivacyOpen(false)}
         title="プライバシーポリシー"
@@ -162,12 +185,12 @@ export function HelpMenu() {
 }
 
 /** ヘッダーのヘルプのボタンで、いま開いているポップアップ */
-type HeaderHelpPanel = "menu" | "howTo" | "privacy" | "license";
+type HeaderHelpPanel = "menu" | "howTo" | "terms" | "privacy" | "license";
 
 /**
  * ヘッダーの右上に置くヘルプのボタン（アイコンと、その真下に「ヘルプ」。見た目は退出ボタンと同じ）。
  * Discord ではトップ画面を出さないので、右下の「？」の代わりに、待機画面のヘッダーの右上に置く。
- * 押すとポップアップで「遊び方」「プライバシーポリシー」「ライセンス」を選び、大きなポップアップで中身を出す
+ * 押すとポップアップで「遊び方」「利用規約」「プライバシーポリシー」「ライセンス」を選び、大きなポップアップで中身を出す
  */
 export function HeaderHelpButton() {
   const [panel, setPanel] = useState<HeaderHelpPanel | null>(null);
@@ -196,6 +219,14 @@ export function HeaderHelpButton() {
           <button
             type="button"
             className="btn ghost"
+            onClick={() => setPanel("terms")}
+          >
+            <ScrollText size={18} aria-hidden="true" />
+            利用規約
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
             onClick={() => setPanel("privacy")}
           >
             <ShieldCheck size={18} aria-hidden="true" />
@@ -218,6 +249,14 @@ export function HeaderHelpButton() {
         size="large"
       >
         <HowToPlay />
+      </Modal>
+      <Modal
+        open={panel === "terms"}
+        onClose={close}
+        title="利用規約"
+        size="large"
+      >
+        <TermsOfService />
       </Modal>
       <Modal
         open={panel === "privacy"}

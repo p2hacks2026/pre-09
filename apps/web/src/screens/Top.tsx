@@ -11,6 +11,7 @@ import character from "../assets/character.webp";
 import logo from "../assets/logo.webp";
 import { NameField } from "../form/NameField";
 import { HelpMenu } from "../layout/HelpMenu";
+import { LegalNotice } from "../layout/LegalDocs";
 import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
 import { applyUpdate, usePwa } from "../pwa";
@@ -162,6 +163,7 @@ function CreatePanel({ name, onNameChange, onEnter }: PanelProps) {
           {error}
         </p>
       )}
+      <LegalNotice action="作成" />
       <button type="submit" className="btn modal-submit" disabled={busy}>
         作成
       </button>
@@ -261,6 +263,7 @@ function JoinPanel({ name, onNameChange, onEnter }: PanelProps) {
           {formatError || error}
         </p>
       )}
+      <LegalNotice action="参加" />
       <button
         type="submit"
         className="btn modal-submit"

@@ -11,7 +11,7 @@ type Props = {
 
 /**
  * Discord の中で、部屋に入るまでの画面（Web 版のトップ画面の代わり）。
- * つないでいるあいだと、入れなかったとき（キックされた・つながらなかった など）に出す
+ * 同意を待っているあいだ（#171）と、つないでいるあいだと、入れなかったとき（キックされた・つながらなかった など）に出す
  */
 export function DiscordGate({ gate, onRetry }: Props) {
   return (
@@ -27,7 +27,8 @@ export function DiscordGate({ gate, onRetry }: Props) {
     >
       <div className="discord-gate">
         <img src={logo} alt="ミカタ！" width={800} height={320} />
-        {gate.status === "connecting" ? (
+        {/* 同意を待っているあいだは、ロゴだけを出す（上に同意のポップアップを出している） */}
+        {gate.status === "consent" ? null : gate.status === "connecting" ? (
           <p className="lead" role="status">
             Discord とつないでいます…
           </p>

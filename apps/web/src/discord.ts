@@ -148,16 +148,25 @@ function discordSession(): Promise<DiscordSession> {
 
 /** 部屋に入れていないあいだの様子（Discord では、トップ画面の代わりに出す） */
 export type DiscordGateState =
+  /** 利用規約とプライバシーポリシーへの同意を待っている（同意のポップアップを出している。#171） */
+  | { status: "consent" }
   | { status: "connecting" }
   | { status: "failed"; message: string };
 
 /**
  * Discord の中で開いたら、SDK を準備して認可し、インスタンスの部屋に入る（トップ画面と名前の入力は出さない）。
+ * consented が false のあいだ（利用規約とプライバシーポリシーに同意する前）は、Discord とつながずに待つ。
+ * 同意する前に、Discord の認可の画面を出したり、Discord の情報を受け取ったりしないため。
  * enter で入り直す（キックされたあとの「もう一度入る」など）。fail で、入れなかった理由を出す
  */
-export function useDiscordEntry(onEnter: (room: Room) => void) {
+export function useDiscordEntry(
+  onEnter: (room: Room) => void,
+  consented: boolean,
+) {
   const [session, setSession] = useState<DiscordSession | null>(null);
-  const [gate, setGate] = useState<DiscordGateState>({ status: "connecting" });
+  const [gate, setGate] = useState<DiscordGateState>(
+    consented ? { status: "connecting" } : { status: "consent" },
+  );
   const onEnterRef = useRef(onEnter);
   useEffect(() => {
     onEnterRef.current = onEnter;
@@ -180,10 +189,10 @@ export function useDiscordEntry(onEnter: (room: Room) => void) {
     }
   }, []);
 
-  // 開いたらすぐ入る。StrictMode で 2 回入っても、同じ Discord のユーザーなので同じ参加者に戻るだけ
+  // 開いたら（同意する前なら、同意したら）すぐ入る。StrictMode で 2 回入っても、同じ Discord のユーザーなので同じ参加者に戻るだけ
   useEffect(() => {
-    if (IN_DISCORD) void enter();
-  }, [enter]);
+    if (IN_DISCORD && consented) void enter();
+  }, [enter, consented]);
 
   const fail = useCallback(
     (message: string) => setGate({ status: "failed", message }),
