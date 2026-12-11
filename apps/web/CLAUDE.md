@@ -87,6 +87,8 @@
 - **開発サーバー（`pnpm dev` の `http://localhost:5173`）では登録しない。** 保存したファイルのせいで、変更が反映されなくなるため。Service Worker を確かめるときは、`pnpm dev:worker`（または `pnpm dev`）で起動した `http://127.0.0.1:8787` を開く（ビルドした画面を返す）。オリジンが違うので、`5173` の画面には効かない。
 - **Discord の中では登録しない**（`IN_DISCORD`）。
 - **新しいバージョン:** `registerType: "prompt"` にして、新しい Service Worker は待たせておく。`usePwa().needRefresh` が `true` のとき、トップ画面だけで知らせ、「更新」を押したら `applyUpdate`（待っている Service Worker に切り替えて読み込み直す）。開いたままのアプリでも気づけるよう、1 時間ごとと、アプリに戻ってきたときに、新しいバージョンがあるか確かめる。
+  - 切り替わったかは、Service Worker の状態（`activated`）で見て、`controllerchange` だけに頼らない。画面が Service Worker を通さずに開かれたとき（初めて開いたとき・Ctrl+Shift+R で開き直したとき）は、新しい Service Worker が待たずにすぐ動き出し、`controllerchange` もこの画面には来ないため（前は、このとき「更新」を押しても何も起きなかった）。待っている Service Worker がなければ、そのまま読み込み直す。
+  - ホーム画面に追加せず、ブラウザのタブで開いたときも、Service Worker は動くので、同じように知らせる（ふつうの読み込み直しでは、待っている Service Worker に切り替わらないため）。
 - **「アプリとして追加」:** Chrome / Edge が送ってくる `beforeinstallprompt` を止めて（スマホの画面の下に出る案内を出さないため）取っておき、ヘルプの「アプリとして追加」から出す（`src/layout/InstallGuide.tsx`）。iPhone・iPad にはこのイベントがないので、手順を出す。
 - **オフライン:** `useOnline`（`navigator.onLine`）が `false` のとき、`App.tsx` で、どの画面でも上に「インターネットにつながっていません」と出す。このときは「サーバーとの接続が切れました」は出さない。
 
