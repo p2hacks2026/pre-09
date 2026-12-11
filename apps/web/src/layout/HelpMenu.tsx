@@ -7,6 +7,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { INITIAL_LEGAL_DOC, leaveLegalDocPath } from "../legalLinks";
 import { isStandalone } from "../pwa";
 import { HowToPlay } from "./HowToPlay";
 import { InstallGuide } from "./InstallGuide";
@@ -25,8 +26,11 @@ export function HelpMenu() {
   const [open, setOpen] = useState(false);
   const [howToOpen, setHowToOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
-  const [termsOpen, setTermsOpen] = useState(false);
-  const [privacyOpen, setPrivacyOpen] = useState(false);
+  // 利用規約・プライバシーポリシーの URL（/terms・/privacy）で開いたときは、はじめから開いておく
+  const [termsOpen, setTermsOpen] = useState(INITIAL_LEGAL_DOC === "terms");
+  const [privacyOpen, setPrivacyOpen] = useState(
+    INITIAL_LEGAL_DOC === "privacy",
+  );
   const [installOpen, setInstallOpen] = useState(false);
   // 追加したアプリで開いているかは、開いているあいだは変わらない
   const [standalone] = useState(isStandalone);
@@ -157,7 +161,11 @@ export function HelpMenu() {
       </Modal>
       <Modal
         open={termsOpen}
-        onClose={() => setTermsOpen(false)}
+        onClose={() => {
+          setTermsOpen(false);
+          // URL で開いていたら、トップ画面の URL に戻す
+          leaveLegalDocPath();
+        }}
         title="利用規約"
         size="large"
       >
@@ -165,7 +173,10 @@ export function HelpMenu() {
       </Modal>
       <Modal
         open={privacyOpen}
-        onClose={() => setPrivacyOpen(false)}
+        onClose={() => {
+          setPrivacyOpen(false);
+          leaveLegalDocPath();
+        }}
         title="プライバシーポリシー"
         size="large"
       >

@@ -2,6 +2,7 @@ import type { RoomId } from "@repo/shared";
 import { useEffect, useRef, useState } from "react";
 import { roomExists } from "../api";
 import { IN_DISCORD } from "../discord";
+import { INITIAL_LEGAL_DOC } from "../legalLinks";
 import { formatRoomId, type Room } from "../room";
 import { clearSession, loadCurrentSession } from "../session";
 import "../layout/Modal.css";
@@ -13,9 +14,11 @@ import "../layout/Modal.css";
  * 部屋があるか確かめているあいだと、聞く部屋がないときは room が null
  */
 export function useSavedRoom(): { room: Room | null; clear: () => void } {
-  // Discord では保存しない（開くたびに、Discord のユーザーで同じ参加者に戻る）
+  // Discord では保存しない（開くたびに、Discord のユーザーで同じ参加者に戻る）。
+  // 利用規約・プライバシーポリシーの URL で開いたときは、文書を読みに来たので聞かない
+  // （保存していた情報は消さないので、次にふつうに開いたときに聞く）
   const [saved, setSaved] = useState<Room | null>(() =>
-    IN_DISCORD ? null : loadCurrentSession(),
+    IN_DISCORD || INITIAL_LEGAL_DOC ? null : loadCurrentSession(),
   );
   const [checked, setChecked] = useState(false);
 
