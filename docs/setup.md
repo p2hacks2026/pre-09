@@ -94,6 +94,7 @@ pnpm dev
 
 - 起動した直後は、Worker の準備ができる前に `/api` を開くと `http proxy error` が出ることがある。数秒待ってからもう一度開く。
 - 片方だけ起動したいときは `pnpm dev:web`（画面だけ。`/api` は使えない）か `pnpm dev:worker`（ビルドした画面と API を `http://127.0.0.1:8787` で返す）を使う。
+- PWA（Service Worker・ホーム画面に追加）は、`5173` では動かない。確かめるときは `http://127.0.0.1:8787` を開く。画面を変えたら、`pnpm --filter @repo/web build` でビルドし直す。Service Worker が古い画面を返し続けるときは、ブラウザの開発者ツールの Application → Service workers で Unregister し、Storage の「Clear site data」で消す。
 
 - コマンドが変わっていたら、`CLAUDE.md` の「コマンド」と、ルートの `package.json` の `scripts` を見る。それでも分からなければ、止めて質問する。
 

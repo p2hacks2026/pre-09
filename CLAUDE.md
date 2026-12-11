@@ -139,6 +139,17 @@ Discord のボイスチャンネル（VC）で、アクティビティとして�
   - 送れなくてもゲームは止めない。
 - **Rich Presence に、進み具合（フェーズ、`reveal` では何枚目か）・モード・人数を出す。** ルーム ID・お題・写真・コメントは出さない。
 
+### PWA（決定。#93）
+
+スマホのホーム画面（PC ではアプリの一覧）に追加して、アドレスバーなしの画面で開ける。作り方は `apps/web/CLAUDE.md` の「PWA」にある。
+
+- **オフラインでは遊べない。** 端末に保存するのは画面のファイルだけで、部屋の状態はサーバーにあり、WebSocket でつながっている必要があるため。インターネットにつながっていないときは、どの画面でも、上にそのことを出す。
+- **新しいバージョンは、遊んでいる途中には切り替えない。** トップ画面にいるときだけ「新しいバージョンがあります」と「更新」のボタンを出し、押したら読み込み直す。押さなくても、アプリ（タブ）を全部閉じて開き直せば新しいバージョンになる。遊んでいる途中に画面のファイルが入れ替わると、サーバーとのやりとりが合わなくなるおそれがあるため。
+- **「アプリとして追加」の案内は、トップ画面のヘルプ（？）の中だけに出す。** 遊んでいる途中には出さない。Android・PC の Chrome / Edge では、ブラウザの追加の画面を出すボタンを、iPhone・iPad では共有メニューから追加する手順を出す。追加したアプリで開いているときは出さない。
+- **アイコンは、アプリのアイコンの絵（黄緑の背景の鳥）。** ファビコンは、これまでどおりアバター 05 の絵。
+- Discord の中では使わない（Service Worker を登録しない）。
+- プッシュ通知・バックグラウンド同期・アプリストアへの登録はしない。
+
 ### 判断の基準
 
 機能や UI を決めるときは、次に合っているかを確かめる。
@@ -184,6 +195,7 @@ Discord のボイスチャンネル（VC）で、アクティビティとして�
 - フロントエンド: Vite + React（TypeScript）
 - アイコン: Lucide（`lucide-react`、ISC ライセンス）。npm で入れてアプリの中にまとめて配信するので、外部 CDN は使わない
 - フォント: Zen Maru Gothic（`@fontsource/zen-maru-gothic`、OFL ライセンス）。Google Fonts からは読み込まず、アプリの中から配信する。細かい注意は `apps/web/CLAUDE.md`
+- PWA: `vite-plugin-pwa`（中身は Workbox、MIT ライセンス）。Service Worker（`sw.js`）は `pnpm build` のときに作る。細かい注意は `apps/web/CLAUDE.md` の「PWA」
 - フロントエンドの配信: Workers Static Assets。Vite でビルドした静的ファイルを、API・WebSocket と同じ Worker から同じオリジンで配信する。
 - Node.js: 22.12 以上なら動く（Wrangler と Vite の条件）。開発と CI でそろえる版はルートの `.node-version`（いまは 24）。`engines` などで強制はしない（ほかのプロジェクトで別の版を使っている人の、OS 全体の Node.js を入れ替えさせないため）。
 - パッケージマネージャ: pnpm（ワークスペースでモノレポにする）。バージョンは一旦 10 系に固定する。ルートの `package.json` の `packageManager` に pnpm 10 系の具体的なバージョンを書き、チーム全員が同じバージョンを使うようにする。
@@ -247,7 +259,8 @@ biome.json           リント・フォーマット（Biome）の設定
 - 各ファイルの役割は、ファイルの中のコメントとコードを見る。API のルートは `apps/worker/src/index.ts`、WebSocket のメッセージは `packages/shared` の `ClientMessageSchema` / `ServerMessageSchema` を見る。
 - `apps/web/public/` のファイルは、ビルドでそのまま `dist` に写され、同じパスで配信される。
   - `third-party-licenses.txt`: ブラウザに配信しているライブラリとフォントのライセンスの全文（`/third-party-licenses.txt` で見られる）。下の「作業のルール」のとおり、ライブラリを足したら更新する
-  - `favicon.ico`・`apple-touch-icon.png`: ファビコンと、スマホのホーム画面に追加したときのアイコン（作り方は `apps/web/CLAUDE.md` の「ファビコン」）
+  - `favicon.ico`・`apple-touch-icon.png`: ファビコンと、iPhone のホーム画面に追加したときのアイコン（作り方は `apps/web/CLAUDE.md` の「ファビコン・アプリのアイコン」）
+  - `manifest.webmanifest`・`pwa-192.png`・`pwa-512.png`・`pwa-maskable-512.png`: PWA のマニフェストと、そこに書いたアイコン（`apps/web/CLAUDE.md` の「PWA」）
 
 ### 作業のルール
 

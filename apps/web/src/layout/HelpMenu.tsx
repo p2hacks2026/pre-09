@@ -1,17 +1,21 @@
 import {
   CircleQuestionMark,
   FileText,
+  MonitorSmartphone,
   QuestionMark,
   ShieldCheck,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { isStandalone } from "../pwa";
 import { HowToPlay } from "./HowToPlay";
+import { InstallGuide } from "./InstallGuide";
 import { Modal } from "./Modal";
 import { PrivacyPolicy } from "./PrivacyPolicy";
 import "./HelpMenu.css";
 
 /**
- * 画面の右下の「？」ボタン。押すと、ボタンの上に吹き出しで「遊び方」「プライバシーポリシー」「ライセンス」を出す。
+ * 画面の右下の「？」ボタン（トップ画面だけに置く）。押すと、ボタンの上に吹き出しで「遊び方」「アプリとして追加」
+ * 「プライバシーポリシー」「ライセンス」を出す。「アプリとして追加」は、追加したアプリで開いているときは出さない。
  * 開いている間は、吹き出しと「？」ボタン以外を暗くする。暗いところを押すか Esc キーで閉じる。
  * 「遊び方」「プライバシーポリシー」「ライセンス」を押すと、大きなポップアップで中身を出す
  */
@@ -20,6 +24,9 @@ export function HelpMenu() {
   const [howToOpen, setHowToOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
+  // 追加したアプリで開いているかは、開いているあいだは変わらない
+  const [standalone] = useState(isStandalone);
   const menuId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const firstItemRef = useRef<HTMLButtonElement>(null);
@@ -68,6 +75,20 @@ export function HelpMenu() {
           <CircleQuestionMark className="help-item-icon" aria-hidden="true" />
           遊び方
         </button>
+        {!standalone && (
+          <button
+            type="button"
+            className="help-item"
+            onClick={() => {
+              // 「遊び方」と同じく、先に吹き出しを閉じる
+              close();
+              setInstallOpen(true);
+            }}
+          >
+            <MonitorSmartphone className="help-item-icon" aria-hidden="true" />
+            アプリとして追加
+          </button>
+        )}
         <button
           type="button"
           className="help-item"
@@ -111,6 +132,13 @@ export function HelpMenu() {
         size="large"
       >
         <HowToPlay />
+      </Modal>
+      <Modal
+        open={installOpen}
+        onClose={() => setInstallOpen(false)}
+        title="アプリとして追加"
+      >
+        <InstallGuide onDone={() => setInstallOpen(false)} />
       </Modal>
       <Modal
         open={privacyOpen}
