@@ -1,0 +1,84 @@
+/* 「もう一度」のポップアップ（screens/PlayAgainDialog.tsx） */
+
+.again-choices {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.again-lead {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* 選ぶ行。行全体が押せる。選んでいる行はオレンジの枠にする（文字は黒のまま） */
+.again-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.again-choice:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.again-choice:has(input:focus-visible) {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+/*
+ * ラジオボタン。ブラウザ標準の見た目は使わず、丸を自分で描く
+ * （accent-color のオレンジだと、Chrome が外側の輪を暗い色で描き、黒い輪に見えるため）。
+ * 選んでいないときは灰色の輪、選んだらオレンジの輪の中に、白いすき間をあけてオレンジの丸を描く
+ */
+.again-choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+  background: var(--surface);
+  appearance: none;
+  cursor: pointer;
+}
+
+.again-choice input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 3px var(--surface);
+}
+
+.again-choice-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* いまのお題。長くても折り返す */
+.again-choice-note {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+/* マウスを乗せたら、うすく暗い色を敷く（PC だけ） */
+@media (hover: hover) and (pointer: fine) {
+  .again-choice:hover {
+    background-color: rgb(0 0 0 / 0.06);
+  }
+}

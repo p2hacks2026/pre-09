@@ -489,7 +489,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   // result: ホストが「ルームに戻る」（lobby に戻る）か「もう一度」（同じ参加者・モードで posting から）を選ぶ。
   // どちらでも、前のゲームの写真・撮った理由・コメントは消す
   z.object({ type: z.literal("returnToLobby") }),
-  z.object({ type: z.literal("playAgain") }),
+  // 「ホストが決める」で「お題を変える」を選んだときは、新しいお題を付ける（#150）。
+  // 空かどうかは、いまのお題の出し方と合わせてサーバーが確かめる
+  z.object({
+    type: z.literal("playAgain"),
+    prompt: CustomPromptSchema.optional(),
+  }),
 ]);
 
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;

@@ -203,6 +203,24 @@ describe("お題", () => {
     });
   });
 
+  it("「もう一度」は、新しいお題なしでも受け付ける", () => {
+    expect(ClientMessageSchema.parse({ type: "playAgain" })).toEqual({
+      type: "playAgain",
+    });
+  });
+
+  it("「もう一度」の新しいお題は、前後の空白を除いて 30 文字まで", () => {
+    expect(
+      ClientMessageSchema.parse({ type: "playAgain", prompt: " 駅前の不便 " }),
+    ).toEqual({ type: "playAgain", prompt: "駅前の不便" });
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "playAgain",
+        prompt: "あ".repeat(PROMPT_MAX_LENGTH + 1),
+      }).success,
+    ).toBe(false);
+  });
+
   it("モードごとのはじめの出し方は、カジュアル＝なし、アイスブレイク＝ランダム、アイデアハック＝ホストが決める", () => {
     expect(DEFAULT_PROMPT_STYLE).toEqual({
       casual: "none",

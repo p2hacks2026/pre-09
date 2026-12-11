@@ -1,10 +1,6 @@
-import {
-  PROMPT_MAX_LENGTH,
-  type PromptStyle,
-  PromptStyleSchema,
-} from "@repo/shared";
+import { type PromptStyle, PromptStyleSchema } from "@repo/shared";
 import recommendBubble from "../../assets/recommend-bubble.svg";
-import { isOverLimit } from "../../form/LimitedTextarea";
+import { PromptInput } from "../../form/PromptInput";
 import { PROMPT_STYLE_LABEL } from "../../modes";
 
 type PromptStyleFieldProps = {
@@ -31,7 +27,6 @@ export function PromptStyleField({
   onChangeStyle,
   onChangeText,
 }: PromptStyleFieldProps) {
-  const over = isOverLimit(text.trim(), PROMPT_MAX_LENGTH);
   return (
     <div className="lobby-prompt">
       <div className="lobby-prompt-head">
@@ -72,25 +67,11 @@ export function PromptStyleField({
       </div>
       <div className="lobby-prompt-body">
         {style === "host" && isHost ? (
-          <div className="prompt-input">
-            <input
-              type="text"
-              aria-label="お題"
-              aria-describedby="prompt-count"
-              aria-invalid={over}
-              placeholder="お題を入れてください"
-              // 上限を超えても少しは打てるようにし、日本語入力の変換中に文字が消えないようにする（LimitedTextarea と同じ）
-              maxLength={PROMPT_MAX_LENGTH + 15}
-              value={text}
-              onChange={(e) => onChangeText(e.target.value)}
-            />
-            <span
-              id="prompt-count"
-              className={`char-count${over ? " over" : ""}`}
-            >
-              {text.trim().length} / {PROMPT_MAX_LENGTH}
-            </span>
-          </div>
+          <PromptInput
+            value={text}
+            onChange={onChangeText}
+            placeholder="お題を入れてください"
+          />
         ) : (
           <p className="lobby-prompt-note">
             {style === "host"

@@ -9,6 +9,7 @@ import {
   pickAvatar,
   pickDiscordAvatar,
   pickPrompt,
+  playAgainPrompt,
   postingDeadline,
   shuffle,
 } from "./game";
@@ -248,5 +249,71 @@ describe("pickPrompt", () => {
     expect(
       pickPrompt("ideahack", "random", "", "ほかのモードのお題", () => 0),
     ).toBe(MODE_PROMPTS.ideahack[0]);
+  });
+});
+
+describe("playAgainPrompt", () => {
+  const room = {
+    mode: "ideahack",
+    promptStyle: "host",
+    customPrompt: "駅前の不便",
+    prompt: "駅前の不便",
+  } as const;
+
+  it("ホストが決めるで新しいお題がなければ、同じお題で続ける", () => {
+    expect(playAgainPrompt(room, undefined)).toEqual({
+      prompt: "駅前の不便",
+      customPrompt: "駅前の不便",
+    });
+  });
+
+  it("新しいお題があれば、前後の空白を除いて次のお題にし、ホストが書いたお題も置き換える", () => {
+    expect(playAgainPrompt(room, "  雨の日の楽しみ ")).toEqual({
+      prompt: "雨の日の楽しみ",
+      customPrompt: "雨の日の楽しみ",
+    });
+  });
+
+  it("新しいお題が空なら、始められない", () => {
+    expect(playAgainPrompt(room, "   ")).toEqual({
+      error: "お題を入れてください",
+    });
+  });
+
+  it("ホストが決める以外では、お題を変えられない", () => {
+    expect(
+      playAgainPrompt({ ...room, promptStyle: "random" }, "雨の日の楽しみ"),
+    ).toHaveProperty("error");
+    expect(
+      playAgainPrompt({ ...room, promptStyle: "none" }, "雨の日の楽しみ"),
+    ).toHaveProperty("error");
+  });
+
+  it("ランダムなら、前と違うお題を選び直す", () => {
+    const previous = MODE_PROMPTS.casual[0] ?? "";
+    const result = playAgainPrompt(
+      {
+        mode: "casual",
+        promptStyle: "random",
+        customPrompt: "",
+        prompt: previous,
+      },
+      undefined,
+      () => 0,
+    );
+    expect(result).not.toHaveProperty("error");
+    if ("prompt" in result) {
+      expect(result.prompt).not.toBe(previous);
+      expect(MODE_PROMPTS.casual).toContain(result.prompt);
+    }
+  });
+
+  it("なしなら、お題を出さない", () => {
+    expect(
+      playAgainPrompt(
+        { mode: "casual", promptStyle: "none", customPrompt: "", prompt: null },
+        undefined,
+      ),
+    ).toEqual({ prompt: null, customPrompt: "" });
   });
 });

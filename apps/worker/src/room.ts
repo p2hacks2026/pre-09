@@ -35,6 +35,7 @@ import {
   pickAvatar,
   pickDiscordAvatar,
   pickPrompt,
+  playAgainPrompt,
   postingDeadline,
   shuffle,
 } from "./game";
@@ -875,7 +876,7 @@ export class Room extends DurableObject<Env> {
         await this.restart(ws, sender, "lobby");
         return;
       case "playAgain":
-        await this.restart(ws, sender, "posting");
+        await this.restart(ws, sender, "posting", parsed.prompt);
         return;
     }
   }
@@ -1067,12 +1068,14 @@ export class Room extends DurableObject<Env> {
 
   /**
    * result: ホストの「ルームに戻る」（to = lobby）と「もう一度」（to = posting。同じ参加者・モードで始める）。
-   * 前のゲームの写真・撮った理由・コメントは消す（R2 の写真も消す）
+   * 前のゲームの写真・撮った理由・コメントは消す（R2 の写真も消す）。
+   * 「もう一度」で、ホストが新しいお題（requestedPrompt）を付けてきたら、そのお題で始める（#150）
    */
   private async restart(
     ws: WebSocket,
     sender: PlayerRow,
     to: "lobby" | "posting",
+    requestedPrompt?: string,
   ) {
     const room = this.readRoom();
     if (room?.phase !== "result") {
@@ -1083,6 +1086,21 @@ export class Room extends DurableObject<Env> {
       send(ws, { type: "error", error: "ホストだけができます" });
       return;
     }
+    // 「もう一度」の次のお題は、何かを消す前に決める（決められなければ、部屋を何も変えずに終わる）。
+    // 「ルームに戻る」なら、始めるときに決めるので消す
+    let nextPrompt: string | null = null;
+    if (to === "posting") {
+      const decided = playAgainPrompt(room, requestedPrompt);
+      if ("error" in decided) {
+        send(ws, { type: "error", error: decided.error });
+        return;
+      }
+      nextPrompt = decided.prompt;
+      this.ctx.storage.sql.exec(
+        "UPDATE room SET custom_prompt = ? WHERE id = 1",
+        decided.customPrompt,
+      );
+    }
     const keys = this.ctx.storage.sql
       .exec<{ photo_key: string }>("SELECT photo_key FROM posts")
       .toArray()
@@ -1090,17 +1108,7 @@ export class Room extends DurableObject<Env> {
     this.ctx.storage.sql.exec("DELETE FROM posts");
     this.ctx.storage.sql.exec("DELETE FROM comments");
     this.ctx.storage.sql.exec("DELETE FROM commenting_done");
-    // 「もう一度」ならお題を決め直す（ランダムなら選び直す）。「ルームに戻る」なら、始めるときに決めるので消す
-    this.setPrompt(
-      to === "posting"
-        ? pickPrompt(
-            room.mode,
-            room.promptStyle,
-            room.customPrompt,
-            room.prompt,
-          )
-        : null,
-    );
+    this.setPrompt(nextPrompt);
     this.setPhase(
       to,
       to === "posting" ? postingDeadline(room.mode, Date.now()) : null,

@@ -155,3 +155,44 @@ export function pickPrompt(
     }
   }
 }
+
+/** 「もう一度」で決めるお題に使う、部屋の状態 */
+type PromptSettings = {
+  mode: Mode;
+  promptStyle: PromptStyle;
+  /** ホストが書いたお題 */
+  customPrompt: string;
+  /** 前のゲームのお題 */
+  prompt: string | null;
+};
+
+/**
+ * 「もう一度」のときの次のお題を決める（#150）。
+ * requested がなければ、いまの出し方で決め直す（ホストが決めるなら同じお題、ランダムなら選び直す）。
+ * requested があれば（「ホストが決める」で「お題を変える」を選んだとき）、それを次のお題にし、ホストが書いたお題も置き換える。
+ * 決められないときは error を返す。そのときは部屋を何も変えない。random はテストで差し替える
+ */
+export function playAgainPrompt(
+  room: PromptSettings,
+  requested: string | undefined,
+  random = Math.random,
+): { prompt: string | null; customPrompt: string } | { error: string } {
+  if (requested !== undefined && room.promptStyle !== "host") {
+    return {
+      error: "お題を変えられるのは「ホストが決める」のときだけです",
+    };
+  }
+  const customPrompt = requested?.trim() ?? room.customPrompt;
+  const prompt = pickPrompt(
+    room.mode,
+    room.promptStyle,
+    customPrompt,
+    room.prompt,
+    random,
+  );
+  // 「ホストが決める」で空なら始められない（「はじめる」と同じ）
+  if (room.promptStyle === "host" && prompt === null) {
+    return { error: "お題を入れてください" };
+  }
+  return { prompt, customPrompt };
+}
