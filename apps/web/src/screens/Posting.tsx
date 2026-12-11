@@ -116,7 +116,7 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
       actions={
         <button
           type="button"
-          className="btn"
+          className="btn posting-submit"
           onClick={() => void submit()}
           disabled={!canSubmit || isOverLimit(reason, REASON_MAX_LENGTH)}
         >
@@ -124,12 +124,12 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
         </button>
       }
     >
-      <div className="screen-title">
+      <div className="screen-title posting-column">
         <h1>みんなのコメントから新しいミカタを見つけよう</h1>
         <Countdown deadline={roomState?.deadline ?? null} />
       </div>
       {prompt && (
-        <p className="posting-prompt">
+        <p className="posting-prompt posting-column">
           <span className="posting-prompt-label">お題</span>
           {prompt}
         </p>
@@ -141,7 +141,7 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
         }}
       />
       {upload?.status === "error" && (
-        <div className="upload-error" role="alert">
+        <div className="upload-error posting-column" role="alert">
           <p className="error">{upload.message}</p>
           <button
             type="button"
@@ -152,7 +152,7 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
           </button>
         </div>
       )}
-      <div>
+      <div className="posting-column">
         <label htmlFor="reason" className="field-label">
           写真についてなんでも書いてみよう
         </label>
