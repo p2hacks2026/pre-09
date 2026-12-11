@@ -62,10 +62,11 @@
   align-items: center;
 }
 
-/* 何の大きさか分かるよう、先頭に虫眼鏡のアイコンを出す */
+/* 何の大きさか分かるよう、先頭に虫眼鏡のアイコンを出す
+   枠には内側の余白がない（styles.css の .segmented）ので、左は 10px あける */
 .segmented.comment-magnifier-size > svg {
   flex: none;
-  margin: 0 2px 0 8px;
+  margin: 0 2px 0 10px;
   color: var(--muted);
 }
 
