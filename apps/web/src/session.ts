@@ -3,11 +3,12 @@ import type { Room } from "./room";
 
 // 参加者 ID とトークンを、ルーム ID ごとにブラウザに保存する（apps/web/CLAUDE.md の「参加者の情報の保存」）。
 // - 本番（ビルドしたもの）では localStorage に置く。タブやホーム画面のアプリを閉じても、開き直せば同じ部屋に戻れる
+//   （自動では戻らず、トップ画面の「再接続しますか？」で「再接続」を押したときだけ戻る。screens/ReconnectDialog.tsx）
 // - 開発サーバーでは sessionStorage に置く。タブごとなので、同じブラウザの別のタブを別の参加者にして、1 台で動作確認できる
 
 const SESSION_KEY_PREFIX = "mikata:session:";
 const sessionKey = (roomId: RoomId) => `${SESSION_KEY_PREFIX}${roomId}`;
-/** いま入っている部屋のルーム ID。開き直したときに、同じ部屋に戻るため */
+/** いま入っている部屋のルーム ID。開き直したときに、同じ部屋に戻るか聞くため */
 const CURRENT_ROOM_KEY = "mikata:current-room";
 
 /** プライベートブラウズなどで使えないときは、保存しないだけにする */

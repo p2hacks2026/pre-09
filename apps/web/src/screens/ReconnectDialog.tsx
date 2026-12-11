@@ -1,0 +1,103 @@
+import type { RoomId } from "@repo/shared";
+import { useEffect, useRef, useState } from "react";
+import { roomExists } from "../api";
+import { IN_DISCORD } from "../discord";
+import { formatRoomId, type Room } from "../room";
+import { clearSession, loadCurrentSession } from "../session";
+import "../layout/Modal.css";
+
+/**
+ * 開き直したときに、前に入っていた部屋（ブラウザに保存していた参加者の情報）。
+ * 自動では戻らず、トップ画面で ReconnectDialog を出して、戻るか聞く。
+ * 部屋がもうなければ（後片付けのあとなど）、聞かずに保存していた情報を消す。
+ * 部屋があるか確かめているあいだと、聞く部屋がないときは room が null
+ */
+export function useSavedRoom(): { room: Room | null; clear: () => void } {
+  // Discord では保存しない（開くたびに、Discord のユーザーで同じ参加者に戻る）
+  const [saved, setSaved] = useState<Room | null>(() =>
+    IN_DISCORD ? null : loadCurrentSession(),
+  );
+  const [checked, setChecked] = useState(false);
+
+  useEffect(() => {
+    if (!saved || checked) return;
+    let cancelled = false;
+    // 確かめられなかったとき（インターネットにつながっていないなど）は、部屋があるものとして聞く
+    void roomExists(saved.roomId)
+      .catch(() => true)
+      .then((exists) => {
+        if (cancelled) return;
+        if (exists) {
+          setChecked(true);
+        } else {
+          // ゲームのあとで、退出せずに閉じるのがふつうなので、お知らせは出さない
+          clearSession(saved.roomId);
+          setSaved(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [saved, checked]);
+
+  return { room: checked ? saved : null, clear: () => setSaved(null) };
+}
+
+type Props = {
+  roomId: RoomId;
+  onReconnect: () => void;
+  onCancel: () => void;
+};
+
+/**
+ * 開き直したときに、トップ画面に重ねて出す「再接続しますか？」のポップアップ。
+ * 左に「キャンセル」、右に色の付いた「再接続」を置く。
+ * 外側（暗くしたところ）を押しても閉じない（押しまちがえて、部屋から抜けないように）。Esc キーは「キャンセル」と同じ
+ */
+export function ReconnectDialog({ roomId, onReconnect, onCancel }: Props) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const reconnectRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    // showModal() は最初のボタン（キャンセル）にフォーカスを置くので、「再接続」に移す
+    // （Enter キーで、部屋から抜けるほうを選ばないように）
+    reconnectRef.current?.focus();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="modal"
+      aria-labelledby="reconnect-title"
+      aria-describedby="reconnect-text"
+      onCancel={(e) => {
+        e.preventDefault();
+        onCancel();
+      }}
+    >
+      <h2 id="reconnect-title" className="confirm-title">
+        再接続しますか？
+      </h2>
+      <p id="reconnect-text" className="confirm-text">
+        前に入っていたルーム（ルーム ID {formatRoomId(roomId)}
+        ）に戻ります。キャンセルすると、このルームから抜けます。
+      </p>
+      <div className="confirm-actions">
+        <button type="button" className="btn ghost" onClick={onCancel}>
+          キャンセル
+        </button>
+        <button
+          ref={reconnectRef}
+          type="button"
+          className="btn"
+          onClick={onReconnect}
+        >
+          再接続
+        </button>
+      </div>
+    </dialog>
+  );
+}
