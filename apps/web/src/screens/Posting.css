@@ -23,3 +23,25 @@
 .upload-error .error {
   margin: 0;
 }
+
+/* PC・横向きのタブレットでは、見出しの行・お題・写真の枠・本人のコメントの欄を、ひっくり返しの写真の枠と同じ幅にし、真ん中に置く。
+   見出しの行は、見出しと残り時間を写真の枠の両端にそろえる。
+   ひっくり返しは、中身の幅を 3:2 に分け（間は 24px）、左に写真を出す（Reveal.css の .reveal）。
+   cqw は .screen-body の中身の幅。写真を選ぶ部品（PhotoPicker）を使うのは投稿画面だけ */
+@media (min-width: 900px) and (orientation: landscape) {
+  .screen-body > .photo-picker,
+  .posting-column {
+    width: calc((100cqw - 24px) * 3 / 5);
+    align-self: center;
+  }
+
+  /* 「投稿する」の右端も、写真の枠の右端にそろえる。下の固定欄は .screen-body の外にあるので、
+     右の余白を「中身の幅と写真の枠の幅の差の半分」だけ広げる（% は .app-main の幅。中身の幅は、そこから左右の --side を引いたもの） */
+  .screen-actions:has(.posting-submit) {
+    padding-right: calc(
+      var(--side) +
+      ((100% - 2 * var(--side)) - (100% - 2 * var(--side) - 24px) * 3 / 5) /
+      2
+    );
+  }
+}
