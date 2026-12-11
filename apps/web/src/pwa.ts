@@ -6,7 +6,8 @@ import { IN_DISCORD } from "./discord";
 //   開発サーバー（pnpm dev）と Discord の中では登録しない
 // - 新しいバージョンは、すぐには使わない。トップ画面で「新しいバージョンがあります」と出し、「更新」を押したら切り替える
 //   （遊んでいる途中に画面のファイルが入れ替わると、サーバーとのやりとりが合わなくなるおそれがあるため）。
-//   押さなくても、アプリ（タブ）を全部閉じて開き直せば、新しいバージョンになる
+//   押さなくても、アプリ（タブ）を全部閉じて開き直せば、新しいバージョンになる。
+//   ホーム画面に追加せず、ブラウザのタブで開いたときも同じ（Service Worker はブラウザのタブでも動く）
 // - Android・PC の Chrome / Edge では、「アプリとして追加」をヘルプの中から出せるよう、ブラウザの案内を取っておく
 
 /** Chrome / Edge が「アプリとして追加」を出せるときに送ってくるイベント（TypeScript の型にまだない） */
@@ -24,11 +25,13 @@ export type PwaState = {
 
 /** 開いたままのアプリでも新しいバージョンに気づけるよう、確かめる間隔 */
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+/** 「更新」を押してから、新しい Service Worker に切り替わるのを待つ長さ。過ぎたら、待たずに読み込み直す */
+const UPDATE_RELOAD_TIMEOUT_MS = 3000;
 
 let state: PwaState = { needRefresh: false, canInstall: false };
 const listeners = new Set<() => void>();
-let updateSW: ((reloadPage?: boolean) => Promise<void>) | null = null;
 let installEvent: BeforeInstallPromptEvent | null = null;
+let reloading = false;
 
 function setState(patch: Partial<PwaState>) {
   state = { ...state, ...patch };
@@ -50,8 +53,11 @@ export function setupPwa() {
   });
   if (import.meta.env.DEV || !("serviceWorker" in navigator)) return;
   void import("virtual:pwa-register").then(({ registerSW }) => {
-    updateSW = registerSW({
+    registerSW({
       onNeedRefresh: () => setState({ needRefresh: true }),
+      // 新しい Service Worker に切り替わったら読み込み直す（ほかのタブで「更新」を押したときも）。
+      // applyUpdate からも読み込み直すので、2 回読み込み直さないよう reload を通す
+      onNeedReload: reload,
       onRegisteredSW: (_url, registration) => {
         if (!registration) return;
         // SPA は画面を移っても読み込み直さないので、ときどきと、アプリに戻ってきたときに、新しいバージョンを確かめる
@@ -79,10 +85,40 @@ export function usePwa(): PwaState {
   return useSyncExternalStore(subscribe, () => state);
 }
 
-/** 新しいバージョンに切り替える（画面を読み込み直す） */
+function reload() {
+  if (reloading) return;
+  reloading = true;
+  window.location.reload();
+}
+
+/**
+ * 新しいバージョンに切り替える（待っている Service Worker を動かしてから、画面を読み込み直す）。
+ * 画面が Service Worker を通さずに開かれたとき（初めて開いたとき・Ctrl+Shift+R で開き直したとき）は、
+ * 新しい Service Worker は待たずにすぐ動き出し、切り替わったという知らせ（controllerchange）もこの画面には来ない。
+ * どちらのときも読み込み直すよう、知らせは待たず、Service Worker の状態を見る
+ */
 export function applyUpdate() {
-  if (updateSW) void updateSW(true);
-  else window.location.reload();
+  void (async () => {
+    const registration =
+      "serviceWorker" in navigator
+        ? await navigator.serviceWorker.getRegistration()
+        : undefined;
+    const waiting = registration?.waiting;
+    if (!waiting) {
+      // 新しい Service Worker はもう動いているので、読み込み直せば新しいバージョンになる
+      reload();
+      return;
+    }
+    waiting.addEventListener("statechange", () => {
+      if (waiting.state === "activated" || waiting.state === "redundant") {
+        reload();
+      }
+    });
+    // 切り替わらなくても、押して何も起きないことはないようにする
+    window.setTimeout(reload, UPDATE_RELOAD_TIMEOUT_MS);
+    // 待っている Service Worker に、すぐ動き出すよう頼む（sw.js は vite-plugin-pwa が作り、このメッセージを受け取る）
+    waiting.postMessage({ type: "SKIP_WAITING" });
+  })();
 }
 
 /** 「アプリとして追加」のブラウザの画面を出す。追加したら true */
