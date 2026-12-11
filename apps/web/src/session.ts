@@ -1,18 +1,19 @@
 import { JoinResponseSchema, type RoomId } from "@repo/shared";
 import type { Room } from "./room";
 
-// 参加者 ID とトークンを、ルーム ID ごとにブラウザに保存する。
-// sessionStorage はタブごとなので、同じブラウザの別のタブは別の参加者になる。再読み込みしても消えない。
-// 本番では localStorage にする（CLAUDE.md の「参加者の見分け方と再接続」。開発中の仮の形）
+// 参加者 ID とトークンを、ルーム ID ごとにブラウザに保存する（apps/web/CLAUDE.md の「参加者の情報の保存」）。
+// - 本番（ビルドしたもの）では localStorage に置く。タブやホーム画面のアプリを閉じても、開き直せば同じ部屋に戻れる
+// - 開発サーバーでは sessionStorage に置く。タブごとなので、同じブラウザの別のタブを別の参加者にして、1 台で動作確認できる
 
-const sessionKey = (roomId: RoomId) => `mikata:session:${roomId}`;
-/** このタブでいま入っている部屋のルーム ID。再読み込みしたときに、同じ部屋に戻るため */
+const SESSION_KEY_PREFIX = "mikata:session:";
+const sessionKey = (roomId: RoomId) => `${SESSION_KEY_PREFIX}${roomId}`;
+/** いま入っている部屋のルーム ID。開き直したときに、同じ部屋に戻るため */
 const CURRENT_ROOM_KEY = "mikata:current-room";
 
 /** プライベートブラウズなどで使えないときは、保存しないだけにする */
 function storage(): Storage | null {
   try {
-    return window.sessionStorage;
+    return import.meta.env.DEV ? window.sessionStorage : window.localStorage;
   } catch {
     return null;
   }
@@ -30,12 +31,17 @@ function tryStorage(f: (s: Storage) => void) {
 
 export function saveSession(room: Room) {
   tryStorage((s) => {
-    s.setItem(sessionKey(room.roomId), JSON.stringify(room));
+    // 開き直したときに戻るのは、いまの部屋だけなので、前の部屋の分は消す（退出せずに閉じた部屋の分が残らないように）
+    const key = sessionKey(room.roomId);
+    for (const old of Object.keys(s)) {
+      if (old.startsWith(SESSION_KEY_PREFIX) && old !== key) s.removeItem(old);
+    }
+    s.setItem(key, JSON.stringify(room));
     s.setItem(CURRENT_ROOM_KEY, room.roomId);
   });
 }
 
-/** このタブでいま入っている部屋。なければ null */
+/** いま入っている部屋。なければ null */
 export function loadCurrentSession(): Room | null {
   const s = storage();
   const roomId = s?.getItem(CURRENT_ROOM_KEY);

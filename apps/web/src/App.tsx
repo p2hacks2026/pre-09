@@ -63,14 +63,18 @@ export function App() {
   const [room, setRoom] = useState<Room | null>(
     IN_DISCORD ? null : loadCurrentSession,
   );
+  // 開いたときに、保存していた部屋に戻ろうとしているところか（まだ部屋の状態を受け取っていない）。
+  // 戻れなかったときは、部屋がもうない（ゲームのあとで閉じて、あとで開いたときなど）ので、お知らせを出さずにトップ画面にする
+  const restoring = useRef(room !== null);
   // 開発用の仮の部屋（DevPhaseSwitcher）で出すフェーズ。本物の部屋のフェーズは、サーバーから受け取る
   const [devPhase, setDevPhase] = useState<Phase>("lobby");
   const [notice, setNotice] = useState("");
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const floating = useFloatingReactions();
 
-  const backToTop = (message = "") => {
-    if (room) clearSession(room.roomId);
+  /** keepSession: 保存した参加者の情報を消さない（別のタブが同じ参加者でつないだときは、そのタブが使っているため） */
+  const backToTop = (message = "", keepSession = false) => {
+    if (room && !keepSession) clearSession(room.roomId);
     clearRoomPhotos();
     setRoom(null);
     setDevPhase("lobby");
@@ -101,12 +105,19 @@ export function App() {
 
   const dev = isDevRoom(room);
   const connection = useRoomConnection(dev ? null : room, {
-    onEnd: (reason) =>
-      IN_DISCORD ? endDiscord(reason) : backToTop(END_NOTICES[reason]),
+    onEnd: (reason) => {
+      if (IN_DISCORD) endDiscord(reason);
+      else if (reason === "invalid" && restoring.current) backToTop();
+      else backToTop(END_NOTICES[reason], reason === "replaced");
+    },
     onReaction: floating.add,
     onError: (text) => setToast({ id: Date.now(), text }),
   });
   const roomState = dev ? { ...DEV_STATE, phase: devPhase } : connection.state;
+  // 部屋の状態を受け取れたら、戻れている
+  useEffect(() => {
+    if (connection.state) restoring.current = false;
+  }, [connection.state]);
   // Discord のプロフィールに、進み具合と人数を出す（Rich Presence）
   useDiscordPresence(discord.session, roomState);
   // つながるまでは待機画面を出す（待機画面に「つないでいます…」が出る）
@@ -136,6 +147,7 @@ export function App() {
   };
 
   const enter = (r: Room) => {
+    restoring.current = false;
     saveSession(r);
     setRoom(r);
     setDevPhase("lobby");
