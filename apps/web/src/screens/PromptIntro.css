@@ -6,8 +6,8 @@
 .prompt-intro {
   position: fixed;
   inset: 0;
-  /* 操作を受け付けなかったときのお知らせ（.toast）より下 */
-  z-index: 20;
+  /* 参加者の一覧（25・26。開いたまま始まっても隠す）より上、操作を受け付けなかったときのお知らせ（.toast の 30）より下 */
+  z-index: 28;
   display: grid;
   place-items: center;
   padding: calc(var(--sait) + 16px) calc(var(--sair) + 16px)
