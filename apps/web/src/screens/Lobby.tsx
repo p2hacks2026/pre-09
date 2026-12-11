@@ -13,7 +13,7 @@ import { Avatar } from "../avatar/Avatar";
 import { hostFirst, PlayerBadges } from "../avatar/PlayerBadges";
 import { isOverLimit } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
-import { MODE_INFO, shiftMode } from "../modes";
+import { MODE_INFO, MODES, shiftMode } from "../modes";
 import { formatRoomId, isDiscordRoom, type Room } from "../room";
 import "./Lobby.css";
 import { DiscordSettings } from "./lobby/DiscordSettings";
@@ -169,8 +169,19 @@ export function Lobby({
             >
               <ChevronLeft size={22} aria-hidden="true" />
             </button>
-            <div className="mode-name" aria-live="polite">
-              {info.label}
+            <div className="mode-current">
+              <div className="mode-name" aria-live="polite">
+                {info.label}
+              </div>
+              {/* いまのモードが何番目かを点で出す（いまのモードは黒い点）。名前は読み上げるので、点は読み上げない */}
+              <div className="mode-dots" aria-hidden="true">
+                {MODES.map((m) => (
+                  <span
+                    key={m}
+                    className={`mode-dot${m === mode ? " current" : ""}`}
+                  />
+                ))}
+              </div>
             </div>
             <button
               type="button"

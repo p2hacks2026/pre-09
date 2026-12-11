@@ -103,6 +103,42 @@
   font-weight: 900;
 }
 
+/* モードの名前と、その下の点 */
+.mode-current {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+/* いまのモードが何番目か。いまのモードは黒い点、ほかは薄い点にする。
+   点の大きさと場所は変えず、色だけを変える */
+.mode-dots {
+  display: flex;
+  gap: 8px;
+}
+
+.mode-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+  /* 選ばれなくなった点は、ゆっくり薄くする（点滅させない） */
+  transition: background-color 0.3s ease-out;
+}
+
+/* 選ばれた点は、すぐに濃くする（transition は、変わったあとの状態のものが使われる） */
+.mode-dot.current {
+  background: var(--ink);
+  transition-duration: 0.08s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-dot {
+    transition: none;
+  }
+}
+
 /* 説明の長さが変わっても、枠の高さは変えない（2 行ぶんに固定する） */
 .mode-description {
   height: calc(1.55em * 2);
