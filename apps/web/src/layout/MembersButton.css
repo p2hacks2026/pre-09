@@ -1,0 +1,157 @@
+/* ヘッダーの右上の「参加者」のボタンと、参加者の一覧（スマホは下のシート、PC は吹き出し） */
+
+/* スマホではアイコンだけにする（文字は PC の幅だけ出す。下の @media） */
+.members-button-label {
+  display: none;
+}
+
+/* 一覧以外を暗くする。リアクション（z-index: 20）より上、切り抜き画面（40）より下 */
+.members-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  background: rgb(0 0 0 / 0.45);
+}
+
+/* 幕と一覧は、開くときも閉じるときもふわっと出し入れする（点滅させない）。
+   一覧は少し小さいところから出す（下にずらすと、画面からはみ出してスクロールバーが出るため）。
+   閉じるときは、薄くなり終わってから visibility を hidden にして、押せない・フォーカスできないようにする */
+.members-overlay,
+.members-panel {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s ease-out,
+    transform 0.2s ease-out,
+    visibility 0s linear 0.2s;
+}
+
+.members-panel {
+  transform: scale(0.96);
+}
+
+.members-overlay.open,
+.members-panel.open {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.2s ease-out,
+    transform 0.2s ease-out;
+}
+
+.members-panel.open {
+  transform: none;
+}
+
+/* スマホ: 画面の下に寄せた、全体の幅のシート */
+.members-panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  max-height: 70dvh;
+  padding: 16px calc(16px + var(--sair)) calc(16px + var(--saib))
+    calc(16px + var(--sail));
+  /* 外側の角丸 = 中の角丸 + 内側の余白（16px）。下は画面の端なので角丸にしない */
+  border-radius: calc(var(--radius-inner) + 16px)
+    calc(var(--radius-inner) + 16px) 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.15);
+  transform-origin: bottom center;
+}
+
+/* 開いたときに一覧へフォーカスを移すので、枠線は出さない */
+.members-panel:focus {
+  outline: none;
+}
+
+.members-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.members-panel-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.members-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.members-panel-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* 1 行に 1 人。バッジは文字も出す */
+.members-panel-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  border-bottom: 1px dashed var(--line);
+  font-size: 14px;
+}
+
+.members-panel-row.me .member-name {
+  font-weight: 700;
+}
+
+.members-panel-watching {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* PC・横向きのタブレット（HelpMenu と同じ切り替え）: ボタンの下に、右端をそろえた吹き出し */
+@media (min-width: 720px) and (orientation: landscape) {
+  .members-button-label {
+    display: inline;
+  }
+
+  .members-panel {
+    left: auto;
+    bottom: auto;
+    /* ボタンの下端から、しっぽの分を空ける。位置は開いたときに MembersButton.tsx で決める */
+    top: calc(var(--members-top, 64px) + 10px);
+    right: var(--members-right, 16px);
+    width: 300px;
+    max-height: calc(100dvh - var(--members-top, 64px) - 26px - var(--saib));
+    padding: 12px 16px;
+    border-radius: calc(var(--radius-inner) + 16px);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.2);
+    /* しっぽの先（ボタンの真ん中）から広がるように出す */
+    transform-origin: calc(100% - var(--members-tail, 22px)) 0;
+  }
+
+  /* 吹き出しのしっぽ。ボタンの真ん中を指す（スクロールするのは中の .members-panel-body なので、しっぽは切れない） */
+  .members-panel::before {
+    content: "";
+    position: absolute;
+    top: -8px;
+    right: calc(var(--members-tail, 22px) - 8px);
+    border-width: 0 8px 8px;
+    border-style: solid;
+    border-color: transparent transparent var(--surface);
+  }
+
+  /* PC では「×」を出さない（幕・Esc キー・ボタンで閉じる） */
+  .members-panel .members-panel-close {
+    display: none;
+  }
+}
