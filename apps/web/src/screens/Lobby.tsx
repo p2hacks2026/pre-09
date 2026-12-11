@@ -1,7 +1,6 @@
 import {
   DEFAULT_PROMPT_STYLE,
   type Mode,
-  type Player,
   type PlayerId,
   type PlayerName,
   PROMPT_MAX_LENGTH,
@@ -9,14 +8,9 @@ import {
   ROOM_CAPACITY,
   type RoomState,
 } from "@repo/shared";
-import {
-  ChevronLeft,
-  ChevronRight,
-  CircleUserRound,
-  Crown,
-  Unplug,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleUserRound } from "lucide-react";
 import { Avatar } from "../avatar/Avatar";
+import { hostFirst, PlayerBadges } from "../avatar/PlayerBadges";
 import { isOverLimit } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
 import { MODE_INFO, MODES, shiftMode } from "../modes";
@@ -54,10 +48,6 @@ type Props = {
   /** Discord の部屋で、Bot がサーバーに入ったかをサーバーに確かめ直してもらう */
   onCheckDiscordBot: () => void;
 };
-
-/** ホストを一番上にし、そのあとは入った順のまま並べる */
-const hostFirst = (players: Player[]) =>
-  [...players].sort((a, b) => Number(b.isHost) - Number(a.isHost));
 
 /**
  * 待機（lobby）。PC・横向きのタブレットでは左右 6:4 に分け、左にルーム ID とモード、右に参加者を出す。
@@ -235,22 +225,8 @@ export function Lobby({
                 >
                   <Avatar index={m.avatar} url={m.avatarUrl} />
                   <span className="member-name">{m.name}</span>
-                  {/* スマホの幅では、バッジはアイコンだけにする（文字は読み上げ用に残す） */}
-                  {m.isHost && (
-                    <span className="badge">
-                      <Crown size={12} aria-hidden="true" />
-                      <span className="badge-label">ホスト</span>
-                    </span>
-                  )}
-                  {m.id === room.playerId && (
-                    <span className="badge muted me-badge">あなた</span>
-                  )}
-                  {!m.connected && (
-                    <span className="badge muted">
-                      <Unplug size={12} aria-hidden="true" />
-                      <span className="badge-label">切断中</span>
-                    </span>
-                  )}
+                  {/* スマホの幅では、バッジはアイコンだけにする（文字は読み上げ用に残す。Lobby.css） */}
+                  <PlayerBadges player={m} isMe={m.id === room.playerId} />
                   {/* 操作のボタンは、名前のすぐ右ではなく枠の右端に置く */}
                   {m.id === room.playerId ? (
                     <RenameButton name={m.name} onRename={onRename} />

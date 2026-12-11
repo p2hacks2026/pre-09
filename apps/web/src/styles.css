@@ -315,8 +315,10 @@ button:focus-visible {
   font-size: 14px;
 }
 
-/* 下に固定するボタンは横に並べる。PC の幅では右に寄せる */
-.screen-actions .btn {
+/* 下に固定するボタンは横に並べる。PC の幅では右に寄せる。
+   並びの直下のボタンだけにする。並びの中に置いたポップアップ（「待たずに次へ」の確認など）のボタンに効くと、
+   PC の幅で 200px ずつになり、ポップアップからはみ出すため */
+.screen-actions > .btn {
   flex: 1;
 }
 
@@ -330,7 +332,7 @@ button:focus-visible {
     justify-content: center;
   }
 
-  .screen-actions .btn {
+  .screen-actions > .btn {
     flex: none;
     min-width: 200px;
   }
@@ -383,15 +385,7 @@ button:focus-visible {
   gap: 2px;
 }
 
-/*
- * スマホの幅（参加者を 2 列に並べると 1 列が狭い）では、名前が隠れないように、
- * バッジはアイコンだけにし（文字は読み上げ用に残す）、「あなた」は名前を太字にして表す
- */
-@media (max-width: 559px) {
-  .badge:has(svg) {
-    padding: 3px;
-  }
-}
+/* 待機画面のスマホの幅で、バッジをアイコンだけにするのは screens/Lobby.css */
 
 /* 参加者の名前（待機画面の参加者の一覧と、待ち画面の進み具合）。長い名前は「…」で切る */
 .member-name {

@@ -1,4 +1,4 @@
-import { MODE_PROMPTS } from "@repo/shared";
+import { MODE_PROMPTS, PROMPT_INTRO_MS } from "@repo/shared";
 import { describe, expect, it } from "vitest";
 import {
   commentingDeadline,
@@ -29,8 +29,17 @@ describe("制限時間", () => {
   });
 
   it("posting の締め切りは、いまから制限時間のあと。アイデアハックは null", () => {
-    expect(postingDeadline("casual", NOW)).toBe(NOW + POSTING_TIME_LIMIT_MS);
-    expect(postingDeadline("ideahack", NOW)).toBe(null);
+    expect(postingDeadline("casual", NOW, false)).toBe(
+      NOW + POSTING_TIME_LIMIT_MS,
+    );
+    expect(postingDeadline("ideahack", NOW, false)).toBe(null);
+  });
+
+  it("お題の演出を出すときは、posting の締め切りを演出のぶん延ばす", () => {
+    expect(postingDeadline("icebreak", NOW, true)).toBe(
+      NOW + POSTING_TIME_LIMIT_MS + PROMPT_INTRO_MS,
+    );
+    expect(postingDeadline("ideahack", NOW, true)).toBe(null);
   });
 
   it("commenting では、自分の写真を除いた枚数だけコメントする", () => {

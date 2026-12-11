@@ -20,6 +20,7 @@ import {
   type RoomId,
   type ServerMessage,
   type SessionToken,
+  showsPromptIntro,
 } from "@repo/shared";
 import { cleanupTime, earliest, roomPhotoPrefix } from "./cleanup";
 import {
@@ -899,10 +900,18 @@ export class Room extends DurableObject<Env> {
       send(ws, { type: "error", error: "お題を入れてください" });
       return;
     }
-    this.setPrompt(
-      pickPrompt(room.mode, room.promptStyle, room.customPrompt, null),
+    const prompt = pickPrompt(
+      room.mode,
+      room.promptStyle,
+      room.customPrompt,
+      null,
     );
-    this.setPhase("posting", postingDeadline(room.mode, Date.now()));
+    this.setPrompt(prompt);
+    // 待機のお題は null（お題があれば、画面でお題の演出を出す）
+    this.setPhase(
+      "posting",
+      postingDeadline(room.mode, Date.now(), showsPromptIntro(null, prompt)),
+    );
     await this.commit();
   }
 
@@ -1109,9 +1118,16 @@ export class Room extends DurableObject<Env> {
     this.ctx.storage.sql.exec("DELETE FROM comments");
     this.ctx.storage.sql.exec("DELETE FROM commenting_done");
     this.setPrompt(nextPrompt);
+    // 「もう一度」でお題が変わったら、画面でお題の演出を出す
     this.setPhase(
       to,
-      to === "posting" ? postingDeadline(room.mode, Date.now()) : null,
+      to === "posting"
+        ? postingDeadline(
+            room.mode,
+            Date.now(),
+            showsPromptIntro(room.prompt, nextPrompt),
+          )
+        : null,
     );
     // 次のゲームが始まるので、観戦していた人を参加者に移す（Discord の部屋だけ）
     this.promoteWatchers();

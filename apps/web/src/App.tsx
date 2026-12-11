@@ -18,6 +18,7 @@ import {
 import { ExitButton } from "./layout/ExitButton";
 import { Header } from "./layout/Header";
 import { HeaderHelpButton } from "./layout/HelpMenu";
+import { MembersButton } from "./layout/MembersButton";
 import { MODE_INFO } from "./modes";
 import { clearRoomPhotos } from "./photo/RoomPhoto";
 import { useOnline } from "./pwa";
@@ -27,6 +28,7 @@ import { Commenting } from "./screens/Commenting";
 import { DiscordGate } from "./screens/DiscordGate";
 import { Lobby } from "./screens/Lobby";
 import { Posting } from "./screens/Posting";
+import { PromptIntro, usePromptIntro } from "./screens/PromptIntro";
 import { Result } from "./screens/Result";
 import { Reveal } from "./screens/Reveal";
 import { Top } from "./screens/Top";
@@ -123,6 +125,8 @@ export function App() {
   useDiscordPresence(discord.session, roomState);
   // つながるまでは待機画面を出す（待機画面に「つないでいます…」が出る）
   const phase = roomState?.phase ?? "lobby";
+  // 投稿が始まったときの、お題の演出（#151）
+  const promptIntro = usePromptIntro(roomState);
 
   // 結果から「ルームに戻る」「もう一度」で新しいゲームになったら、前のゲームの写真（サーバーでも消した）を捨てる
   useEffect(() => {
@@ -188,8 +192,19 @@ export function App() {
               <ExitButton onExit={exit} />
             ) : undefined
           }
+          // ゲーム中は、右上の「参加者」から参加者の一覧を見られる（待機画面には一覧があるので出さない）
           trailing={
-            phase === "lobby" && IN_DISCORD ? <HeaderHelpButton /> : undefined
+            phase === "lobby" ? (
+              IN_DISCORD ? (
+                <HeaderHelpButton />
+              ) : undefined
+            ) : roomState ? (
+              <MembersButton
+                players={roomState.players}
+                myId={room.playerId}
+                watching={roomState.watching}
+              />
+            ) : undefined
           }
         />
       )}
@@ -207,8 +222,12 @@ export function App() {
           サーバーとの接続が切れました。つなぎ直しています…
         </p>
       )}
-      {/* トップ画面は、PC で大きく見せたいので横に広げる */}
-      <main className={room ? "app-main" : "app-main wide"}>
+      {/* トップ画面は、PC で大きく見せたいので横に広げる。
+          お題の演出のあいだは、下の投稿画面にフォーカスが移らないようにする */}
+      <main
+        className={room ? "app-main" : "app-main wide"}
+        inert={promptIntro.intro !== null}
+      >
         {room ? (
           <PhaseScreen
             room={room}
@@ -230,6 +249,13 @@ export function App() {
           <Top onEnter={enter} notice={notice} />
         )}
       </main>
+      {promptIntro.intro && (
+        <PromptIntro
+          key={promptIntro.intro.step}
+          prompt={promptIntro.intro.prompt}
+          onEnd={promptIntro.end}
+        />
+      )}
       {phase === "reveal" && (
         <ReactionLayer items={floating.items} onDone={floating.remove} />
       )}

@@ -15,11 +15,13 @@ import {
   ModeSchema,
   PLAYER_NAME_MAX_LENGTH,
   PlayerNameSchema,
+  PROMPT_INTRO_MS,
   PROMPT_MAX_LENGTH,
   REACTION_LIMIT_PER_SECOND,
   REASON_MAX_LENGTH,
   ReasonTextSchema,
   RoomIdSchema,
+  showsPromptIntro,
 } from "./index";
 
 describe("RoomIdSchema", () => {
@@ -239,6 +241,23 @@ describe("お題", () => {
       }
     },
   );
+});
+
+describe("お題の演出", () => {
+  it("「はじめる」（待機のお題は null）では、お題があれば出す", () => {
+    expect(showsPromptIntro(null, "好きな場所")).toBe(true);
+    expect(showsPromptIntro(null, null)).toBe(false);
+  });
+
+  it("「もう一度」では、お題が変わったときだけ出す", () => {
+    expect(showsPromptIntro("好きな場所", "最近のお気に入り")).toBe(true);
+    expect(showsPromptIntro("好きな場所", "好きな場所")).toBe(false);
+    expect(showsPromptIntro(null, null)).toBe(false);
+  });
+
+  it("全体の時間は、各段階の合計", () => {
+    expect(PROMPT_INTRO_MS).toBe(5700);
+  });
 });
 
 const NOW = 1_000_000;

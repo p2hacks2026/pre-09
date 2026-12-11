@@ -289,7 +289,8 @@
  * バッジはアイコンだけにし（文字は読み上げ用に残す）、「あなた」は名前を太字にして表す
  */
 @media (max-width: 559px) {
-  .badge-label {
+  /* ヘッダーの参加者の一覧（MembersButton）では文字も出すので、待機画面の一覧（.members）の中だけにする */
+  .members .badge-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -298,7 +299,12 @@
     white-space: nowrap;
   }
 
-  .me-badge {
+  /* アイコンだけになったバッジは、丸く見えるよう上下左右の余白をそろえる */
+  .members .badge:has(svg) {
+    padding: 3px;
+  }
+
+  .members .me-badge {
     position: absolute;
     width: 1px;
     height: 1px;

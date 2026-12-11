@@ -12,7 +12,7 @@ export const ROOM_ID_MAX_ATTEMPTS = 20;
 // 仮: 制限時間（CLAUDE.md の「フェーズの進め方」）。実際に遊んで調整する。
 // アイデアハックでは使わない（制限時間を設けない）
 
-/** posting の制限時間 */
+/** posting の制限時間。お題の演出を出すときは、演出のぶんを足す（game.ts の postingDeadline） */
 export const POSTING_TIME_LIMIT_MS = 3 * 60 * 1000;
 
 /** commenting の制限時間の、写真 1 枚あたりの時間（2 枚なら 4 分、3 枚なら 6 分） */
