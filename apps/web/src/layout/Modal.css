@@ -12,16 +12,20 @@
   gap: 10px;
 }
 
-/* ポップアップ（作成・参加・退出の確認） */
+/* ポップアップ（作成・参加・退出の確認）。
+   ノッチ・ホームバーや、Discord のアクティビティで重なる Discord の UI に重ならないよう、
+   画面から上下左右の内側にずらす量（--sait など）を除いた範囲の真ん中に出す */
 .modal {
-  width: min(400px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
+  inset: var(--sait) var(--sair) var(--saib) var(--sail);
+  width: min(400px, calc(100vw - 32px - var(--sail) - var(--sair)));
+  max-height: calc(100dvh - 32px - var(--sait) - var(--saib));
   overflow-y: auto;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  /* 外側の角丸 = 中の入力欄などの角丸 + 内側の余白（16px） */
+  border-radius: calc(var(--radius-inner) + 16px);
   background: var(--surface);
   color: var(--ink);
-  padding: 20px;
+  padding: 16px;
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
 }
 
@@ -29,8 +33,8 @@
    見出しと × ボタンは上に残し、中身だけをスクロールする。
    [open] を付けるのは、閉じているときの display: none（ブラウザの標準）を消さないため */
 .modal.large {
-  width: min(960px, calc(100vw - 32px));
-  height: calc(100dvh - 32px);
+  width: min(960px, calc(100vw - 32px - var(--sail) - var(--sair)));
+  height: calc(100dvh - 32px - var(--sait) - var(--saib));
 }
 
 .modal.large[open] {
@@ -44,12 +48,13 @@
   background: rgb(0 0 0 / 0.35);
 }
 
+/* 見出しの字の上の空きを詰めて、上の余白を左の余白とそろえる（行の高さは見出しの高さにし、× ボタンははみ出させる） */
 .modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 12px;
+  margin: var(--trim-top) 0 12px;
 }
 
 .modal-title {
@@ -63,6 +68,9 @@
   place-items: center;
   width: 36px;
   height: 36px;
+  /* 上下は、見出しの行を高くしないよう、行からはみ出させる。
+     右は、× の線がボタンの端から 12px 内側にあるので、そのぶん右に出して、× を見出しと同じ余白（16px）の位置にそろえる */
+  margin: -6px -12px -6px 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
@@ -80,9 +88,10 @@
   width: 100%;
 }
 
+/* 字の上の空きを詰めて、上の余白を左の余白とそろえる */
 .confirm-title {
   font-size: 16px;
-  margin: 0;
+  margin: var(--trim-top) 0 0;
 }
 
 .confirm-text {

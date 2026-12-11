@@ -6,6 +6,7 @@ import {
   COMMENT_MAX_LENGTH,
   CommentTextSchema,
   CustomPromptSchema,
+  DEFAULT_MAGNIFIER_SIZE,
   DEFAULT_PROMPT_STYLE,
   DISCORD_BOT_PERMISSIONS,
   DiscordRoomIdSchema,
@@ -105,7 +106,7 @@ describe("ClientMessageSchema", () => {
         type: "comment",
         postId: "post-1",
         text: "ここが好き",
-        point: { x: 0, y: 1 },
+        point: { x: 0, y: 1, size: "large" },
       },
     ],
     ["撮った理由", { type: "post", reason: "夕焼けがきれいだった" }],
@@ -147,7 +148,16 @@ describe("ClientMessageSchema", () => {
         type: "comment",
         postId: "post-1",
         text: "ここ",
-        point: { x: 1.2, y: 0.5 },
+        point: { x: 1.2, y: 0.5, size: "medium" },
+      },
+    ],
+    [
+      "ない虫眼鏡の大きさ",
+      {
+        type: "comment",
+        postId: "post-1",
+        text: "ここ",
+        point: { x: 0.5, y: 0.5, size: "huge" },
       },
     ],
     [
@@ -167,6 +177,19 @@ describe("ClientMessageSchema", () => {
     ["ない種類のメッセージ", { type: "cheat" }],
   ])("%s は受け付けない", (_, message) => {
     expect(ClientMessageSchema.safeParse(message).success).toBe(false);
+  });
+
+  // 大きさを選べるようにする前の画面（開いたままのタブ）から届いても、コメントできるようにする
+  it("虫眼鏡の大きさがなければ、中にする", () => {
+    const parsed = ClientMessageSchema.parse({
+      type: "comment",
+      postId: "post-1",
+      text: "ここ",
+      point: { x: 0.5, y: 0.5 },
+    });
+    expect(parsed.type === "comment" && parsed.point?.size).toBe(
+      DEFAULT_MAGNIFIER_SIZE,
+    );
   });
 });
 

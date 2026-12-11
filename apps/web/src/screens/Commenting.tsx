@@ -3,6 +3,8 @@ import {
   COMMENT_MAX_LENGTH,
   type CommentPoint,
   CommentTextSchema,
+  DEFAULT_MAGNIFIER_SIZE,
+  type MagnifierSize,
   type PostId,
   type RoomState,
 } from "@repo/shared";
@@ -54,13 +56,22 @@ export function Commenting(props: Props) {
   );
 }
 
+/** 虫眼鏡の大きさの選択肢 */
+const MAGNIFIER_SIZES: readonly { value: MagnifierSize; label: string }[] = [
+  { value: "small", label: "小" },
+  { value: "medium", label: "中" },
+  { value: "large", label: "大" },
+];
+
 /** 書いている途中のコメント（写真ごと）。まだ触っていないものは、サーバーに送ったコメントから始める */
 type Draft = {
   text?: string;
   /** 写真の一部分へのコメントにするか */
   part?: boolean;
   /** 虫眼鏡を置いた場所 */
-  point?: CommentPoint | null;
+  point?: Pick<CommentPoint, "x" | "y"> | null;
+  /** 虫眼鏡の大きさ */
+  size?: MagnifierSize;
 };
 
 function CommentingForm({
@@ -76,6 +87,8 @@ function CommentingForm({
 }) {
   const photos = roomState?.photos ?? [];
   const sent = roomState?.myComments ?? {};
+  // 虫眼鏡に出す、自分のアバター
+  const me = roomState?.players.find((p) => p.id === room.playerId);
   const [index, setIndex] = useState(rewrite ?? 0);
   const [drafts, setDrafts] = useState<Record<PostId, Draft>>({});
 
@@ -88,6 +101,7 @@ function CommentingForm({
   const text = draft.text ?? saved?.text ?? "";
   const point =
     draft.point !== undefined ? draft.point : (saved?.point ?? null);
+  const size = draft.size ?? saved?.point?.size ?? DEFAULT_MAGNIFIER_SIZE;
   const part = draft.part ?? point !== null;
 
   const update = (patch: Draft) => {
@@ -106,11 +120,12 @@ function CommentingForm({
       }
       return;
     }
-    const sendPoint = part ? point : null;
+    const sendPoint = part && point ? { x: point.x, y: point.y, size } : null;
     if (
       parsed.data === saved?.text &&
       sendPoint?.x === saved?.point?.x &&
-      sendPoint?.y === saved?.point?.y
+      sendPoint?.y === saved?.point?.y &&
+      sendPoint?.size === saved?.point?.size
     ) {
       return;
     }
@@ -179,33 +194,9 @@ function CommentingForm({
       </div>
       {photo ? (
         <>
-          <div className="comment-target-row">
-            <p className="counter">
-              {i + 1} / {photos.length} 枚目
-            </p>
-            <fieldset className="segmented" aria-label="コメントする場所">
-              <label>
-                <input
-                  type="radio"
-                  name="comment-target"
-                  checked={!part}
-                  onChange={() => update({ part: false })}
-                />
-                <ImageIcon size={14} aria-hidden="true" />
-                写真全体
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="comment-target"
-                  checked={part}
-                  onChange={() => update({ part: true })}
-                />
-                <Search size={14} aria-hidden="true" />
-                一部分
-              </label>
-            </fieldset>
-          </div>
+          <p className="counter">
+            {i + 1} / {photos.length} 枚目
+          </p>
           <RoomPhoto
             room={room}
             postId={photo.id}
@@ -216,12 +207,61 @@ function CommentingForm({
           >
             {part &&
               (point ? (
-                <Magnifier point={point} />
+                <Magnifier
+                  point={{ x: point.x, y: point.y, size }}
+                  avatar={me?.avatar}
+                  avatarUrl={me?.avatarUrl}
+                />
               ) : (
                 <span className="pick-hint">気になったところを押そう</span>
               ))}
           </RoomPhoto>
-          <div>
+          <div className="comment-field">
+            {/* 写真全体／一部分の切り替えと、虫眼鏡の大きさ（一部分のときだけ）。
+                スマホでは入力欄の見出しの上に、PC では見出しと同じ行の右端に置く（Commenting.css） */}
+            <div className="comment-controls">
+              <fieldset className="segmented" aria-label="コメントする場所">
+                <label>
+                  <input
+                    type="radio"
+                    name="comment-target"
+                    checked={!part}
+                    onChange={() => update({ part: false })}
+                  />
+                  <ImageIcon size={14} aria-hidden="true" />
+                  写真全体
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="comment-target"
+                    checked={part}
+                    onChange={() => update({ part: true })}
+                  />
+                  <Search size={14} aria-hidden="true" />
+                  一部分
+                </label>
+              </fieldset>
+              {part && (
+                <fieldset
+                  className="segmented comment-magnifier-size"
+                  aria-label="虫眼鏡の大きさ"
+                >
+                  <Search size={14} aria-hidden="true" />
+                  {MAGNIFIER_SIZES.map((s) => (
+                    <label key={s.value}>
+                      <input
+                        type="radio"
+                        name="magnifier-size"
+                        checked={size === s.value}
+                        onChange={() => update({ size: s.value })}
+                      />
+                      {s.label}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+            </div>
             <label htmlFor="comment" className="field-label">
               {part && point
                 ? "虫眼鏡のところを見て思ったこと"
@@ -260,9 +300,8 @@ function CommentingWait({
   /** 「書き直す」を押した。i は写真の番号 */
   onRewrite: (i: number) => void;
 }) {
-  const isHost = roomState.players.some(
-    (p) => p.id === room.playerId && p.isHost,
-  );
+  const me = roomState.players.find((p) => p.id === room.playerId);
+  const isHost = me?.isHost ?? false;
   const ideahack = roomState.mode === "ideahack";
   return (
     <Screen
@@ -309,7 +348,13 @@ function CommentingWait({
                     alt={`${i + 1} 枚目の写真`}
                     className="thumb"
                   >
-                    {mine?.point && <Magnifier point={mine.point} />}
+                    {mine?.point && (
+                      <Magnifier
+                        point={mine.point}
+                        avatar={me?.avatar}
+                        avatarUrl={me?.avatarUrl}
+                      />
+                    )}
                   </RoomPhoto>
                   <div className="my-comment-body">
                     <div className="my-comment-label">

@@ -24,7 +24,7 @@
 - **再接続するときはトークンを送る。** サーバーはトークンで同じ参加者に戻す。ゲームが始まったあとでも、トークンがあれば戻れる。
 - 参加者 ID は WebSocket の attachment に入れる。トークンはほかの人に送らない（部屋の状態にも含めない）。
 - **接続が切れても参加者は消さず、「切断中」として扱う。** 参加者を消すのは、待機画面で本人が「退出」を押したときと、ホストが「部屋からキック」したときだけ。
-- 本番では、画面がトークンを `localStorage` に置くので、同じ人が 2 つのタブでつながりうる。サーバーは新しい接続を残して古い接続を切る。
+- 画面は、本番ではトークンを `localStorage` に置くので、同じ人が 2 つのタブでつながりうる。サーバーは新しい接続を残して古い接続を切る。
 
 ## 写真（決定）
 
@@ -45,15 +45,16 @@
 
 ## Discord Activity（決定。#97）
 
-決まりごと（観戦・ホストの引き継ぎ・VC のチャットへの送信）はルートの `CLAUDE.md` の「Discord Activity」、Developer Portal と秘密情報の設定は `docs/setup.md` の「Discord Activity」にある。コードは `src/discord.ts`（Discord の API と Embed の中身）と、`src/index.ts` の `/api/discord/*`、`src/room.ts` の `joinDiscord` など。
+決まりごと（観戦・ホストの引き継ぎ・VC のチャットへの送信）はルートの `CLAUDE.md` の「Discord Activity」、Developer Portal と秘密情報の設定は `docs/setup.md` の「Discord Activity」にある。コードは `src/discord.ts`（Discord の API と Embed の中身）と、`src/index.ts` の `/api/discord/*`・`/api/rooms/:roomId/result-images`、`src/room.ts` の `joinDiscord`・`claimResultPost` など。
 
 - **秘密情報（`DISCORD_CLIENT_ID`・`DISCORD_CLIENT_SECRET`・`DISCORD_BOT_TOKEN`）は `wrangler secret` と `.dev.vars` に置き、`wrangler.jsonc` には書かない。** どれかがなければ `/api/discord/*` は 503 を返し、Web 版はそのまま動く。`wrangler types` の型に出ないことがあるので、`discordConfig()` で確かめて読む。
 - **入り方:** 画面が Discord の SDK で認可を取り、コードをサーバーに送る（`POST /api/discord/token`）。サーバーはアクセストークンに換えて画面に返す（保存しない）。画面はそのトークンを付けて `POST /api/discord/rooms` を呼ぶ。サーバーは、トークンでユーザーを確かめ、Bot のトークンでアクティビティのインスタンスを読み、そのユーザーがインスタンスにいることを確かめてから、部屋に入れる。ユーザーが言ってきたインスタンス ID だけでは信じない。
 - **部屋の ID:** Discord の部屋は、`d` と 32 桁の 16 進数（`DiscordRoomIdSchema`）。台帳（`RoomRegistry`）の `discord_instances` が、インスタンス ID と部屋の ID の対応を持つ。推測できない ID なので、Web 版から入ったり、部屋があるかを確かめたりはできない（`POST /api/rooms/:roomId/players` は 6 桁の ID だけを受け付ける）。後片付けで部屋の ID を解放したら、対応も消す（次に開いたら新しい部屋になる）。
-- **参加者は Discord のユーザー ID で見分ける。** 同じ人が開き直したら、同じ参加者に戻し、トークンを返し直す（画面は `sessionStorage` に保存しない）。
+- **参加者は Discord のユーザー ID で見分ける。** 同じ人が開き直したら、同じ参加者に戻し、トークンを返し直す（画面はトークンをブラウザに保存しない）。
 - **観戦する人は、`watchers` の表に、参加者とは別に置く。** トークンでつなぎ、部屋の状態は `watching: true` で送る。写真は `reveal` と `result` だけ返し、`commenting` でも返さない。参加者にするときは、同じ ID とトークンのまま `players` に移す（つなぎ直さなくてよい）。つながっていない観戦者は、そのときに消す。
 - **Bot がサーバーに入っているかは、Bot のトークンでサーバーを読んで確かめる**（`fetchBotInGuild`。403・404 なら入っていない）。人が入ったときと、画面から `checkDiscordBot` が届いたとき（「アプリをサーバーに追加」を押したあとなど）に、待機中だけ確かめる。Discord の API に送りすぎないよう、部屋ごとに一定の間隔をあける（`src/roomConfig.ts` の `DISCORD_BOT_CHECK_INTERVAL_MS`。最後に確かめた時刻はメモリに置く）。
-- **VC のチャットへの送信は、ゲームを止めない。** `ctx.waitUntil` で送り、失敗したらログに出すだけ。メンションは送らない（`allowed_mentions: { parse: [] }`）。名前やコメントの Markdown は打ち消してから入れる。
+- **VC のチャットへの送信は、ホストの画面から届いた画像で行う。** 結果に進むと、ホストの画面が写真ごとに虫眼鏡を重ねた画像を作り、`POST /api/rooms/:roomId/result-images`（multipart。名前を投稿 ID にした JPEG を写真の数だけ）で送ってくる。Worker は JPEG か・大きさを確かめ、部屋の Durable Object の `claimResultPost` で、ホストか・`result` か・オンか・まだ送っていないか（`room.result_posted`。フェーズが変わると戻す）・ゲームに出た写真とちょうど同じかを確かめてから送る。Embed に入れる文（名前・コメントなど）は Durable Object が SQLite から読んで返し、画面から届いた文は使わない。画像は R2 に保存しない。
+- **VC のチャットへの送信は、ゲームを止めない。** 失敗したらログに出すだけで、もう一度は送らない。メンションは送らない（`allowed_mentions: { parse: [] }`）。名前やコメントの Markdown は打ち消してから入れる。
 
 ## Durable Objects の注意点
 

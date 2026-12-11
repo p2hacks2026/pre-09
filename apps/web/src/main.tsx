@@ -8,6 +8,10 @@ import "./styles.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { setupPwa } from "./pwa";
+
+// PWA: Service Worker の登録と、「アプリとして追加」の準備（開発サーバーと Discord の中では登録しない）
+setupPwa();
 
 const root = document.getElementById("root");
 if (!root) {

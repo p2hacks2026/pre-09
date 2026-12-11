@@ -19,9 +19,29 @@
   min-width: 0;
 }
 
-/* スマホでは、いま開いたコメントだけを出す（1 画面に収めるため）。前に開いたものは PC で出す */
-.reveal-comments > .past {
-  display: none;
+/*
+ * 新しく開いたコメント。一番上に出し、高さを 0 から広げて、前に開いたコメントをゆっくり下へ押し下げる。
+ * カードは .appear で、少し小さいところからふわっと出す
+ */
+.reveal-comments > .reveal-comment-new {
+  display: grid;
+  animation: reveal-comment-open 0.5s ease-out both;
+}
+
+/* 広げるあいだは、行の高さまで縮め、はみ出たカードは隠す。
+   カードには上下の余白と枠があり、0 まで縮められないので、余白のない箱で包んで縮める */
+.reveal-comment-new > .reveal-comment-body {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@keyframes reveal-comment-open {
+  from {
+    grid-template-rows: 0fr;
+  }
+  to {
+    grid-template-rows: 1fr;
+  }
 }
 
 /* ひっくり返し: 写真の上の行 */
@@ -52,8 +72,10 @@
   /* 表と裏を同じ場所に重ね、高い方に合わせる */
   grid-area: 1 / 1;
   min-height: 76px;
-  padding: 12px 16px;
-  border-radius: var(--radius);
+  /* 上と左の余白をそろえる（左のアバターまでの距離が同じになる） */
+  padding: 12px;
+  /* 下に並ぶコメントのカード（.comment）と同じ角丸にする */
+  border-radius: var(--radius-inner);
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -134,6 +156,11 @@
     opacity: 0;
   }
 
+  /* 前に開いたコメントは、動かさずに下へずらす（新しいコメントは .appear で薄いところから出る） */
+  .reveal-comments > .reveal-comment-new {
+    animation: none;
+  }
+
   .flip.flipped .flip-face.back {
     opacity: 1;
   }
@@ -150,7 +177,7 @@
 }
 
 /* ひっくり返し: PC・横向きのタブレットでは、写真を左、本人のコメントとみんなのコメントを右に並べる。
-   写真は大きいまま変えず、右には開いたコメントを全部並べる。
+   写真は大きいまま変えない。
    右の一番上（本人のコメントのカード）の上端を写真の上端にそろえるため、写真の上の行（何枚目か）は 1 行目に、
    写真と右の欄は 2 行目に置く（.reveal-main の中身を、そのまま .reveal のグリッドに並べる） */
 @media (min-width: 900px) and (orientation: landscape) {
@@ -180,9 +207,5 @@
   .reveal-side {
     grid-column: 2;
     grid-row: 2;
-  }
-
-  .reveal-comments > .past {
-    display: block;
   }
 }

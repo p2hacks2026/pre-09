@@ -12,7 +12,8 @@ import "./RoomPhoto.css";
 /** 投稿 ID ごとの、写真の object URL */
 const cache = new Map<string, Promise<string>>();
 
-function loadPhoto(room: Room, postId: PostId): Promise<string> {
+/** 部屋の写真を受け取り、object URL を返す（一度受け取った写真は覚えておく）。画像に描くときにも使う */
+export function loadRoomPhoto(room: Room, postId: PostId): Promise<string> {
   const key = `${room.roomId}/${postId}`;
   let url = cache.get(key);
   if (!url) {
@@ -44,7 +45,7 @@ type Props = {
   /** 写真の上に重ねるもの（虫眼鏡など）。写真の絵と同じ大きさの箱の中に置くので、割合（%）で位置を決められる */
   children?: ReactNode;
   /** 渡すと、写真を押せるようにし、押した場所（写真の幅・高さに対する割合）を受け取る */
-  onPick?: (point: CommentPoint) => void;
+  onPick?: (point: Pick<CommentPoint, "x" | "y">) => void;
   /** 写真を押せるときの、読み上げ用の説明 */
   pickLabel?: string;
 };
@@ -75,7 +76,7 @@ export function RoomPhoto({
 
   useEffect(() => {
     let active = true;
-    loadPhoto({ roomId, token, playerId }, postId).then(
+    loadRoomPhoto({ roomId, token, playerId }, postId).then(
       (url) => active && setLoaded({ postId, url }),
       () => active && setLoaded({ postId, error: true }),
     );

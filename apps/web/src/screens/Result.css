@@ -1,5 +1,29 @@
 /* 結果画面 */
 
+/* 見出しと「まとめて保存」。ボタンは右に寄せ、見出しの縦の真ん中にそろえる */
+.result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* 視点カードの画像を保存するボタン（アイコンと文字） */
+.result-save {
+  flex: none;
+  gap: 4px;
+}
+
+/* 見出しの行を高くしないよう、ボタンは上下に少しはみ出させる（下の説明の文とは重ならない） */
+.result-head .result-save {
+  margin-block: -8px;
+}
+
+/* 写真ごとのカードの「保存」。カードの右下に置く */
+.result-save-card {
+  align-self: flex-end;
+}
+
 /* 結果: 写真ごとのカード。PC では写真を左、理由とコメントを右に並べる */
 .result-item {
   flex: none;
@@ -30,10 +54,15 @@
 .reason-box {
   margin: 0;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: var(--teal-soft);
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+
+/* コメントがなかったとき。上の本人のコメントの枠の中の文と、左の端をそろえる（.reason-box の左の余白と同じ） */
+.result-no-comments {
+  padding-left: 12px;
 }
 
 .reason-box-label {
@@ -61,5 +90,12 @@
   .result-item .comments {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* コメントが奇数のときは、最後の行の右が空くので、「保存」をそこに上げる
+     （ボタンの高さ 36px と、.result-detail の間 8px だけ上にずらし、最後の行の下の端にそろえる） */
+
+  .result-save-card.raise {
+    margin-top: -44px;
   }
 }

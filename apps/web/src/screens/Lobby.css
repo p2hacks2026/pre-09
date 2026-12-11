@@ -54,6 +54,15 @@
   text-align: center;
 }
 
+/* 一番上と一番下の文は、字の上と下の空きを詰めて、上下の余白をそろえる */
+.lobby-room .room-code-label {
+  margin-top: var(--trim-top);
+}
+
+.lobby-room .room-code-note {
+  margin-bottom: var(--trim-bottom);
+}
+
 /* 口で伝えるので、離れていても読めるくらい大きく出す */
 .room-code {
   font-size: 40px;
@@ -239,11 +248,14 @@
   font-size: 13px;
 }
 
-/* 空いている枠の人のアイコン。参加済みの人の頭文字の丸（.avatar）と同じ大きさ */
+/* 空いている枠の人のアイコン。丸の外側の大きさを、参加済みの人のアバター（.avatar。28px）にそろえる。
+   Lucide のアイコンの丸は、線の外側まで入れて 24 のうち 22 なので、そのぶん大きく描き、
+   大きくした分は負の余白で打ち消す（名前の位置は、参加済みの人の行と同じになる） */
 .member-empty-icon {
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: calc(28px * 24 / 22);
+  height: calc(28px * 24 / 22);
+  margin: calc(-28px / 22);
 }
 
 @media (min-width: 900px) and (orientation: landscape) {
@@ -288,6 +300,8 @@
 .member-action {
   flex: none;
   margin-left: auto;
+  /* アイコンはボタンの端から 8px 内側にあるので、そのぶん右に出して、アイコンの右端を枠の余白の位置（左のアバターと同じ）にそろえる */
+  margin-right: -8px;
   width: 32px;
   height: 32px;
   display: grid;
@@ -307,7 +321,7 @@
 }
 
 .lobby-discord .card-title {
-  margin: 0;
+  margin-bottom: 0;
 }
 
 .lobby-discord .hint {

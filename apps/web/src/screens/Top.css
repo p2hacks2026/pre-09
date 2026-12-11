@@ -50,12 +50,36 @@
   max-width: 300px;
 }
 
+/* 新しいバージョンがあるとき（PWA）。「更新」を押すと読み込み直して、新しいバージョンにする */
+.top-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* 文の途中で折り返さない。幅が足りないときは、ボタンを次の行に出す */
+.top-update span {
+  white-space: nowrap;
+}
+
+.top-update-button {
+  flex: none;
+  gap: 4px;
+}
+
 .top-button {
   width: 100%;
   min-height: 52px;
   gap: 0.5em;
   padding: 0 1em;
-  border-radius: var(--radius);
+  border-radius: 14px;
   font-size: 18px;
   white-space: nowrap;
 }

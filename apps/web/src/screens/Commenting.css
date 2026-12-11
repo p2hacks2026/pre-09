@@ -16,12 +16,57 @@
   pointer-events: none;
 }
 
-/* コメント画面: 「1 / 3 枚目」と、写真全体／一部分の切り替え */
-.comment-target-row {
+/* コメント画面の、写真の下（切り替え・入力欄の見出し・入力欄） */
+.comment-field {
   display: flex;
+  flex-direction: column;
+}
+
+/* 写真全体／一部分の切り替えと、虫眼鏡の大きさ（小・中・大）の切り替え。
+   スマホでは、入力欄の見出しの上に、左から 写真全体／一部分 → 大きさ の順に並べる。狭い画面では折り返す */
+.comment-controls {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
+  margin-bottom: 8px;
+}
+
+/* PC では、入力欄の見出しと同じ行の右端に置く。写真全体／一部分を右端にし、大きさはその左に出す */
+@media (min-width: 760px) {
+  .comment-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+    align-items: center;
+  }
+
+  .comment-field > * {
+    grid-column: 1 / -1;
+  }
+
+  .comment-field > .field-label {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .comment-field > .comment-controls {
+    grid-column: 2;
+    grid-row: 1;
+    flex-direction: row-reverse;
+    margin-bottom: 4px;
+  }
+}
+
+.segmented.comment-magnifier-size {
+  align-items: center;
+}
+
+/* 何の大きさか分かるよう、先頭に虫眼鏡のアイコンを出す */
+.segmented.comment-magnifier-size > svg {
+  flex: none;
+  margin: 0 2px 0 8px;
+  color: var(--muted);
 }
 
 /* コメント画面の「戻る」は、「次へ」より小さくする */

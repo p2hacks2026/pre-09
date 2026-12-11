@@ -16,10 +16,12 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 8px 10px;
+  /* 上と左の余白をそろえる（左上のアバターまでの距離が同じになる） */
+  padding: 10px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  /* 結果画面では .card の中に置くので、枠の中に置くものの角丸にする */
+  border-radius: var(--radius-inner);
   font-size: 14px;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -34,7 +36,38 @@
 }
 
 .comment-body {
+  flex: 1;
   min-width: 0;
+}
+
+/* 写真の上の虫眼鏡を出すか隠すかの切り替え（目のアイコン）。カードの右端の、縦の真ん中に置く。
+   カードの高さを変えないよう、上下の余白に少しはみ出させる */
+.comment-magnifier-toggle {
+  flex: none;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: -6px -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* 隠しているとき */
+.comment-magnifier-toggle.off {
+  color: var(--muted);
+}
+
+/* マウスを乗せたら、うすく暗い色を敷く（PC だけ） */
+@media (hover: hover) and (pointer: fine) {
+  .comment-magnifier-toggle:hover {
+    background-color: rgb(0 0 0 / 0.06);
+  }
 }
 
 .comment-who {
@@ -49,7 +82,7 @@
 
 /* いま開いたコメント。大きく出す */
 .comment.big {
-  padding: 12px 14px;
+  padding: 12px;
   font-size: 16px;
   font-weight: 700;
   border-color: var(--accent);

@@ -20,7 +20,7 @@
 }
 
 .my-comments .card-title {
-  margin: 0;
+  margin-bottom: 0;
 }
 
 .my-comments-list {
@@ -105,5 +105,11 @@
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
+  }
+
+  /* 一番下の文は、字の下の空きを詰めて、下の余白を左右の余白とそろえる */
+
+  .my-comments > .hint:last-child {
+    margin-bottom: var(--trim-bottom);
   }
 }

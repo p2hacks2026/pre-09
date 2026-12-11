@@ -23,6 +23,13 @@
   height: 28px;
 }
 
+/* PC の幅では、画面の高さに余裕があるので、ロゴを大きくする */
+@media (min-width: 760px) {
+  .logo {
+    height: 40px;
+  }
+}
+
 .room-label {
   font-size: 12px;
   color: var(--muted);

@@ -30,7 +30,7 @@
   min-height: calc(34dvh - 44px);
   max-height: calc(100cqw * 16 / 9);
   background: var(--photo-bg);
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -51,7 +51,7 @@
   min-height: 34dvh;
   max-height: calc(100cqw * 16 / 9);
   border: 2px dashed var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: transparent;
   color: var(--muted);
   font: inherit;
