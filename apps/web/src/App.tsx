@@ -29,11 +29,12 @@ import { DiscordGate } from "./screens/DiscordGate";
 import { Lobby } from "./screens/Lobby";
 import { Posting } from "./screens/Posting";
 import { PromptIntro, usePromptIntro } from "./screens/PromptIntro";
+import { ReconnectDialog, useSavedRoom } from "./screens/ReconnectDialog";
 import { Result } from "./screens/Result";
 import { Reveal } from "./screens/Reveal";
 import { Top } from "./screens/Top";
 import { Watching } from "./screens/Watching";
-import { clearSession, loadCurrentSession, saveSession } from "./session";
+import { clearSession, saveSession } from "./session";
 import { type ConnectionEnd, useRoomConnection } from "./useRoomConnection";
 import "./App.css";
 
@@ -61,14 +62,10 @@ const DISCORD_AUTO_REJOIN_MS = 10_000;
 const TOAST_MS = 4000;
 
 export function App() {
-  // 再読み込みしたときは、このタブで入っていた部屋に戻る。
-  // Discord では保存しない（開くたびに、Discord のユーザーで同じ参加者に戻る）
-  const [room, setRoom] = useState<Room | null>(
-    IN_DISCORD ? null : loadCurrentSession,
-  );
-  // 開いたときに、保存していた部屋に戻ろうとしているところか（まだ部屋の状態を受け取っていない）。
-  // 戻れなかったときは、部屋がもうない（ゲームのあとで閉じて、あとで開いたときなど）ので、お知らせを出さずにトップ画面にする
-  const restoring = useRef(room !== null);
+  const [room, setRoom] = useState<Room | null>(null);
+  // 開き直したとき（再読み込みも）は、前に入っていた部屋に自動では戻らない。
+  // トップ画面で「再接続しますか？」と聞き、「再接続」を押したときだけ戻る
+  const saved = useSavedRoom();
   // 開発用の仮の部屋（DevPhaseSwitcher）で出すフェーズ。本物の部屋のフェーズは、サーバーから受け取る
   const [devPhase, setDevPhase] = useState<Phase>("lobby");
   const [notice, setNotice] = useState("");
@@ -110,17 +107,12 @@ export function App() {
   const connection = useRoomConnection(dev ? null : room, {
     onEnd: (reason) => {
       if (IN_DISCORD) endDiscord(reason);
-      else if (reason === "invalid" && restoring.current) backToTop();
       else backToTop(END_NOTICES[reason], reason === "replaced");
     },
     onReaction: floating.add,
     onError: (text) => setToast({ id: Date.now(), text }),
   });
   const roomState = dev ? { ...DEV_STATE, phase: devPhase } : connection.state;
-  // 部屋の状態を受け取れたら、戻れている
-  useEffect(() => {
-    if (connection.state) restoring.current = false;
-  }, [connection.state]);
   // Discord のプロフィールに、進み具合と人数を出す（Rich Presence）
   useDiscordPresence(discord.session, roomState);
   // つながるまでは待機画面を出す（待機画面に「つないでいます…」が出る）
@@ -152,11 +144,26 @@ export function App() {
   };
 
   const enter = (r: Room) => {
-    restoring.current = false;
+    // 前に入っていた部屋の分は、saveSession が消す
+    saved.clear();
     saveSession(r);
     setRoom(r);
     setDevPhase("lobby");
     setNotice("");
+  };
+  // 「再接続しますか？」の「再接続」。保存していた参加者の情報で、前の部屋につなぎ直す
+  const reconnect = (r: Room) => {
+    saved.clear();
+    setRoom(r);
+    setDevPhase("lobby");
+    setNotice("");
+  };
+  // 「再接続しますか？」の「キャンセル」。待機中なら、「退出」と同じくサーバーから参加者を消す
+  // （ホストなら、次の人がホストになる）。ゲームが始まったあとは消せないので、切断中のまま進む
+  const cancelReconnect = (r: Room) => {
+    saved.clear();
+    void leaveRoom(r).catch(() => {});
+    clearSession(r.roomId);
   };
   // 待機画面の「退出」。サーバーから参加者を消す（届かなくても、画面はトップに戻す）
   const exit = () => {
@@ -249,6 +256,13 @@ export function App() {
           <Top onEnter={enter} notice={notice} />
         )}
       </main>
+      {!room && saved.room && (
+        <ReconnectDialog
+          roomId={saved.room.roomId}
+          onReconnect={() => saved.room && reconnect(saved.room)}
+          onCancel={() => saved.room && cancelReconnect(saved.room)}
+        />
+      )}
       {promptIntro.intro && (
         <PromptIntro
           key={promptIntro.intro.step}
