@@ -1,0 +1,19 @@
+/* ホストが書くお題の入力欄（form/PromptInput.tsx）。文字数は入力欄の右端の中に出す */
+.prompt-input {
+  position: relative;
+  width: 100%;
+}
+
+.prompt-input input[type="text"] {
+  height: 44px;
+  padding-right: 64px;
+}
+
+.prompt-input .char-count {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  margin: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+}

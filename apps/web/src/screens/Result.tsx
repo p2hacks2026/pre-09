@@ -15,6 +15,7 @@ import { loadRoomPhoto, RoomPhoto } from "../photo/RoomPhoto";
 import { useHiddenMagnifiers } from "../photo/useHiddenMagnifiers";
 import type { Room } from "../room";
 import { CommentCard } from "./CommentCard";
+import { PlayAgainDialog } from "./PlayAgainDialog";
 import "./Result.css";
 import { useResultChannelPost } from "./useResultChannelPost";
 
@@ -55,6 +56,14 @@ export function Result({ room, roomState, connected, send }: Props) {
     roomState?.players.some((p) => p.id === room.playerId && p.isHost) ?? false;
   // Discord の部屋では、ホストの画面で写真に虫眼鏡を重ねた画像を作り、VC のチャットに送る
   useResultChannelPost(room, roomState, isHost);
+
+  // 「ホストが決める」のときの「もう一度」のポップアップ（#150）
+  const [againOpen, setAgainOpen] = useState(false);
+  const playAgain = () => {
+    // 「ホストが決める」なら、同じお題で続けるか、お題を変えるかを選んでもらう。ほかの出し方は、すぐ始める
+    if (roomState?.promptStyle === "host") setAgainOpen(true);
+    else send({ type: "playAgain" });
+  };
 
   // 作っている画像と、作れなかった画像
   const [saving, setSaving] = useState<SaveTarget | null>(null);
@@ -113,7 +122,10 @@ export function Result({ room, roomState, connected, send }: Props) {
               type="button"
               className="btn"
               disabled={!connected}
-              onClick={() => send({ type: "playAgain" })}
+              aria-haspopup={
+                roomState?.promptStyle === "host" ? "dialog" : undefined
+              }
+              onClick={playAgain}
             >
               もう一度
             </button>
@@ -229,6 +241,21 @@ export function Result({ room, roomState, connected, send }: Props) {
           </section>
         );
       })}
+      {isHost && (
+        <PlayAgainDialog
+          open={againOpen}
+          onClose={() => setAgainOpen(false)}
+          prompt={roomState?.prompt ?? null}
+          connected={connected}
+          onStart={(newPrompt) =>
+            send(
+              newPrompt === undefined
+                ? { type: "playAgain" }
+                : { type: "playAgain", prompt: newPrompt },
+            )
+          }
+        />
+      )}
     </Screen>
   );
 }
