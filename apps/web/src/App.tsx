@@ -164,14 +164,14 @@ export function App() {
     setDevPhase("lobby");
     setNotice("");
   };
-  // 「再接続しますか？」の「キャンセル」。待機中なら、「退出」と同じくサーバーから参加者を消す
-  // （ホストなら、次の人がホストになる）。ゲームが始まったあとは消せないので、切断中のまま進む
+  // 「再接続しますか？」の「キャンセル」。「退出」と同じくサーバーから参加者を消す
+  // （ホストなら、次の人がホストになる。ゲームの途中なら、抜けた人を待たずに進む。#149）
   const cancelReconnect = (r: Room) => {
     saved.clear();
     void leaveRoom(r).catch(() => {});
     clearSession(r.roomId);
   };
-  // 待機画面の「退出」。サーバーから参加者を消す（届かなくても、画面はトップに戻す）
+  // 「退出」（ゲームの途中でもできる）。サーバーから参加者を消す（届かなくても、画面はトップに戻す）
   const exit = () => {
     if (room && !dev) void leaveRoom(room).catch(() => {});
     backToTop();
@@ -198,12 +198,10 @@ export function App() {
         <Header
           room={room}
           phase={phase}
-          // Discord では退出ボタンを出さない（抜けるときは Discord の操作で閉じる）。
-          // トップ画面がないので、待機画面の右上にヘルプを置く
+          // 退出ボタンは、待機画面だけでなくゲームの途中でも出す（#149）。
+          // Discord では出さない（抜けるときは Discord の操作で閉じる）。トップ画面がないので、待機画面の右上にヘルプを置く
           leading={
-            phase === "lobby" && !IN_DISCORD ? (
-              <ExitButton onExit={exit} />
-            ) : undefined
+            IN_DISCORD ? undefined : <ExitButton phase={phase} onExit={exit} />
           }
           // ゲーム中は、右上の「参加者」から参加者の一覧を見られる（待機画面には一覧があるので出さない）
           trailing={

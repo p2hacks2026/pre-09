@@ -45,7 +45,11 @@ export function Result({ room, roomState, connected, send }: Props) {
   // コメントのカードのボタンで隠した虫眼鏡
   const { hidden, toggle } = useHiddenMagnifiers();
   const playerOf = (id: PlayerId | null) => {
-    const p = roomState?.players.find((p) => p.id === id);
+    // 結果のあいだに抜けた人の写真とコメントも残るので、抜けた人からも探す
+    const p = [
+      ...(roomState?.players ?? []),
+      ...(roomState?.leftPlayers ?? []),
+    ].find((p) => p.id === id);
     return {
       name: p?.name ?? "？",
       avatar: p?.avatar ?? 0,

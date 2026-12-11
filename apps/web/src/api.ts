@@ -65,7 +65,7 @@ export async function joinRoom(
   return JoinResponseSchema.parse(await res.json());
 }
 
-/** 待機画面の「退出」。サーバーから参加者を消す */
+/** 「退出」（ゲームの途中でもできる）。サーバーから参加者を消す */
 export async function leaveRoom(room: Room): Promise<void> {
   await request(`/api/rooms/${room.roomId}/players/me`, {
     method: "DELETE",

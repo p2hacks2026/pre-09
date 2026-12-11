@@ -278,6 +278,18 @@ export const PlayerSchema = z.object({
 
 export type Player = z.infer<typeof PlayerSchema>;
 
+/**
+ * ひっくり返し・結果のあいだに抜けた人（#149）。写真とコメントは残すので、撮った人・書いた人として出す名前とアバターだけを持つ
+ */
+export const LeftPlayerSchema = PlayerSchema.pick({
+  id: true,
+  name: true,
+  avatar: true,
+  avatarUrl: true,
+});
+
+export type LeftPlayer = z.infer<typeof LeftPlayerSchema>;
+
 // ---- 写真とコメント ----
 
 /**
@@ -445,6 +457,11 @@ export const RoomStateSchema = z.object({
   prompt: z.string().nullable(),
   /** 参加した順 */
   players: z.array(PlayerSchema),
+  /**
+   * ひっくり返し・結果のあいだに抜けた人（#149）。写真とコメントは残すので、撮った人・書いた人の名前とアバターを出すのに使う。
+   * 参加者の一覧（players）には入れない。次のゲームが始まるときに消す（投稿・コメントのあいだに抜けた人は、写真もコメントも消すので入れない）
+   */
+  leftPlayers: z.array(LeftPlayerSchema),
   /**
    * 部屋の状態が進んだ回数。ホストの「次へ」（advance）に付けて送り、
    * 2 回押されたり、ほかの人と同時に押されたりしても、1 回だけ進むようにする

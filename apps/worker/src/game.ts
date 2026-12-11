@@ -2,6 +2,7 @@ import {
   AVATAR_COUNT,
   MODE_PROMPTS,
   type Mode,
+  type Phase,
   type PlayerId,
   PROMPT_INTRO_MS,
   type PromptStyle,
@@ -31,6 +32,25 @@ export function postingDeadline(
 ): number | null {
   if (!hasTimeLimit(mode)) return null;
   return now + POSTING_TIME_LIMIT_MS + (withIntro ? PROMPT_INTRO_MS : 0);
+}
+
+/**
+ * posting・commenting で、参加者が全員（切断中の人も含む）終えたか。全員が終えたら、制限時間を待たずに進む。
+ * 抜けた人は参加者に入らないので、待たない（#149）。参加者がいなければ（全員が抜けたら）進めず、後片付けを待つ
+ */
+export function everyoneDone(
+  playerIds: readonly PlayerId[],
+  doneIds: ReadonlySet<PlayerId>,
+): boolean {
+  return playerIds.length > 0 && playerIds.every((id) => doneIds.has(id));
+}
+
+/**
+ * ゲームの途中で抜けた人の、写真・撮った理由・コメントを残すか（#149）。
+ * ひっくり返し・結果では、もう全員に見えているので残す。投稿・コメントのあいだは消す（その人の写真へのほかの人のコメントも消す）
+ */
+export function keepsLeaverContributions(phase: Phase): boolean {
+  return phase === "reveal" || phase === "result";
 }
 
 /** commenting で playerId の人がコメントする写真の数（自分の写真は除く） */

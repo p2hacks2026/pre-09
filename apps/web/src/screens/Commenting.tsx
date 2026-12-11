@@ -89,11 +89,20 @@ function CommentingForm({
   const sent = roomState?.myComments ?? {};
   // 虫眼鏡に出す、自分のアバター
   const me = roomState?.players.find((p) => p.id === room.playerId);
-  const [index, setIndex] = useState(rewrite ?? 0);
+  // 見ている写真。番号のほかに写真の ID も持ち、途中で抜けた人の写真が消えても（#149）、同じ写真のままにする
+  const [position, setPosition] = useState<{ index: number; id?: PostId }>(
+    () => ({ index: rewrite ?? 0, id: photos[rewrite ?? 0]?.id }),
+  );
   const [drafts, setDrafts] = useState<Record<PostId, Draft>>({});
 
-  const i = Math.min(index, Math.max(0, photos.length - 1));
+  const found = photos.findIndex((p) => p.id === position.id);
+  // 見ていた写真が消えたら、同じ番号の写真（次の写真）にする
+  const i =
+    found >= 0
+      ? found
+      : Math.min(position.index, Math.max(0, photos.length - 1));
   const photo = photos[i];
+  const moveTo = (to: number) => setPosition({ index: to, id: photos[to]?.id });
   // 最後の写真か、書き直しのときは、「次へ」の代わりに「書き終えた」を出す
   const finishing = i === photos.length - 1 || rewrite !== null;
   const draft = photo ? (drafts[photo.id] ?? {}) : {};
@@ -140,7 +149,7 @@ function CommentingForm({
   const next = () => {
     saveCurrent();
     if (finishing) send({ type: "finishCommenting" });
-    else setIndex(i + 1);
+    else moveTo(i + 1);
   };
 
   // 書き直しをやめる。書いた分は送らずに、待ち画面に戻る
@@ -148,7 +157,7 @@ function CommentingForm({
 
   const back = () => {
     saveCurrent();
-    setIndex(i - 1);
+    moveTo(i - 1);
   };
 
   return (
