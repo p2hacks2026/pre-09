@@ -38,7 +38,7 @@ export function HostSkipButton({
             className="btn ghost"
             onClick={() => setOpen(false)}
           >
-            もどる
+            キャンセル
           </button>
           <button
             type="button"
