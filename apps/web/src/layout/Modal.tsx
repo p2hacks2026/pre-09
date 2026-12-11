@@ -5,13 +5,19 @@ import "./Modal.css";
 
 type Props = {
   open: boolean;
-  /** × ボタン・Esc キー・外側を押して閉じたとき */
-  onClose: () => void;
+  /**
+   * × ボタン・Esc キー・外側を押して閉じたとき。
+   * 渡さなければ、閉じられないポップアップにする（× ボタンを出さず、Esc キーや外側を押しても閉じない。
+   * Discord の同意のポップアップのように、中のボタンを押すまで先に進めないとき）
+   */
+  onClose?: () => void;
   title: string;
   /** large: 長い文章を読むための大きなポップアップ（ライセンスなど）。中身は中でスクロールする */
   size?: "normal" | "large";
   children: ReactNode;
 };
+
+const doNothing = () => {};
 
 /**
  * 画面の上に重ねて出すポップアップ（<dialog> を自分たちの見た目で出す）。
@@ -27,7 +33,7 @@ export function Modal({
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const backdrop = useBackdropClose(onClose);
+  const backdrop = useBackdropClose(onClose ?? doNothing);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -48,25 +54,40 @@ export function Modal({
       aria-labelledby={titleId}
       // 外側（暗くしたところ）を押しても閉じる
       {...backdrop}
+      // cancel と close は、中に重ねたポップアップ（同意の文のリンクから開いた利用規約など）のものも、
+      // React の中では外のポップアップに伝わってくる。自分のものでなければ何もしない（外まで閉じないように）
+      // 閉じられないポップアップでは、Esc キーで閉じないようにする
+      onCancel={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (!onClose) e.preventDefault();
+      }}
       // Esc キーで閉じたときも、開いているかどうかの状態をそろえる。
       // open が false になって自分から閉じたときにも close は届くので、そのときは何もしない
       // （すぐに別のポップアップを開いたとき、それまで閉じてしまわないように）
-      onClose={() => {
-        if (open) onClose();
+      onClose={(e) => {
+        if (e.target !== e.currentTarget || !open) return;
+        if (onClose) {
+          onClose();
+          return;
+        }
+        // 閉じられないポップアップが閉じてしまったとき（Esc キーを続けて押すと、ブラウザは preventDefault を無視して閉じることがある）は、開き直す
+        e.currentTarget.showModal();
       }}
     >
       <div className="modal-head">
         <h2 id={titleId} className="modal-title">
           {title}
         </h2>
-        <button
-          type="button"
-          className="modal-close"
-          aria-label="閉じる"
-          onClick={onClose}
-        >
-          <X size={20} aria-hidden="true" />
-        </button>
+        {onClose && (
+          <button
+            type="button"
+            className="modal-close"
+            aria-label="閉じる"
+            onClick={onClose}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        )}
       </div>
       {children}
     </dialog>

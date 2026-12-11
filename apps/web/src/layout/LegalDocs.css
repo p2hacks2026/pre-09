@@ -1,0 +1,60 @@
+/* 利用規約・プライバシーポリシーを開くリンクと、同意の文・同意のポップアップ（#171） */
+
+/* 文の中のリンク。中身は button なので、ボタンの見た目を消して、プライバシーポリシーの中のリンクと同じ色にする */
+.legal-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--teal);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+/* 作成・参加のボタンの上の、同意したものとみなす文 */
+.legal-notice {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+  /* 「とみなします」のような言葉の途中で折り返さない（対応していないブラウザでは、ふつうに折り返す） */
+  word-break: auto-phrase;
+}
+
+/* Discord の同意のポップアップ（ConsentDialog） */
+.consent-lead {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+  /* 「プライバシーポリシー」のような言葉の途中で折り返さない */
+  word-break: auto-phrase;
+}
+
+.consent-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+/* 押せる範囲を広くするため、行全体をラベルにする */
+.consent-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.consent-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}

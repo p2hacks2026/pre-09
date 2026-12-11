@@ -10,18 +10,24 @@ import "./PrivacyPolicy.css";
 // 集める情報・見える人・消す時期を変えたら、ここも直す（ルートの CLAUDE.md の「作業のルール」）
 
 /** 運営者の表記 */
-const OPERATOR = "ひらがなのかたまり";
+export const OPERATOR = "ひらがなのかたまり";
 /** 問い合わせ先（公開リポジトリの Issue） */
-const CONTACT_URL = "https://github.com/p2hacks2026/pre-09/issues";
+export const CONTACT_URL = "https://github.com/p2hacks2026/pre-09/issues";
 /** Cloudflare のプライバシーポリシー */
 const CLOUDFLARE_PRIVACY_URL = "https://www.cloudflare.com/privacypolicy/";
 /** Discord のプライバシーポリシー */
 const DISCORD_PRIVACY_URL = "https://discord.com/privacy";
 const ENACTED_ON = "2026年12月10日";
-const UPDATED_ON = "2026年12月11日";
+export const PRIVACY_UPDATED_ON = "2026年12月12日";
 
 /** ほかのサイトへのリンク。新しいタブで開き、このアプリの情報を渡さない */
-function ExternalLink({ href, children }: { href: string; children: string }) {
+export function ExternalLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: string;
+}) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer">
       {children}
@@ -169,6 +175,11 @@ export function PrivacyPolicy() {
           Worker）。保存するのはアプリのファイルだけで、名前・写真・コメントは保存しません。ブラウザの設定で、このサイトのデータを消すと消えます。Discord
           の中で開いたときは保存しません。
         </p>
+        <p>
+          Discord
+          で遊ぶときは、利用規約とこのポリシーに同意したこと（同意した版）を、お使いの端末（Discord
+          の中のブラウザ）に保存します。次に開いたときに、もう一度聞かないようにするためです。サーバーには送りません。利用規約かこのポリシーを変えたときは、もう一度同意をお願いします。
+        </p>
       </section>
 
       <section>
@@ -254,7 +265,7 @@ export function PrivacyPolicy() {
         <br />
         制定日：{ENACTED_ON}
         <br />
-        最終更新日：{UPDATED_ON}
+        最終更新日：{PRIVACY_UPDATED_ON}
       </p>
     </div>
   );

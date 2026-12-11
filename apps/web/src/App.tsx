@@ -8,6 +8,7 @@ import {
 import { Unplug, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { leaveRoom } from "./api";
+import { hasConsented, saveConsent } from "./consent";
 import { DEV_STATE, DevPhaseSwitcher, isDevRoom } from "./dev/DevPhaseSwitcher";
 import {
   IN_DISCORD,
@@ -25,6 +26,7 @@ import { useOnline } from "./pwa";
 import { ReactionLayer, useFloatingReactions } from "./reaction/Reactions";
 import type { Room } from "./room";
 import { Commenting } from "./screens/Commenting";
+import { ConsentDialog } from "./screens/ConsentDialog";
 import { DiscordGate } from "./screens/DiscordGate";
 import { Lobby } from "./screens/Lobby";
 import { Posting } from "./screens/Posting";
@@ -81,11 +83,15 @@ export function App() {
     setNotice(message);
   };
 
-  // Discord の中では、開いたらすぐインスタンスの部屋に入る
+  // Discord の中では、利用規約とプライバシーポリシーに同意したか（#171）。同意するまで、同意のポップアップを出して待つ
+  const [consented, setConsented] = useState(
+    () => !IN_DISCORD || hasConsented(),
+  );
+  // Discord の中では、開いたら（同意したら）すぐインスタンスの部屋に入る
   const discord = useDiscordEntry((r) => {
     clearRoomPhotos();
     setRoom(r);
-  });
+  }, consented);
   const lastAutoRejoin = useRef(0);
   const endDiscord = (reason: ConnectionEnd) => {
     clearRoomPhotos();
@@ -256,6 +262,14 @@ export function App() {
           <Top onEnter={enter} notice={notice} />
         )}
       </main>
+      {!consented && (
+        <ConsentDialog
+          onAgree={() => {
+            saveConsent();
+            setConsented(true);
+          }}
+        />
+      )}
       {!room && saved.room && (
         <ReconnectDialog
           roomId={saved.room.roomId}
