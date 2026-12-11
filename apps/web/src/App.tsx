@@ -5,7 +5,7 @@ import {
   type ReactionKind,
   type RoomState,
 } from "@repo/shared";
-import { Unplug } from "lucide-react";
+import { Unplug, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { leaveRoom } from "./api";
 import { DEV_STATE, DevPhaseSwitcher, isDevRoom } from "./dev/DevPhaseSwitcher";
@@ -20,6 +20,7 @@ import { Header } from "./layout/Header";
 import { HeaderHelpButton } from "./layout/HelpMenu";
 import { MODE_INFO } from "./modes";
 import { clearRoomPhotos } from "./photo/RoomPhoto";
+import { useOnline } from "./pwa";
 import { ReactionLayer, useFloatingReactions } from "./reaction/Reactions";
 import type { Room } from "./room";
 import { Commenting } from "./screens/Commenting";
@@ -160,6 +161,8 @@ export function App() {
   };
   // 開発用の仮の部屋では、サーバーにつながないので、主なボタンで自分の画面だけ次のフェーズに進める
   const send = dev ? () => {} : connection.send;
+  // インターネットにつながっていないときは、画面の上に出す（PWA で、つながっていないときに開いたときも）
+  const online = useOnline();
 
   return (
     <div className="app">
@@ -190,8 +193,15 @@ export function App() {
           }
         />
       )}
-      {/* 一度つながってから切れたとき。待機画面は参加者の数のところに出すので、ここには出さない */}
-      {room && !dev && roomState && !connection.connected && (
+      {!online && (
+        <p className="connection-banner" role="status">
+          <WifiOff size={16} aria-hidden="true" />
+          インターネットにつながっていません
+        </p>
+      )}
+      {/* 一度つながってから切れたとき。待機画面は参加者の数のところに出すので、ここには出さない。
+          インターネットにつながっていないときは、上のお知らせだけにする */}
+      {online && room && !dev && roomState && !connection.connected && (
         <p className="connection-banner" role="status">
           <Unplug size={16} aria-hidden="true" />
           サーバーとの接続が切れました。つなぎ直しています…

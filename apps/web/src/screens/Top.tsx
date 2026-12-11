@@ -1,5 +1,10 @@
 import { PlayerNameSchema, RoomIdSchema } from "@repo/shared";
-import { Speech, SquareArrowRightEnter, SquarePlus } from "lucide-react";
+import {
+  RefreshCw,
+  Speech,
+  SquareArrowRightEnter,
+  SquarePlus,
+} from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { ApiError, createRoom, joinRoom } from "../api";
 import character from "../assets/character.webp";
@@ -8,6 +13,7 @@ import { NameField } from "../form/NameField";
 import { HelpMenu } from "../layout/HelpMenu";
 import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
+import { applyUpdate, usePwa } from "../pwa";
 import { normalizeRoomIdInput, type Room } from "../room";
 import "./Top.css";
 
@@ -31,6 +37,8 @@ const messageOf = (e: unknown) =>
  */
 export function Top({ onEnter, notice }: Props) {
   const [panel, setPanel] = useState<Panel | null>(null);
+  // 新しいバージョンがあるか（PWA）。遊んでいる途中に入れ替えないよう、トップ画面にいるときだけ知らせる
+  const { needRefresh } = usePwa();
   // 作成と参加を切り替えても、入れた名前は残す
   const [name, setName] = useState("");
   const close = () => setPanel(null);
@@ -51,6 +59,19 @@ export function Top({ onEnter, notice }: Props) {
             <img src={logo} alt="ミカタ！" width={800} height={320} />
           </h1>
           <div className="top-menu">
+            {needRefresh && (
+              <div className="top-update" role="status">
+                <span>新しいバージョンがあります</span>
+                <button
+                  type="button"
+                  className="btn small top-update-button"
+                  onClick={applyUpdate}
+                >
+                  <RefreshCw size={16} aria-hidden="true" />
+                  更新
+                </button>
+              </div>
+            )}
             {notice && (
               <p className="error" role="status">
                 {notice}
