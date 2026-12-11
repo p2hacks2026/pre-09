@@ -118,7 +118,8 @@
   font-size: 13px;
 }
 
-/* PC・横向きのタブレット（HelpMenu と同じ切り替え）: ボタンの下に、右端をそろえた吹き出し */
+/* PC・横向きのタブレット（HelpMenu と同じ切り替え）: ボタンの下に、右端をそろえた吹き出し
+   （しっぽが右上の角丸にかかるときは、吹き出しを少し右へ広げる。MembersButton.tsx） */
 @media (min-width: 720px) and (orientation: landscape) {
   .members-button-label {
     display: inline;

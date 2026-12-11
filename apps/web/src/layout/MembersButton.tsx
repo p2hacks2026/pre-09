@@ -19,9 +19,15 @@ type Props = {
 /** PC で、吹き出しを出す場所（ボタンの位置から、開いたときに決める） */
 type Anchor = { top: number; right: number; tail: number };
 
+/** 吹き出しのしっぽの幅の半分（px）。MembersButton.css の .members-panel::before の border-width と同じ */
+const TAIL_HALF_WIDTH = 8;
+
+/** 吹き出しを右へ広げるときも、画面の右端からはこれだけ空ける（px） */
+const PANEL_MIN_RIGHT = 8;
+
 /**
  * ヘッダーの右上に置く「参加者」のボタン（ゲーム中の posting〜result。待機画面には一覧があるので置かない）。
- * 押すと、PC ではボタンの下に右端をそろえた吹き出しで、スマホでは画面の下のシートで、参加者の一覧を出す。
+ * 押すと、PC ではボタンの下に右端をそろえた吹き出し（しっぽが角丸にかかるときは、少し右へ広げる）で、スマホでは画面の下のシートで、参加者の一覧を出す。
  * 開いている間は、ほかを暗くする。暗いところ・Esc キー・ボタンをもう一度・「×」で閉じる。作りは HelpMenu と同じ
  */
 export function MembersButton({ players, myId, watching }: Props) {
@@ -46,12 +52,25 @@ export function MembersButton({ players, myId, watching }: Props) {
     }
     // 吹き出しの右端とボタンの右端をそろえ、しっぽをボタンの真ん中に向ける（スマホのシートでは使わない）
     const rect = buttonRef.current?.getBoundingClientRect();
-    if (rect) {
-      setAnchor({
-        top: rect.bottom,
-        right: document.documentElement.clientWidth - rect.right,
-        tail: rect.width / 2,
-      });
+    const panel = panelRef.current;
+    if (rect && panel) {
+      const clientWidth = document.documentElement.clientWidth;
+      // ボタンの真ん中から、画面の右端まで
+      const centerFromRight = clientWidth - (rect.left + rect.width / 2);
+      // しっぽが吹き出しの右上の角丸にかかると、角が丸く下がったところとしっぽのあいだがすいて、
+      // つながって見えない。しっぽの真ん中を、右端から「角丸 + しっぽの幅の半分」より離す。
+      // 足りないときは、吹き出しを右へ広げる（画面の右端からは PANEL_MIN_RIGHT 空ける）
+      const radius = Number.parseFloat(
+        getComputedStyle(panel).borderTopRightRadius,
+      );
+      const right = Math.max(
+        PANEL_MIN_RIGHT,
+        Math.min(
+          clientWidth - rect.right,
+          centerFromRight - (radius + TAIL_HALF_WIDTH),
+        ),
+      );
+      setAnchor({ top: rect.bottom, right, tail: centerFromRight - right });
     }
     setOpen(true);
   };
