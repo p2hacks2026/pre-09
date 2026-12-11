@@ -18,6 +18,7 @@ import {
 import { ExitButton } from "./layout/ExitButton";
 import { Header } from "./layout/Header";
 import { HeaderHelpButton } from "./layout/HelpMenu";
+import { MembersButton } from "./layout/MembersButton";
 import { MODE_INFO } from "./modes";
 import { clearRoomPhotos } from "./photo/RoomPhoto";
 import { useOnline } from "./pwa";
@@ -188,8 +189,19 @@ export function App() {
               <ExitButton onExit={exit} />
             ) : undefined
           }
+          // ゲーム中は、右上の「参加者」から参加者の一覧を見られる（待機画面には一覧があるので出さない）
           trailing={
-            phase === "lobby" && IN_DISCORD ? <HeaderHelpButton /> : undefined
+            phase === "lobby" ? (
+              IN_DISCORD ? (
+                <HeaderHelpButton />
+              ) : undefined
+            ) : roomState ? (
+              <MembersButton
+                players={roomState.players}
+                myId={room.playerId}
+                watching={roomState.watching}
+              />
+            ) : undefined
           }
         />
       )}
