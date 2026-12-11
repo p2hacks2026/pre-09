@@ -3,6 +3,7 @@ import {
   MODE_PROMPTS,
   type Mode,
   type PlayerId,
+  PROMPT_INTRO_MS,
   type PromptStyle,
 } from "@repo/shared";
 import {
@@ -19,9 +20,17 @@ export function hasTimeLimit(mode: Mode): boolean {
   return mode !== "ideahack";
 }
 
-/** posting の制限時間が切れる時刻。制限時間がなければ null */
-export function postingDeadline(mode: Mode, now: number): number | null {
-  return hasTimeLimit(mode) ? now + POSTING_TIME_LIMIT_MS : null;
+/**
+ * posting の制限時間が切れる時刻。制限時間がなければ null。
+ * 画面でお題の演出を出すとき（withIntro。#151）は、演出のあいだは写真を選べないので、そのぶん延ばす
+ */
+export function postingDeadline(
+  mode: Mode,
+  now: number,
+  withIntro: boolean,
+): number | null {
+  if (!hasTimeLimit(mode)) return null;
+  return now + POSTING_TIME_LIMIT_MS + (withIntro ? PROMPT_INTRO_MS : 0);
 }
 
 /** commenting で playerId の人がコメントする写真の数（自分の写真は除く） */
