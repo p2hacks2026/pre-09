@@ -438,11 +438,13 @@ button:focus-visible {
   animation: fade-in 0.6s ease-out both;
 }
 
-/* 2 つから 1 つを選ぶ切り替え（中身は radio）。選んでいるほうをオレンジにする */
+/* 2 つから 1 つを選ぶ切り替え（中身は radio）。選んでいるほうをオレンジにする
+   枠とオレンジのあいだの 2px は、枠の padding ではなく label の透明な border であける。
+   枠の位置が小数のピクセルになると、枠の padding では上下左右で丸め方が変わり、すき間がそろわないため */
 .segmented {
   display: inline-flex;
   margin: 0;
-  padding: 2px;
+  padding: 0;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
@@ -453,8 +455,10 @@ button:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 12px;
+  padding: 2px 10px;
+  border: 2px solid transparent;
   border-radius: 999px;
+  background-clip: padding-box;
   font-size: 13px;
   font-weight: 700;
   color: var(--muted);
@@ -476,13 +480,15 @@ button:focus-visible {
 }
 
 .segmented label:has(input:checked) {
-  background: var(--accent);
+  /* background だと background-clip が戻るので、色だけを変える */
+  background-color: var(--accent);
   color: var(--on-accent);
 }
 
 .segmented label:has(input:focus-visible) {
   outline: 2px solid var(--teal);
-  outline-offset: 1px;
+  /* 透明な border（2px）の内側、オレンジの 1px 外に出す */
+  outline-offset: -1px;
 }
 
 /* マウスを乗せたら、色を少し暗くする（PC だけ） */
