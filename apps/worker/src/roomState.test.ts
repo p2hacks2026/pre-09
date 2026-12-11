@@ -38,6 +38,7 @@ const base: RoomData = {
       avatarUrl: null,
     },
   ],
+  leftPlayers: [],
   connectedIds: new Set(["p1", "p3"]),
   step: 0,
   deadline: null,
@@ -357,6 +358,42 @@ describe("roomStateFor: result", () => {
     const json = jsonFor("p2", { phase: "result" });
     for (const reason of reasons) expect(json).toContain(reason.text);
     for (const comment of comments) expect(json).toContain(comment.text);
+  });
+});
+
+describe("roomStateFor: ひっくり返し・結果のあいだに抜けた人（#149）", () => {
+  // p2（はると）が抜けた。写真とコメントは残っている
+  const left: Partial<RoomData> = {
+    players: base.players.filter((p) => p.id !== "p2"),
+    leftPlayers: [{ id: "p2", name: "はると", avatar: 1, avatarUrl: null }],
+  };
+
+  it.each(["reveal", "result"] as const)(
+    "%s: 抜けた人は参加者に入れず、名前とアバターだけを leftPlayers で送る",
+    (phase) => {
+      const state = stateFor("p1", {
+        ...left,
+        phase,
+        reveal:
+          phase === "reveal"
+            ? { photoIndex: 0, openedComments: 0, reasonRevealed: false }
+            : null,
+      });
+      expect(state.players.map((p) => p.id)).toEqual(["p1", "p3"]);
+      expect(state.leftPlayers).toEqual([
+        { id: "p2", name: "はると", avatar: 1, avatarUrl: null },
+      ]);
+      expect(RoomStateSchema.safeParse(state).success).toBe(true);
+    },
+  );
+
+  it("result: 抜けた人の写真・撮った理由・コメントも残して送る", () => {
+    const state = stateFor("p1", { ...left, phase: "result" });
+    const photo = state.photos.find((p) => p.authorId === "p2");
+    expect(photo?.reason).toBe("理由-はると");
+    expect(
+      state.photos.flatMap((p) => p.comments).map((c) => c.authorId),
+    ).toContain("p2");
   });
 });
 

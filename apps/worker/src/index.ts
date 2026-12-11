@@ -146,7 +146,7 @@ app.post("/api/rooms/:roomId/players", async (c) => {
   return c.json(result.value satisfies JoinResponse, 201);
 });
 
-// 待機画面の「退出」。トークンは Authorization ヘッダーで送る（URL には入れない）
+// 「退出」。待機中だけでなく、ゲームの途中でもできる（#149）。トークンは Authorization ヘッダーで送る（URL には入れない）
 app.delete("/api/rooms/:roomId/players/me", async (c) => {
   const room = await findRoom(c);
   if (room instanceof Response) return room;
@@ -158,8 +158,6 @@ app.delete("/api/rooms/:roomId/players/me", async (c) => {
       return c.body(null, 204);
     case "invalid":
       return c.json(error(NOT_A_PLAYER), 401);
-    case "started":
-      return c.json(error("ゲームが始まったあとは退出できません"), 409);
   }
 });
 

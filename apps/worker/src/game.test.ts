@@ -2,8 +2,10 @@ import { MODE_PROMPTS, PROMPT_INTRO_MS } from "@repo/shared";
 import { describe, expect, it } from "vitest";
 import {
   commentingDeadline,
+  everyoneDone,
   HOST_AVATAR,
   hasTimeLimit,
+  keepsLeaverContributions,
   nextRevealProgress,
   photosToComment,
   pickAvatar,
@@ -71,6 +73,37 @@ describe("制限時間", () => {
     expect(
       commentingDeadline("ideahack", NOW, ["p1"], [{ authorId: "p2" }]),
     ).toBe(null);
+  });
+});
+
+describe("ゲームの途中の退出（#149）", () => {
+  it("全員が終えたら進む。切断中の人も待つ", () => {
+    expect(everyoneDone(["p1", "p2"], new Set(["p1", "p2"]))).toBe(true);
+    expect(everyoneDone(["p1", "p2"], new Set(["p1"]))).toBe(false);
+  });
+
+  it("途中で抜けた人は参加者に入らないので、残った人が全員終えていれば進む", () => {
+    // p3 は終えないまま抜けた
+    expect(everyoneDone(["p1", "p2"], new Set(["p1", "p2"]))).toBe(true);
+  });
+
+  it("全員が抜けたら進めない（後片付けを待つ）", () => {
+    expect(everyoneDone([], new Set())).toBe(false);
+  });
+
+  it("抜けた人の写真が消えて、コメントする写真がなくなった人は 0 枚になる", () => {
+    // p1・p2 の 2 人が残り、p2 の写真だけが残った（抜けた p3 の写真は消えた）
+    const posts = [{ authorId: "p2" }];
+    expect(photosToComment(posts, "p2")).toBe(0);
+    expect(photosToComment(posts, "p1")).toBe(1);
+  });
+
+  it("投稿・コメントのあいだに抜けたら消し、ひっくり返し・結果で抜けたら残す", () => {
+    expect(keepsLeaverContributions("lobby")).toBe(false);
+    expect(keepsLeaverContributions("posting")).toBe(false);
+    expect(keepsLeaverContributions("commenting")).toBe(false);
+    expect(keepsLeaverContributions("reveal")).toBe(true);
+    expect(keepsLeaverContributions("result")).toBe(true);
   });
 });
 

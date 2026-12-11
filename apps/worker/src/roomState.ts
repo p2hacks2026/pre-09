@@ -1,6 +1,7 @@
 import type {
   CommentId,
   CommentPoint,
+  LeftPlayer,
   Mode,
   Phase,
   Photo,
@@ -23,6 +24,9 @@ export type PlayerRow = {
   /** Discord の部屋で、Discord のアイコンの URL。なければ null */
   avatarUrl: string | null;
 };
+
+/** ひっくり返し・結果のあいだに抜けた人（#149）。トークンは持たない（もう戻れない）ので、そのまま送ってよい */
+export type LeftPlayerRow = LeftPlayer;
 
 /** 投稿（写真 1 枚と撮った理由）。並び順は、サーバーがばらばらにした順 */
 export type PostRow = {
@@ -56,6 +60,8 @@ export type RoomData = {
   prompt: string | null;
   /** 参加した順 */
   players: PlayerRow[];
+  /** ひっくり返し・結果のあいだに抜けた人。写真とコメントを残すので、撮った人・書いた人として出す */
+  leftPlayers: LeftPlayerRow[];
   /** いま WebSocket がつながっている参加者 */
   connectedIds: ReadonlySet<PlayerId>;
   step: number;
@@ -103,6 +109,12 @@ export function roomStateFor(viewerId: PlayerId, room: RoomData): RoomState {
       avatarUrl: p.avatarUrl,
       connected: room.connectedIds.has(p.id),
       done: isDone(room, p.id),
+    })),
+    leftPlayers: room.leftPlayers.map((p) => ({
+      id: p.id,
+      name: p.name,
+      avatar: p.avatar,
+      avatarUrl: p.avatarUrl,
     })),
     step: room.step,
     deadline: room.deadline,

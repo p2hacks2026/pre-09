@@ -64,7 +64,10 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
   }
 
   const playerOf = (id: PlayerId) => {
-    const p = roomState.players.find((p) => p.id === id);
+    // ひっくり返し・結果のあいだに抜けた人の写真とコメントも残るので、抜けた人からも探す
+    const p = [...roomState.players, ...roomState.leftPlayers].find(
+      (p) => p.id === id,
+    );
     return {
       name: p?.name ?? "？",
       avatar: p?.avatar ?? 0,

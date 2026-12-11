@@ -30,7 +30,9 @@ import {
 } from "./discord";
 import {
   commentingDeadline,
+  everyoneDone,
   hasTimeLimit,
+  keepsLeaverContributions,
   nextRevealProgress,
   photosToComment,
   pickAvatar,
@@ -44,6 +46,7 @@ import { canViewPhoto, newPhotoKey } from "./photo";
 import { DISCORD_BOT_CHECK_INTERVAL_MS } from "./roomConfig";
 import {
   type CommentRow,
+  type LeftPlayerRow,
   type PlayerRow,
   type PostRow,
   type RevealProgress,
@@ -90,7 +93,7 @@ type DiscordRoomInfo = {
   botInGuild: boolean | null;
 };
 
-export type LeaveResult = "ok" | "invalid" | "started";
+export type LeaveResult = "ok" | "invalid";
 
 /** 写真のアップロードの結果。invalid はトークンが正しくない、closed は posting ではない */
 export type UploadPhotoResult =
@@ -409,6 +412,16 @@ export class Room extends DurableObject<Env> {
       sql.exec(
         "CREATE TABLE IF NOT EXISTS commenting_done (player_id TEXT PRIMARY KEY)",
       );
+      // ひっくり返し・結果のあいだに抜けた人（#149）。写真とコメントは残すので、
+      // 撮った人・書いた人として出す名前とアバターを取っておく。次のゲームが始まるとき（restart）に消す
+      sql.exec(
+        `CREATE TABLE IF NOT EXISTS left_players (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          avatar INTEGER NOT NULL,
+          avatar_url TEXT
+        )`,
+      );
     });
   }
 
@@ -539,14 +552,75 @@ export class Room extends DurableObject<Env> {
     return { roomId, playerId: id, token };
   }
 
-  /** 待機画面の「退出」 */
+  /**
+   * 「退出」。待機中だけでなく、ゲームの途中でもできる（#149）。
+   * - 投稿・コメントのあいだは、抜けた人の写真（R2 も）・撮った理由・コメントと、その写真へのほかの人のコメントを消す。
+   *   残った人が全員終えていれば、制限時間を待たずに進む（抜けた人を待たない）
+   * - ひっくり返し・結果のあいだは、写真とコメントを残す（もう全員に見えている）。撮った人・書いた人として出せるよう、
+   *   名前とアバターを取っておく
+   * - ホストが抜けたら、残った人のうち一番先に入った人がホストになる（deletePlayer）
+   */
   async removePlayer(token: SessionToken): Promise<LeaveResult> {
     const player = this.findPlayerByToken(token);
-    if (!player) return "invalid";
-    if (!this.inLobby()) return "started";
+    const room = this.readRoom();
+    if (!player || !room) return "invalid";
+    // ここから SQLite を書き換え終えるまでは await を挟まない（そのあいだに、ほかの処理が動かないように）
+    let photoKeys: string[] = [];
+    if (keepsLeaverContributions(room.phase)) {
+      this.ctx.storage.sql.exec(
+        "INSERT OR REPLACE INTO left_players (id, name, avatar, avatar_url) VALUES (?, ?, ?, ?)",
+        player.id,
+        player.name,
+        player.avatar,
+        player.avatarUrl,
+      );
+    } else {
+      photoKeys = this.deleteContributions(player.id);
+    }
     this.deletePlayer(player, CloseCode.InvalidSession, "退出しました");
+    if (room.phase === "posting") {
+      if (this.allPostingDone()) this.enterCommenting(room);
+    } else if (room.phase === "commenting") {
+      // 抜けた人の写真が消えて、コメントする写真がなくなった人は、終えたことにする
+      this.markDoneIfNothingToComment();
+      if (this.allCommentingDone()) this.enterReveal();
+    }
+    await this.commit();
     await this.updateConnections();
+    for (const key of photoKeys) await this.deletePhotoObject(key);
     return "ok";
+  }
+
+  /**
+   * 投稿・コメントのあいだに抜けた人の分を消す: その人の投稿と、その写真へのコメント、その人が書いたコメント。
+   * R2 から消す写真のキーを返す（SQLite を書き換え終えてから消す）
+   */
+  private deleteContributions(playerId: PlayerId): string[] {
+    const post = this.ctx.storage.sql
+      .exec<{ id: string; photo_key: string }>(
+        "SELECT id, photo_key FROM posts WHERE author_id = ?",
+        playerId,
+      )
+      .toArray()[0];
+    if (post) {
+      this.ctx.storage.sql.exec(
+        "DELETE FROM comments WHERE post_id = ?",
+        post.id,
+      );
+      this.ctx.storage.sql.exec(
+        "DELETE FROM posts WHERE author_id = ?",
+        playerId,
+      );
+    }
+    this.ctx.storage.sql.exec(
+      "DELETE FROM comments WHERE author_id = ?",
+      playerId,
+    );
+    this.ctx.storage.sql.exec(
+      "DELETE FROM commenting_done WHERE player_id = ?",
+      playerId,
+    );
+    return post ? [post.photo_key] : [];
   }
 
   /**
@@ -664,8 +738,9 @@ export class Room extends DurableObject<Env> {
     }
     // ここまで await を挟まないので、同時に 2 回届いても、送るのは 1 回だけ
     this.ctx.storage.sql.exec("UPDATE room SET result_posted = 1 WHERE id = 1");
-    const players = this.readPlayers();
-    const playerOf = (id: PlayerId) => players.find((p) => p.id === id);
+    // ひっくり返し・結果のあいだに抜けた人の写真とコメントも、名前を付けて送る
+    const people = [...this.readPlayers(), ...this.readLeftPlayers()];
+    const playerOf = (id: PlayerId) => people.find((p) => p.id === id);
     const comments = this.readComments();
     return {
       ok: true,
@@ -713,7 +788,7 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * 参加者を消す。参加者を消すのは、待機画面の「退出」と、ホストの「部屋からキック」だけ。
+   * 参加者を消す。参加者を消すのは、「退出」（ゲームの途中でもできる）と、待機画面でのホストの「部屋からキック」だけ。
    * 消した人の接続は閉じる（code で、つなぎ直しても戻れないことを伝える）
    */
   private deletePlayer(player: PlayerRow, code: number, reason: string) {
@@ -1117,6 +1192,8 @@ export class Room extends DurableObject<Env> {
     this.ctx.storage.sql.exec("DELETE FROM posts");
     this.ctx.storage.sql.exec("DELETE FROM comments");
     this.ctx.storage.sql.exec("DELETE FROM commenting_done");
+    // 前のゲームで抜けた人の写真とコメントも消えたので、名前とアバターもいらない
+    this.ctx.storage.sql.exec("DELETE FROM left_players");
     this.setPrompt(nextPrompt);
     // 「もう一度」でお題が変わったら、画面でお題の演出を出す
     this.setPhase(
@@ -1271,7 +1348,14 @@ export class Room extends DurableObject<Env> {
       ),
     );
     // コメントする写真がない人（ほかの人の写真がない人）は、はじめから終えたことにする
-    for (const player of players) {
+    this.markDoneIfNothingToComment();
+    if (this.allCommentingDone()) this.enterReveal();
+  }
+
+  /** commenting で、コメントする写真がない人（ほかの人の写真がない人）を、終えたことにする */
+  private markDoneIfNothingToComment() {
+    const posts = this.readGamePosts();
+    for (const player of this.readPlayers()) {
       if (photosToComment(posts, player.id) === 0) {
         this.ctx.storage.sql.exec(
           "INSERT OR IGNORE INTO commenting_done (player_id) VALUES (?)",
@@ -1279,7 +1363,6 @@ export class Room extends DurableObject<Env> {
         );
       }
     }
-    if (this.allCommentingDone()) this.enterReveal();
   }
 
   /** reveal に進む。見せる写真が 1 枚もなければ、result に進む */
@@ -1365,24 +1448,22 @@ export class Room extends DurableObject<Env> {
 
   /** 全員（切断中の人も含む）が、写真と撮った理由を投稿し終えたか */
   private allPostingDone(): boolean {
-    return (
-      this.ctx.storage.sql
-        .exec(
-          `SELECT 1 FROM players WHERE id NOT IN
-             (SELECT author_id FROM posts WHERE reason IS NOT NULL)`,
-        )
-        .toArray().length === 0
+    return everyoneDone(
+      this.readPlayers().map((p) => p.id),
+      new Set(this.readGamePosts().map((p) => p.authorId)),
     );
   }
 
   /** 全員（切断中の人も含む）が、最後の写真で「次へ」を押したか */
   private allCommentingDone(): boolean {
-    return (
-      this.ctx.storage.sql
-        .exec(
-          "SELECT 1 FROM players WHERE id NOT IN (SELECT player_id FROM commenting_done)",
-        )
-        .toArray().length === 0
+    return everyoneDone(
+      this.readPlayers().map((p) => p.id),
+      new Set(
+        this.ctx.storage.sql
+          .exec<{ player_id: string }>("SELECT player_id FROM commenting_done")
+          .toArray()
+          .map((r) => r.player_id),
+      ),
     );
   }
 
@@ -1579,6 +1660,7 @@ export class Room extends DurableObject<Env> {
       customPrompt: room.customPrompt,
       prompt: room.prompt,
       players: this.readPlayers(),
+      leftPlayers: this.readLeftPlayers(),
       connectedIds: new Set(
         sockets.filter((s) => !s.watching).map((s) => s.playerId),
       ),
@@ -1741,6 +1823,24 @@ export class Room extends DurableObject<Env> {
       )
       .toArray()
       .map(toPlayerRow);
+  }
+
+  /** ひっくり返し・結果のあいだに抜けた人。抜けた順 */
+  private readLeftPlayers(): LeftPlayerRow[] {
+    return this.ctx.storage.sql
+      .exec<{
+        id: string;
+        name: string;
+        avatar: number;
+        avatar_url: string | null;
+      }>("SELECT id, name, avatar, avatar_url FROM left_players ORDER BY rowid")
+      .toArray()
+      .map((r) => ({
+        id: r.id,
+        name: r.name,
+        avatar: r.avatar,
+        avatarUrl: r.avatar_url,
+      }));
   }
 
   private findPlayerByToken(token: SessionToken): PlayerRow | null {

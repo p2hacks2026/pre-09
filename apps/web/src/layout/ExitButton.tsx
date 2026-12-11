@@ -1,3 +1,4 @@
+import type { Phase } from "@repo/shared";
 import { LogOut } from "lucide-react";
 import { useRef } from "react";
 import { useBackdropClose } from "./useBackdropClose";
@@ -5,17 +6,44 @@ import "./Modal.css";
 import "./ExitButton.css";
 
 type Props = {
+  /** いまのフェーズ。ゲームの途中なら、確認のポップアップの文を変える */
+  phase: Phase;
   onExit: () => void;
 };
 
+/** 確認のポップアップの見出しと説明。抜けた人の写真とコメントを消すか残すかは、サーバーの決まりと同じ（#149） */
+function confirmText(phase: Phase): { title: string; text: string } {
+  switch (phase) {
+    case "lobby":
+      return {
+        title: "ルームから退出しますか？",
+        text: "もう一度入るときは、ルーム ID を入れ直してください。",
+      };
+    case "posting":
+    case "commenting":
+      return {
+        title: "ゲームの途中ですが、退出しますか？",
+        text: "あなたの写真とコメントは消えます。待機画面に戻るまで、このルームには入り直せません。",
+      };
+    case "reveal":
+    case "result":
+      return {
+        title: "ゲームの途中ですが、退出しますか？",
+        text: "あなたの写真とコメントは、ほかの人の画面に残ります。待機画面に戻るまで、このルームには入り直せません。",
+      };
+  }
+}
+
 /**
  * 退出ボタン（アイコンと、その真下に「退出」）。押すと確認のポップアップを出す。
+ * 待機画面だけでなく、ゲームの途中でも出す（#149）。
  * ポップアップはブラウザ標準の confirm() ではなく、<dialog> を自分たちの見た目で出す
  */
-export function ExitButton({ onExit }: Props) {
+export function ExitButton({ phase, onExit }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const close = () => dialogRef.current?.close();
   const backdrop = useBackdropClose(close);
+  const { title, text } = confirmText(phase);
 
   return (
     <>
@@ -35,11 +63,9 @@ export function ExitButton({ onExit }: Props) {
         {...backdrop}
       >
         <h2 id="exit-title" className="confirm-title">
-          ルームから退出しますか？
+          {title}
         </h2>
-        <p className="confirm-text">
-          もう一度入るときは、ルーム ID を入れ直してください。
-        </p>
+        <p className="confirm-text">{text}</p>
         <div className="confirm-actions">
           <button type="button" className="btn ghost" onClick={close}>
             キャンセル
