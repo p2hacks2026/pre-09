@@ -1,6 +1,7 @@
 import { MODE_PROMPTS, PROMPT_INTRO_MS } from "@repo/shared";
 import { describe, expect, it } from "vitest";
 import {
+  closesAfterLeave,
   commentingDeadline,
   everyoneDone,
   HOST_AVATAR,
@@ -104,6 +105,22 @@ describe("ゲームの途中の退出（#149）", () => {
     expect(keepsLeaverContributions("commenting")).toBe(false);
     expect(keepsLeaverContributions("reveal")).toBe(true);
     expect(keepsLeaverContributions("result")).toBe(true);
+  });
+
+  it("ゲームの途中の退出で、つながっている参加者がいなくなったら、すぐに部屋を片付ける", () => {
+    for (const phase of [
+      "posting",
+      "commenting",
+      "reveal",
+      "result",
+    ] as const) {
+      expect(closesAfterLeave(phase, 0)).toBe(true);
+      expect(closesAfterLeave(phase, 1)).toBe(false);
+    }
+  });
+
+  it("待機中の退出では、すぐには片付けない（全員の接続が切れてから時間がたったら片付ける）", () => {
+    expect(closesAfterLeave("lobby", 0)).toBe(false);
   });
 });
 

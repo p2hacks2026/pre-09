@@ -28,6 +28,7 @@
   - 投稿・コメントのあいだは、抜けた人の投稿（R2 の写真も）・コメントと、その写真へのコメントを消す。そのあと、残った人が全員終えていれば進む（`everyoneDone`）。コメントでは、写真が消えてコメントする写真がなくなった人を、終えたことにする。
   - ひっくり返し・結果のあいだは、写真とコメントを残し、抜けた人の名前とアバターを `left_players` の表に移す（トークンは移さないので、戻れない）。部屋の状態の `leftPlayers` で送り、画面は撮った人・書いた人を、`players` と `leftPlayers` の両方から探す。`left_players` は、次のゲームが始まるとき（`restart`）に消す。
   - どちらを選ぶかは `game.ts` の `keepsLeaverContributions`。
+  - 退出のあとで、つながっている参加者が 0 人になったら、進めずにすぐ片付ける（`cleanup`。下の「後片付け」）。
 - 画面は、本番ではトークンを `localStorage` に置くので、同じ人が 2 つのタブでつながりうる。サーバーは新しい接続を残して古い接続を切る。
 
 ## 写真（決定）
@@ -41,9 +42,10 @@
 
 ## 後片付け（決定）
 
-- **次のどちらかになったら、部屋の Durable Object のデータ（`deleteAll`）と R2 の写真を消し、ルーム ID を解放する。** 時刻は Alarm で見る（下の「Durable Objects の注意点」のとおり、Alarm は 1 つなので、近いほうの時刻に合わせる）。
+- **次のどれかになったら、部屋の Durable Object のデータ（`deleteAll`）と R2 の写真を消し、ルーム ID を解放する。** 時間を待つもの（上の 2 つ）は、時刻を Alarm で見る（下の「Durable Objects の注意点」のとおり、Alarm は 1 つなので、近いほうの時刻に合わせる）。
   - `result` になってから 1 時間たったとき
   - 部屋の全員の接続が切れてから 30 分たったとき（`lobby` のまま放っておかれた部屋も含む）
+  - ゲームの途中（`lobby` 以外）の退出で、つながっている参加者が 0 人になったとき（すぐに。`removePlayer` と `game.ts` の `closesAfterLeave`）
 - 待ち時間は `src/roomConfig.ts` の `RESULT_CLEANUP_DELAY_MS`・`EMPTY_ROOM_CLEANUP_DELAY_MS`。
 - 保険として、R2 のバケットに、保存してから 1 日たった写真を消すライフサイクルのルールを置く。ルールは `r2-lifecycle.json` に書き、CI の `deploy` が `main` に入るたびに設定する（`pnpm --filter @repo/worker r2:lifecycle`）。ダッシュボードで直接変えると、次のデプロイで `r2-lifecycle.json` の内容に戻る。
 
