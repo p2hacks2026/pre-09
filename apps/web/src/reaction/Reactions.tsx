@@ -32,17 +32,43 @@ const IMAGES = Object.fromEntries(
 type Floating = {
   id: number;
   kind: ReactionKind;
-  /** 横の位置（%） */
-  x: number;
+  /** 横の位置（CSS の left。重ねる層の左端から） */
+  x: string;
   /** 上がるあいだに横へずれる量（px） */
   drift: number;
 };
+
+/** 上がるあいだに横へずれる量の最大（px。片側） */
+const MAX_DRIFT = 30;
+
+/** 欄の端からマークの中心までの最小の距離（px）。マークの幅 44px の半分と、横へずれる量 */
+const EDGE = 22 + MAX_DRIFT;
+
+/**
+ * マークを浮かべる横の位置を決める。ひっくり返しの本人のコメントとみんなのコメントの欄（.reveal-side）の
+ * 左端から右端のあいだにし、横へずれてもマークが欄からはみ出さないようにする。
+ * 欄が見つからないときは、これまでどおり列の右寄りにする
+ */
+function pickX(): string {
+  const layer = document
+    .querySelector(".reaction-layer")
+    ?.getBoundingClientRect();
+  const side = document.querySelector(".reveal-side")?.getBoundingClientRect();
+  if (!layer || !side || side.width <= EDGE * 2) {
+    return `${55 + Math.random() * 35}%`;
+  }
+  const left = side.left - layer.left + EDGE;
+  return `${left + Math.random() * (side.width - EDGE * 2)}px`;
+}
 
 /** 浮かんでいるマークを持つ。add で足し（多すぎたら足さない）、浮かび終わったら remove で消す */
 export function useFloatingReactions() {
   const [items, setItems] = useState<Floating[]>([]);
   const nextId = useRef(0);
   const add = useCallback((kind: ReactionKind) => {
+    // 画面の欄の位置を読むので、state を変える関数の外で決める
+    const x = pickX();
+    const drift = (Math.random() * 2 - 1) * MAX_DRIFT;
     setItems((list) =>
       list.length >= REACTION_MAX_FLOATING
         ? list
@@ -51,8 +77,8 @@ export function useFloatingReactions() {
             {
               id: nextId.current++,
               kind,
-              x: 55 + Math.random() * 35,
-              drift: (Math.random() - 0.5) * 60,
+              x,
+              drift,
             },
           ],
     );
@@ -79,9 +105,7 @@ export function ReactionLayer({ items, onDone }: LayerProps) {
           src={IMAGES[f.kind]}
           alt=""
           draggable={false}
-          style={
-            { "--x": `${f.x}%`, "--drift": `${f.drift}px` } as CSSProperties
-          }
+          style={{ "--x": f.x, "--drift": `${f.drift}px` } as CSSProperties}
           onAnimationEnd={() => onDone(f.id)}
         />
       ))}
