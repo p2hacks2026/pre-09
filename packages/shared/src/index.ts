@@ -125,6 +125,44 @@ export const MODE_PROMPTS: Record<Mode, readonly string[]> = {
   ],
 };
 
+/**
+ * 投稿（posting）が始まったときに、お題を大きく出す演出の時間（ミリ秒。#151）。画面はこの順に動かす。
+ * サーバーは、演出を出すときに、投稿の締め切りをこの合計（PROMPT_INTRO_MS）だけ延ばす
+ */
+export const PROMPT_INTRO_TIMELINE = {
+  /** 何もない画面 */
+  blank: 500,
+  /** イラストを、大きいところから縮めながら出す */
+  illustrationIn: 400,
+  /** イラストが出きってから、お題を出し始めるまで */
+  beforePrompt: 1000,
+  /** お題を出す */
+  promptIn: 300,
+  /** お題が出きってから、消し始めるまで */
+  hold: 3000,
+  /** イラストを消し、投稿画面を出す（同時に終わる） */
+  fadeOut: 500,
+} as const;
+
+/** お題の演出の全体の時間（ミリ秒） */
+export const PROMPT_INTRO_MS = Object.values(PROMPT_INTRO_TIMELINE).reduce(
+  (sum, ms) => sum + ms,
+  0,
+);
+
+/**
+ * 投稿が始まったときに、お題の演出を出すか（#151）。
+ * お題があり、前のフェーズのお題（previous）と違うときに出す。
+ * 待機（lobby）のお題は null なので、「はじめる」ではお題があれば出す。
+ * 結果（result）からの「もう一度」では、お題が変わったとき（ランダムで選び直した・ホストが「お題を変える」を選んだ）だけ出す
+ */
+export function showsPromptIntro(
+  previous: string | null,
+  next: string | null,
+): boolean {
+  return next !== null && next !== previous;
+}
+
 /** API がエラーのときのレスポンス */
 export const ErrorResponseSchema = z.object({ error: z.string() });
 
