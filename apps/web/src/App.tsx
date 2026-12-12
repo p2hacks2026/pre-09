@@ -30,6 +30,7 @@ import type { Room } from "./room";
 import { Commenting } from "./screens/Commenting";
 import { ConsentDialog } from "./screens/ConsentDialog";
 import { DiscordGate } from "./screens/DiscordGate";
+import { GAME_OVER_TEXT, GameOverDialog } from "./screens/GameOverDialog";
 import { Lobby } from "./screens/Lobby";
 import { Posting } from "./screens/Posting";
 import { PromptIntro, usePromptIntro } from "./screens/PromptIntro";
@@ -47,6 +48,8 @@ const END_NOTICES: Record<ConnectionEnd, string> = {
   invalid: "部屋に戻れませんでした。もう一度ルーム ID を入れてください。",
   replaced: "別の画面でこの部屋に入ったので、この画面はつながりを切りました。",
   kicked: "ホストが、あなたを部屋から外しました。",
+  // Web 版では、トップ画面に戻る前に GameOverDialog で知らせるので、トップ画面には出さない
+  gameOver: "",
 };
 
 /** Discord で、部屋に戻れなくなったときのお知らせ（「もう一度入る」のボタンと一緒に出す） */
@@ -54,6 +57,7 @@ const DISCORD_END_NOTICES: Record<ConnectionEnd, string> = {
   invalid: "部屋に戻れませんでした。",
   replaced: "別の画面でこの部屋に入ったので、この画面はつながりを切りました。",
   kicked: "ホストが、あなたを部屋から外しました。",
+  gameOver: GAME_OVER_TEXT,
 };
 
 /**
@@ -81,6 +85,8 @@ export function App() {
   // 開発用の仮の部屋（DevPhaseSwitcher）で出すフェーズ。本物の部屋のフェーズは、サーバーから受け取る
   const [devPhase, setDevPhase] = useState<Phase>("lobby");
   const [notice, setNotice] = useState("");
+  // ゲームの途中で、ほかの人がみんな退出したとき。「ゲームがおわりました」を出し、「トップに戻る」でトップ画面に戻る
+  const [gameOver, setGameOver] = useState(false);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const notify = (text: string) => setToast({ id: Date.now(), text });
   const floating = useFloatingReactions();
@@ -124,6 +130,8 @@ export function App() {
   const connection = useRoomConnection(dev ? null : room, {
     onEnd: (reason) => {
       if (IN_DISCORD) endDiscord(reason);
+      // ゲームの画面を残したまま、上にポップアップを出す（トップ画面には「トップに戻る」で戻る）
+      else if (reason === "gameOver") setGameOver(true);
       else backToTop(END_NOTICES[reason], reason === "replaced");
     },
     onReaction: floating.add,
@@ -245,12 +253,17 @@ export function App() {
       )}
       {/* 一度つながってから切れたとき。待機画面は参加者の数のところに出すので、ここには出さない。
           インターネットにつながっていないときは、上のお知らせだけにする */}
-      {online && room && !dev && roomState && !connection.connected && (
-        <p className="connection-banner" role="status">
-          <Unplug size={16} aria-hidden="true" />
-          サーバーとの接続が切れました。つなぎ直しています…
-        </p>
-      )}
+      {online &&
+        room &&
+        !dev &&
+        roomState &&
+        !connection.connected &&
+        !gameOver && (
+          <p className="connection-banner" role="status">
+            <Unplug size={16} aria-hidden="true" />
+            サーバーとの接続が切れました。つなぎ直しています…
+          </p>
+        )}
       {/* トップ画面は、PC で大きく見せたいので横に広げる。
           お題の演出のあいだは、下の投稿画面にフォーカスが移らないようにする */}
       <main
@@ -284,6 +297,14 @@ export function App() {
           />
         )}
       </main>
+      {gameOver && (
+        <GameOverDialog
+          onClose={() => {
+            setGameOver(false);
+            backToTop();
+          }}
+        />
+      )}
       {!consented && (
         <ConsentDialog
           onAgree={() => {

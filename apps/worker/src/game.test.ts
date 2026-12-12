@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   closesAfterLeave,
   commentingDeadline,
+  endsAfterLeave,
   everyoneDone,
   HOST_AVATAR,
   hasTimeLimit,
@@ -121,6 +122,20 @@ describe("ゲームの途中の退出（#149）", () => {
 
   it("待機中の退出では、すぐには片付けない（全員の接続が切れてから時間がたったら片付ける）", () => {
     expect(closesAfterLeave("lobby", 0)).toBe(false);
+  });
+});
+
+describe("endsAfterLeave", () => {
+  it("投稿・コメント・ひっくり返しのあいだに 1 人だけ残ったら、ゲームを終える", () => {
+    for (const phase of ["posting", "commenting", "reveal"] as const) {
+      expect(endsAfterLeave(phase, 1)).toBe(true);
+      expect(endsAfterLeave(phase, 2)).toBe(false);
+    }
+  });
+
+  it("待機中と結果では、1 人になっても終えない", () => {
+    expect(endsAfterLeave("lobby", 1)).toBe(false);
+    expect(endsAfterLeave("result", 1)).toBe(false);
   });
 });
 

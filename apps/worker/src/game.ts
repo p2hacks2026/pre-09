@@ -64,6 +64,21 @@ export function closesAfterLeave(
   return phase !== "lobby" && connectedPlayers === 0;
 }
 
+/**
+ * ゲームの途中の退出のあとで、1 人だけ残ったので、ゲームを終えて部屋を閉じるか。
+ * 投稿・コメント・ひっくり返しのあいだだけ（1 人ではゲームを続けられないため）。結果はもう終わっているので、そのまま見られる。
+ * remainingPlayers は、退出していない参加者の数（切断中の人も数える。戻ってくることがあるため）
+ */
+export function endsAfterLeave(
+  phase: Phase,
+  remainingPlayers: number,
+): boolean {
+  return (
+    (phase === "posting" || phase === "commenting" || phase === "reveal") &&
+    remainingPlayers === 1
+  );
+}
+
 /** commenting で playerId の人がコメントする写真の数（自分の写真は除く） */
 export function photosToComment(
   posts: readonly { authorId: PlayerId }[],
