@@ -134,8 +134,8 @@ const PAGES: Page[] = [
     ),
   },
   {
-    name: "きほんのあそびカタ！ 1",
-    eyebrow: "きほんのあそびカタ！ 1",
+    name: "キホンのあそびカタ！ 1",
+    eyebrow: "キホンのあそびカタ！ 1",
     title: "お題",
     content: (
       <>
@@ -147,8 +147,8 @@ const PAGES: Page[] = [
     ),
   },
   {
-    name: "きほんのあそびカタ！ 2",
-    eyebrow: "きほんのあそびカタ！ 2",
+    name: "キホンのあそびカタ！ 2",
+    eyebrow: "キホンのあそびカタ！ 2",
     title: "写真を選ぶ",
     content: (
       <>
@@ -161,8 +161,8 @@ const PAGES: Page[] = [
     ),
   },
   {
-    name: "きほんのあそびカタ！ 3",
-    eyebrow: "きほんのあそびカタ！ 3",
+    name: "キホンのあそびカタ！ 3",
+    eyebrow: "キホンのあそびカタ！ 3",
     title: "コメントする",
     content: (
       <>
@@ -177,8 +177,8 @@ const PAGES: Page[] = [
     ),
   },
   {
-    name: "きほんのあそびカタ！ 4",
-    eyebrow: "きほんのあそびカタ！ 4",
+    name: "キホンのあそびカタ！ 4",
+    eyebrow: "キホンのあそびカタ！ 4",
     title: "共有",
     content: (
       <>
@@ -192,8 +192,8 @@ const PAGES: Page[] = [
     ),
   },
   {
-    name: "きほんのあそびカタ！ 5",
-    eyebrow: "きほんのあそびカタ！ 5",
+    name: "キホンのあそびカタ！ 5",
+    eyebrow: "キホンのあそびカタ！ 5",
     title: "ふりかえり",
     content: (
       <>
