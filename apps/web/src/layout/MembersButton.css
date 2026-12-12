@@ -105,6 +105,12 @@
   font-size: 14px;
 }
 
+/* ホストの「…」。待機画面（styles.css の .member-action）とちがい、一覧は中でスクロールするので、右にはみ出させない
+   （はみ出すと、横のスクロールバーが出る） */
+.members-panel-row .member-action {
+  margin-right: 0;
+}
+
 .members-panel-row.me .member-name {
   font-weight: 700;
 }

@@ -1,9 +1,15 @@
-import { type Player, type PlayerId, ROOM_CAPACITY } from "@repo/shared";
+import {
+  type Phase,
+  type Player,
+  type PlayerId,
+  ROOM_CAPACITY,
+} from "@repo/shared";
 import { Eye, Users, X } from "lucide-react";
 import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "../avatar/Avatar";
 import { hostFirst, PlayerBadges } from "../avatar/PlayerBadges";
 import { IN_DISCORD } from "../discord";
+import { HostMenuButton } from "../screens/lobby/HostMenuButton";
 import "./ExitButton.css";
 import "./Modal.css";
 import "./MembersButton.css";
@@ -15,6 +21,11 @@ type Props = {
   myId: PlayerId;
   /** 自分が観戦しているか（Discord で、ゲームの途中に開いた人など） */
   watching: boolean;
+  /** いまのフェーズ（キックの確認の説明に使う） */
+  phase: Phase;
+  /** ホストの「ホストを譲渡」と「部屋からキック」。ゲームの途中でもできる。ホストの画面では、ほかの人の行の右端に「…」を出す */
+  onTransferHost: (playerId: PlayerId) => void;
+  onKick: (playerId: PlayerId) => void;
 };
 
 /** PC で、吹き出しを出す場所（ボタンの位置から、開いたときに決める） */
@@ -31,7 +42,14 @@ const PANEL_MIN_RIGHT = 8;
  * 押すと、PC ではボタンの下に右端をそろえた吹き出し（しっぽが角丸にかかるときは、少し右へ広げる）で、スマホでは画面の下のシートで、参加者の一覧を出す。
  * 開いている間は、ほかを暗くする。暗いところ・Esc キー・ボタンをもう一度・「×」で閉じる。作りは HelpMenu と同じ
  */
-export function MembersButton({ players, myId, watching }: Props) {
+export function MembersButton({
+  players,
+  myId,
+  watching,
+  phase,
+  onTransferHost,
+  onKick,
+}: Props) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const panelId = useId();
@@ -39,6 +57,7 @@ export function MembersButton({ players, myId, watching }: Props) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const members = hostFirst(players);
+  const isHost = players.some((p) => p.id === myId && p.isHost);
 
   // 閉じたら、フォーカスをボタンに戻す（一覧の中にあったフォーカスが行き場をなくさないように）
   const close = () => {
@@ -82,6 +101,8 @@ export function MembersButton({ players, myId, watching }: Props) {
     panelRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      // ホストの「…」のポップアップが開いているときは、そちらだけを閉じる（ブラウザが閉じる）
+      if (document.querySelector("dialog[open]")) return;
       // 上の close と同じ（effect の依存に関数を入れないよう、ここに直接書く）
       setOpen(false);
       buttonRef.current?.focus();
@@ -169,6 +190,16 @@ export function MembersButton({ players, myId, watching }: Props) {
                 <Avatar index={m.avatar} url={m.avatarUrl} />
                 <span className="member-name">{m.name}</span>
                 <PlayerBadges player={m} isMe={m.id === myId} />
+                {isHost && m.id !== myId && (
+                  <HostMenuButton
+                    player={m}
+                    discordRoom={IN_DISCORD}
+                    onTransferHost={onTransferHost}
+                    onKick={onKick}
+                    phase={phase}
+                    playerCount={players.length}
+                  />
+                )}
               </li>
             ))}
           </ol>
