@@ -38,7 +38,7 @@ const TAIL_HALF_WIDTH = 8;
 const PANEL_MIN_RIGHT = 8;
 
 /**
- * ヘッダーの右上に置く「参加者」のボタン（ゲーム中の posting〜result。待機画面には一覧があるので置かない）。
+ * ヘッダーの右上に置く「メンバー」のボタン（ゲーム中の posting〜result。待機画面には一覧があるので置かない）。
  * 押すと、PC ではボタンの下に右端をそろえた吹き出し（しっぽが角丸にかかるときは、少し右へ広げる）で、スマホでは画面の下のシートで、参加者の一覧を出す。
  * 開いている間は、ほかを暗くする。暗いところ・Esc キー・ボタンをもう一度・「×」で閉じる。作りは HelpMenu と同じ
  */
@@ -97,7 +97,7 @@ export function MembersButton({
 
   useEffect(() => {
     if (!open) return;
-    // 開いたら一覧にフォーカスを移し、読み上げで「参加者」の一覧に入ったことが分かるようにする
+    // 開いたら一覧にフォーカスを移し、読み上げで「メンバー」の一覧に入ったことが分かるようにする
     panelRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -131,7 +131,7 @@ export function MembersButton({
         ref={buttonRef}
         type="button"
         className="exit-button members-button"
-        aria-label="参加者"
+        aria-label="メンバー"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={toggle}
@@ -139,7 +139,7 @@ export function MembersButton({
         <Users size={22} aria-hidden="true" />
         {/* PC の幅だけ出す。スマホではアイコンだけ（aria-label で読む） */}
         <span className="members-button-label" aria-hidden="true">
-          参加者
+          メンバー
         </span>
       </button>
       {/* 幕と一覧は閉じても消さずに置いておき、CSS でふわっと出し入れする（閉じるときもフェードアウトさせるため） */}
@@ -161,7 +161,7 @@ export function MembersButton({
       >
         <div className="members-panel-head">
           <h2 id={titleId} className="members-panel-title">
-            参加者{" "}
+            メンバー{" "}
             <span className="count">
               {/* 待機画面と同じく、Discord の外では「羽」で数える */}
               {players.length} / {ROOM_CAPACITY} {IN_DISCORD ? "人" : "羽"}

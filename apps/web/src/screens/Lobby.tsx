@@ -278,7 +278,7 @@ export function Lobby({
 
         <section className="card lobby-members" aria-labelledby="members-title">
           <h2 id="members-title" className="card-title">
-            参加者{" "}
+            メンバー{" "}
             <span className="count" aria-live="polite">
               {/* 鳥のアバターに合わせて「羽」で数える。Discord では Discord のアイコンを出すので「人」のまま */}
               {connected

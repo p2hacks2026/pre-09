@@ -31,7 +31,7 @@
   position: relative;
   flex-direction: column;
   gap: 1px;
-  padding-block: 4px;
+  padding-block: 4px calc(4px + var(--btn-lift));
   line-height: 1.25;
   overflow: hidden;
   background: var(--disabled);

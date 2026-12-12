@@ -10,7 +10,7 @@ import { Avatar } from "../avatar/Avatar";
 import "./ReadyPlayers.css";
 
 /** マウスを乗せてから、最初の吹き出しを出すまでの時間（ms）。通り過ぎただけのときに出さないため */
-const TIP_DELAY_MS = 400;
+const TIP_DELAY_MS = 300;
 
 /** 吹き出しを消してからこの時間のうちに、またアイコンに乗せたら、待たずに出す（ms） */
 const TIP_WARM_MS = 300;

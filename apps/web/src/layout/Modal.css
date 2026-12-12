@@ -21,8 +21,7 @@
   max-height: calc(100dvh - 32px - var(--sait) - var(--saib));
   overflow-y: auto;
   border: 1px solid var(--line);
-  /* 外側の角丸 = 中の入力欄などの角丸 + 内側の余白（16px） */
-  border-radius: calc(var(--radius-inner) + 16px);
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
   padding: 16px;

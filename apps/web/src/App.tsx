@@ -240,7 +240,7 @@ export function App() {
           leading={
             IN_DISCORD ? undefined : <ExitButton phase={phase} onExit={exit} />
           }
-          // ゲーム中は、右上の「参加者」から参加者の一覧を見られる（待機画面には一覧があるので出さない）
+          // ゲーム中は、右上の「メンバー」から参加者の一覧を見られる（待機画面には一覧があるので出さない）
           trailing={
             phase === "lobby" ? (
               IN_DISCORD ? (
