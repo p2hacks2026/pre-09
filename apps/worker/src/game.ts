@@ -2,6 +2,7 @@ import {
   AVATAR_COUNT,
   MODE_PROMPTS,
   type Mode,
+  PHASE_INTRO_MS,
   type Phase,
   type PlayerId,
   PROMPT_INTRO_MS,
@@ -148,6 +149,7 @@ export function photosToComment(
 /**
  * commenting の制限時間が切れる時刻。制限時間がなければ null。
  * 写真 1 枚あたりの時間に、いちばん多く写真を見る人の枚数をかける
+ * 画面で演出（PHASE_INTRO_TIMELINE）を出すあいだはコメントを書けないので、そのぶん延ばす
  * （4 人全員が投稿したら、ほかの 3 人の写真で 3 分。写真を出さなかった人は、全員の写真を見る）
  */
 export function commentingDeadline(
@@ -161,7 +163,7 @@ export function commentingDeadline(
     0,
     ...playerIds.map((id) => photosToComment(mode, posts, id)),
   );
-  return now + photos * COMMENTING_TIME_LIMIT_PER_PHOTO_MS;
+  return now + PHASE_INTRO_MS + photos * COMMENTING_TIME_LIMIT_PER_PHOTO_MS;
 }
 
 /**
