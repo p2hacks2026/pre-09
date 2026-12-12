@@ -324,7 +324,7 @@ export type ResultPostPhoto = {
   author: { name: string; avatarUrl: string | null };
   /** 本人のコメント */
   reason: string;
-  /** みんなのコメント（開いた順） */
+  /** みんなのコメント（結果画面と同じ順） */
   comments: { authorName: string; text: string; pointed: boolean }[];
 };
 

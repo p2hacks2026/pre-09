@@ -1,4 +1,5 @@
 import { Eye, EyeOff, Search } from "lucide-react";
+import type { CSSProperties } from "react";
 import { Avatar } from "../avatar/Avatar";
 import "./CommentCard.css";
 
@@ -21,6 +22,18 @@ type Props = {
    * 切り替えは自分の画面だけで、ほかの人の画面には伝えない
    */
   onToggleMagnifier?: () => void;
+  /** ひっくり返しで、自分がこのコメントに「！」をつけたか */
+  exclaimed?: boolean;
+  /** 渡すと、カードの右端に「！」をつけるボタンを出す。もう一度押すと取り消す（カジュアルのひっくり返しだけ） */
+  onExclaim?: (on: boolean) => void;
+  /** サーバーとつながっていないあいだは、「！」のボタンを押せない */
+  exclaimDisabled?: boolean;
+  /** 結果で出す、ついた「！」の数（0 も出す）。「！」のないモードとひっくり返しでは null で、出さない */
+  exclamations?: number | null;
+  /** 結果で、カードに敷くオレンジの濃さ（exclaim.ts の exclaimTint） */
+  tint?: number;
+  /** 結果で、その写真の中で「！」が一番多いコメント。オレンジの枠にする */
+  mostExclaimed?: boolean;
 };
 
 /** 開かれたコメント 1 件（ひっくり返しと結果で使う） */
@@ -33,12 +46,24 @@ export function CommentCard({
   big,
   magnifierVisible = true,
   onToggleMagnifier,
+  exclaimed = false,
+  onExclaim,
+  exclaimDisabled,
+  exclamations = null,
+  tint = 0,
+  mostExclaimed,
 }: Props) {
   const toggleLabel = magnifierVisible
     ? "写真の上の虫眼鏡を隠す"
     : "写真の上に虫眼鏡を出す";
+  const exclaimLabel = exclaimed ? "「！」を取り消す" : "「！」をつける";
   return (
-    <div className={big ? "comment big appear" : "comment"}>
+    <div
+      className={`comment${big ? " big appear" : ""}${tint > 0 ? " tinted" : ""}${mostExclaimed ? " most-exclaimed" : ""}`}
+      style={
+        tint > 0 ? ({ "--tint": `${tint * 100}%` } as CSSProperties) : undefined
+      }
+    >
       <Avatar index={avatar} url={avatarUrl} />
       <div className="comment-body">
         <div className="comment-who">
@@ -70,6 +95,32 @@ export function CommentCard({
             <EyeOff size={20} aria-hidden="true" />
           )}
         </button>
+      )}
+      {onExclaim && (
+        <button
+          type="button"
+          className={exclaimed ? "comment-exclaim on" : "comment-exclaim"}
+          aria-label={exclaimLabel}
+          title={exclaimLabel}
+          disabled={exclaimDisabled}
+          onClick={() => onExclaim(!exclaimed)}
+        >
+          ！
+        </button>
+      )}
+      {exclamations !== null && (
+        <span
+          className={
+            exclamations > 0
+              ? "comment-exclamations"
+              : "comment-exclamations none"
+          }
+          role="img"
+          aria-label={`「！」が ${exclamations} 個`}
+        >
+          <span className="comment-exclamations-mark">！</span>
+          {exclamations}
+        </span>
       )}
     </div>
   );

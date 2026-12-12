@@ -30,6 +30,12 @@ export type CardComment = CardPerson & {
   point: CommentPoint | null;
   /** 写真の上に虫眼鏡を描くか（結果画面の目のボタンで隠したものは描かない） */
   showMagnifier: boolean;
+  /** ついた「！」の数。「！」のないモードでは null で、描かない */
+  exclamations: number | null;
+  /** カードに敷くオレンジの濃さ（exclaim.ts の exclaimTint） */
+  tint: number;
+  /** その写真の中で「！」が一番多いか。オレンジの枠にする */
+  top: boolean;
 };
 
 /** カード 1 枚ぶん（写真 1 枚ぶん） */
@@ -78,6 +84,11 @@ const COMMENT_WHO_HEIGHT = 17;
 const COMMENT_AVATAR_SIZE =
   COMMENT_WHO_HEIGHT + COMMENT_FONT_SIZE * LINE_HEIGHT;
 const COMMENT_PADDING = 10;
+/** 右端の「！」の幅・しるしの大きさ・しるしと数の間・数の文字の大きさ（CommentCard.css の .comment-exclamations と同じ） */
+const EXCLAMATION_WIDTH = 24;
+const EXCLAMATION_MARK_SIZE = 22;
+const EXCLAMATION_GAP = 3;
+const EXCLAMATION_COUNT_SIZE = 13;
 /** 書き出す JPEG の画質 */
 const CARD_QUALITY = 0.92;
 
@@ -88,6 +99,9 @@ type Colors = {
   ink: string;
   muted: string;
   line: string;
+  accent: string;
+  disabled: string;
+  onAccent: string;
   teal: string;
   tealSoft: string;
   photoBg: string;
@@ -103,6 +117,9 @@ function readColors(): Colors {
     ink: v("--ink", "#1f1d1a"),
     muted: v("--muted", "#616264"),
     line: v("--line", "#e2e0da"),
+    accent: v("--accent", "#f98f1f"),
+    disabled: v("--disabled", "#dfe2d3"),
+    onAccent: v("--on-accent", "#ffffff"),
     teal: v("--teal", "#137a8b"),
     tealSoft: v("--teal-soft", "#e3f1f3"),
     photoBg: v("--photo-bg", "#ebe7df"),
@@ -248,7 +265,13 @@ async function prepareCard(
   const comments = data.comments.map((c, i) => ({
     data: c,
     avatar: commentAvatars[i] as AvatarImage,
-    lines: wrapText(ctx, c.text, COMMENT_TEXT_WIDTH),
+    // 右端に「！」の数を描くぶん、文の幅を狭くする
+    lines: wrapText(
+      ctx,
+      c.text,
+      COMMENT_TEXT_WIDTH -
+        (c.exclamations !== null ? EXCLAMATION_WIDTH + 8 : 0),
+    ),
   }));
   const commentsHeight =
     comments.length === 0
@@ -382,6 +405,27 @@ async function drawCard(
     ctx.fill();
     ctx.strokeStyle = colors.line;
     ctx.stroke();
+    // 「！」が多いほど、オレンジを濃く重ねる。一番多いものは、枠をオレンジにする
+    const tinted = comment.data.tint > 0;
+    if (tinted) {
+      ctx.save();
+      ctx.globalAlpha = comment.data.tint;
+      ctx.fillStyle = colors.accent;
+      ctx.fill();
+      if (comment.data.top) ctx.globalAlpha = 1;
+      ctx.strokeStyle = colors.accent;
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (comment.data.exclamations !== null) {
+      drawExclamations(
+        ctx,
+        comment.data.exclamations,
+        x + INNER_WIDTH - COMMENT_PADDING,
+        y + h / 2,
+        colors,
+      );
+    }
     drawAvatar(
       ctx,
       comment.avatar,
@@ -392,14 +436,16 @@ async function drawCard(
     const textX = x + COMMENT_PADDING + COMMENT_AVATAR_SIZE + 8;
     const whoY = y + COMMENT_PADDING + COMMENT_WHO_HEIGHT / 2;
     setFont(ctx, 11, 700);
-    ctx.fillStyle = colors.muted;
+    // 灰や青緑の文字は、オレンジの上では読みにくいので黒にする（画面と同じ）
+    ctx.fillStyle = tinted ? colors.ink : colors.muted;
     ctx.textBaseline = "middle";
     ctx.fillText(comment.data.name, textX, whoY);
     if (comment.data.point) {
       // 写真の一部分へのコメントのしるし（画面の .comment-pointed と同じ）
       const iconX = textX + ctx.measureText(comment.data.name).width + 6;
-      drawSearchIcon(ctx, iconX, whoY - 5.5, 11, colors.teal);
-      ctx.fillStyle = colors.teal;
+      const pointedColor = tinted ? colors.ink : colors.teal;
+      drawSearchIcon(ctx, iconX, whoY - 5.5, 11, pointedColor);
+      ctx.fillStyle = pointedColor;
       ctx.fillText("一部分", iconX + 13, whoY);
     }
     setFont(ctx, COMMENT_FONT_SIZE, 400);
@@ -413,6 +459,43 @@ async function drawCard(
     );
     y += h + 6;
   }
+}
+
+/** 「！」のしるしと、その下の数を、right を右の端、middle を縦の真ん中にして描く（画面の .comment-exclamations と同じ） */
+function drawExclamations(
+  ctx: CanvasRenderingContext2D,
+  count: number,
+  right: number,
+  middle: number,
+  colors: Colors,
+) {
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const centerX = right - EXCLAMATION_WIDTH / 2;
+  const top =
+    middle -
+    (EXCLAMATION_MARK_SIZE + EXCLAMATION_GAP + EXCLAMATION_COUNT_SIZE) / 2;
+  const markY = top + EXCLAMATION_MARK_SIZE / 2;
+  ctx.beginPath();
+  ctx.arc(centerX, markY, EXCLAMATION_MARK_SIZE / 2, 0, Math.PI * 2);
+  ctx.fillStyle = colors.onAccent;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(centerX, markY, EXCLAMATION_MARK_SIZE / 2 - 1, 0, Math.PI * 2);
+  ctx.fillStyle = count > 0 ? colors.accent : colors.disabled;
+  ctx.fill();
+  setFont(ctx, 12, 700);
+  ctx.fillStyle = count > 0 ? colors.onAccent : colors.muted;
+  ctx.fillText("！", centerX, markY);
+  setFont(ctx, EXCLAMATION_COUNT_SIZE, 700);
+  ctx.fillStyle = count > 0 ? colors.ink : colors.muted;
+  ctx.fillText(
+    String(count),
+    centerX,
+    top + EXCLAMATION_MARK_SIZE + EXCLAMATION_GAP + EXCLAMATION_COUNT_SIZE / 2,
+  );
+  ctx.restore();
 }
 
 // ---- 画像にする ----

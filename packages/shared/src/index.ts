@@ -77,6 +77,14 @@ export const ModeSchema = z.enum(["casual", "icebreak", "ideahack"]);
 
 export type Mode = z.infer<typeof ModeSchema>;
 
+/**
+ * ひっくり返しで、みんなのコメントに「！」をつけられるモードか。
+ * カジュアルだけで、結果ではコメントを「！」の多い順に並べる（CLAUDE.md の「判断の基準」）
+ */
+export function hasExclamations(mode: Mode): boolean {
+  return mode === "casual";
+}
+
 // ---- お題 ----
 
 /**
@@ -348,6 +356,13 @@ export const RevealedCommentSchema = z.object({
   text: z.string(),
   /** 写真の一部分へのコメントなら、虫眼鏡を置いた場所。写真全体へのコメントなら null */
   point: CommentPointSchema.nullable(),
+  /** 自分が「！」をつけたか（カジュアルだけ。ほかのモードでは false） */
+  exclaimed: z.boolean(),
+  /**
+   * ついた「！」の数。result で初めて入れる（ほかの人の「！」につられないよう、reveal のあいだは null）。
+   * 「！」のないモードでも null。誰がつけたかは送らない
+   */
+  exclamations: z.number().int().nonnegative().nullable(),
 });
 
 export type RevealedComment = z.infer<typeof RevealedCommentSchema>;
@@ -362,7 +377,7 @@ export const PhotoSchema = z.object({
   authorId: PlayerIdSchema.nullable(),
   /** 撮った理由。reveal でひっくり返すまでは null（自分の写真なら自分の理由） */
   reason: z.string().nullable(),
-  /** 開かれたコメント。開かれるまでは入れない */
+  /** 開かれたコメント。開かれるまでは入れない。開いた順で、result では「！」の多い順（同じ数なら開いた順） */
   comments: z.array(RevealedCommentSchema),
 });
 
@@ -541,6 +556,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   }),
   // reveal: リアクションを送る
   z.object({ type: z.literal("reaction"), kind: ReactionKindSchema }),
+  // reveal: カジュアルで、開かれたほかの人のコメントに「！」をつける（on が true）か、取り消す（false）。
+  // 1 件に 1 人 1 つ
+  z.object({
+    type: z.literal("exclaim"),
+    commentId: CommentIdSchema,
+    on: z.boolean(),
+  }),
   // result: ホストが「ルームに戻る」（lobby に戻る）か「もう一度」（同じ参加者・モードで posting から）を選ぶ。
   // どちらでも、前のゲームの写真・撮った理由・コメントは消す
   z.object({ type: z.literal("returnToLobby") }),
