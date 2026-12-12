@@ -18,6 +18,7 @@ import {
   useDiscordPresence,
 } from "./discord";
 import { INITIAL_INVITED_ROOM_ID, leaveInvitePath } from "./inviteLink";
+import { AbortButton } from "./layout/AbortButton";
 import { ExitButton } from "./layout/ExitButton";
 import { Header } from "./layout/Header";
 import { HeaderHelpButton } from "./layout/HelpMenu";
@@ -27,7 +28,7 @@ import { MODE_INFO } from "./modes";
 import { clearRoomPhotos } from "./photo/RoomPhoto";
 import { useOnline } from "./pwa";
 import { ReactionLayer, useFloatingReactions } from "./reaction/Reactions";
-import type { Room } from "./room";
+import { isDiscordRoom, type Room } from "./room";
 import { Commenting } from "./screens/Commenting";
 import { ConsentDialog } from "./screens/ConsentDialog";
 import { DiscordGate } from "./screens/DiscordGate";
@@ -172,6 +173,25 @@ export function App() {
     if (phase === "lobby" || phase === "posting") clearRoomPhotos();
   }, [phase]);
 
+  // ゲームの途中（投稿・コメント・結果発表）から待機画面に戻ったら、ホストが中断したので知らせる
+  // （ふりかえりからの「ルームに戻る」では知らせない）
+  const isHost =
+    roomState?.players.some((p) => p.id === room?.playerId && p.isHost) ??
+    false;
+  const [lastPhase, setLastPhase] = useState(phase);
+  if (lastPhase !== phase) {
+    setLastPhase(phase);
+    if (
+      phase === "lobby" &&
+      (lastPhase === "posting" ||
+        lastPhase === "commenting" ||
+        lastPhase === "reveal") &&
+      !isHost
+    ) {
+      notify("ホストがゲームを中断しました");
+    }
+  }
+
   // お知らせは、しばらくしたら消す
   useEffect(() => {
     if (!toast) return;
@@ -246,13 +266,23 @@ export function App() {
       )}
       {room && (
         <Header
-          room={room}
           phase={phase}
-          roomIdHidden={roomIdHidden}
           // 退出ボタンは、待機画面だけでなくゲームの途中でも出す（#149）。
           // Discord では出さない（抜けるときは Discord の操作で閉じる）。トップ画面がないので、待機画面の右上にヘルプを置く
+          // ゲームの途中（投稿・コメント・結果発表）では、ホストに「中断」を出す。まちがえて始めたときに、
+          // 全員を待機画面に戻してモードを選び直せるようにする（ふりかえりには「ルームに戻る」がある）
           leading={
-            IN_DISCORD ? undefined : <ExitButton phase={phase} onExit={exit} />
+            <>
+              {!IN_DISCORD && <ExitButton phase={phase} onExit={exit} />}
+              {isHost &&
+                (phase === "posting" ||
+                  phase === "commenting" ||
+                  phase === "reveal") && (
+                  <AbortButton
+                    onAbort={() => send({ type: "returnToLobby" })}
+                  />
+                )}
+            </>
           }
           // ゲーム中は、右上の「メンバー」から参加者の一覧を見られる（待機画面には一覧があるので出さない）。
           // 右端の歯車から、トップ画面と同じ「設定」を開ける。
@@ -266,6 +296,8 @@ export function App() {
                   players={roomState.players}
                   myId={room.playerId}
                   watching={roomState.watching}
+                  roomId={isDiscordRoom(room) ? null : room.roomId}
+                  roomIdHidden={roomIdHidden}
                   phase={phase}
                   onTransferHost={(playerId) =>
                     send({ type: "transferHost", playerId })

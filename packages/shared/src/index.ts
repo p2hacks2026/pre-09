@@ -609,6 +609,7 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     commentId: CommentIdSchema,
     on: z.boolean(),
   }),
+  // returnToLobby は、ゲームの途中（posting・commenting・reveal）でも、ホストの「中断」として送れる（同じく写真とコメントを消して lobby に戻る）。
   // result: ホストが「ルームに戻る」（lobby に戻る）か「もう一度」（同じ参加者・モードで posting から）を選ぶ。
   // どちらでも、前のゲームの写真・撮った理由・コメントは消す。
   // 「もう一度」は、すぐには始めず、みんなの「準備OK」を待つ（ホストは押したことにする）。待つあいだも「ルームに戻る」は選べる

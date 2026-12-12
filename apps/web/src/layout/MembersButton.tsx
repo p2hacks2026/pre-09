@@ -9,6 +9,7 @@ import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "../avatar/Avatar";
 import { hostFirst, PlayerBadges } from "../avatar/PlayerBadges";
 import { IN_DISCORD } from "../discord";
+import { formatRoomId, ROOM_ID_MASK } from "../room";
 import { HostMenuButton } from "../screens/lobby/HostMenuButton";
 import "./ExitButton.css";
 import "./Modal.css";
@@ -21,6 +22,10 @@ type Props = {
   myId: PlayerId;
   /** 自分が観戦しているか（Discord で、ゲームの途中に開いた人など） */
   watching: boolean;
+  /** 一覧の上に出すルーム ID。Discord の部屋には人に教えるルーム ID がないので null */
+  roomId: string | null;
+  /** ルーム ID を隠すか（設定の「プライバシーモード」と、待機画面の切り替えボタン） */
+  roomIdHidden: boolean;
   /** いまのフェーズ（キックの確認の説明に使う） */
   phase: Phase;
   /** ホストの「ホストを譲渡」と「部屋からキック」。ゲームの途中でもできる。ホストの画面では、ほかの人の行の右端に「…」を出す */
@@ -46,6 +51,8 @@ export function MembersButton({
   players,
   myId,
   watching,
+  roomId,
+  roomIdHidden,
   phase,
   onTransferHost,
   onKick,
@@ -173,6 +180,20 @@ export function MembersButton({
             <X size={20} aria-hidden="true" />
           </button>
         </div>
+        {/* ゲーム中は、ルーム ID をヘッダーに出さず、ここに出す */}
+        {roomId && (
+          <p className="members-panel-room">
+            ルーム ID{" "}
+            {roomIdHidden ? (
+              <>
+                <b aria-hidden="true">{ROOM_ID_MASK}</b>
+                <span className="visually-hidden">非表示</span>
+              </>
+            ) : (
+              <b>{formatRoomId(roomId)}</b>
+            )}
+          </p>
+        )}
         {/* 入りきらないときは、見出しを残して、ここだけスクロールする */}
         <div className="members-panel-body">
           <ol className="members-panel-list">
