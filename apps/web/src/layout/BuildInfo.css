@@ -1,0 +1,10 @@
+/* トップ画面の左下の、バージョンとビルド番号。じゃまにならないよう、画面の端に寄せて小さく出す */
+.build-info {
+  position: fixed;
+  left: calc(4px + var(--sail));
+  bottom: calc(4px + var(--saib));
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+}

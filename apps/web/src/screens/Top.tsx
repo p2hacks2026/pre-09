@@ -5,6 +5,7 @@ import { ApiError, createRoom, joinRoom } from "../api";
 import character from "../assets/character.webp";
 import logo from "../assets/logo.webp";
 import { isNameOverLimit, NameField } from "../form/NameField";
+import { BuildInfo } from "../layout/BuildInfo";
 import { HelpMenu } from "../layout/HelpMenu";
 import { LegalNotice } from "../layout/LegalDocs";
 import { Modal } from "../layout/Modal";
@@ -106,6 +107,7 @@ export function Top({ onEnter, notice, invitedRoomId, onInviteClose }: Props) {
           </div>
         </div>
       </div>
+      <BuildInfo />
       <HelpMenu />
       <Modal open={panel === "create"} onClose={close} title="ルームを作成">
         {/* 閉じたら中身を消し、次に開いたときにエラーなどが残らないようにする */}

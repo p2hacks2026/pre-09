@@ -82,6 +82,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # トップ画面の左下に出すビルド番号（apps/web/src/layout/BuildInfo.tsx）
+          VITE_COMMIT_SHA: ${{ github.sha }}
         run: pnpm deploy:worker
 
       # 部屋の後片付けが動かなかったときの保険。保存してから 1 日たった写真を R2 が消す。
