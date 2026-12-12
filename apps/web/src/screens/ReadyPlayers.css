@@ -1,0 +1,63 @@
+/* 「準備OK」を押した人が分かる、参加者のアイコンの並びと、名前の吹き出し（ReadyPlayers.tsx） */
+
+.ready-players {
+  list-style: none;
+  display: flex;
+  /* 両端のアイコンの余白（下の .ready-player）のぶん、外に広げて、端をそろえる */
+  margin: 0 -4px;
+  padding: 0;
+}
+
+.ready-player {
+  position: relative;
+  display: grid;
+  /* アイコンの間は gap ではなく余白で空け、隣に移るあいだもマウスが外れないようにする */
+  padding: 0 4px;
+}
+
+/* まだ押していない人は薄くする（名前の吹き出しまで薄くならないよう、アイコンだけにかける） */
+.ready-player > .avatar {
+  opacity: 0.25;
+  /* 押した人の色は、ゆっくり濃くする（点滅させない） */
+  transition: opacity 0.3s ease-out;
+}
+
+.ready-player.done > .avatar {
+  opacity: 1;
+}
+
+/* 名前の吹き出し。--shift は、画面からはみ出さないように横へずらす量 */
+.ready-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 10;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+  translate: calc(-50% + var(--shift, 0px)) 0;
+  animation: fade-in 0.15s ease-out;
+}
+
+/* しっぽ。吹き出しを横にずらしても、アイコンの真上に置く */
+.ready-tip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(50% - var(--shift, 0px));
+  translate: -50% 0;
+  border: 5px solid transparent;
+  border-top-color: var(--ink);
+  border-bottom-width: 0;
+}
+
+/* 続けて隣のアイコンに移ったときは、ふわっとさせずにすぐ出す */
+.ready-tip.instant {
+  animation-duration: 0ms;
+}

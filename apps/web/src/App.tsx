@@ -145,7 +145,7 @@ export function App() {
       else if (reason === "gameOver" || reason === "kicked") setRoomEnd(reason);
       else backToTop(END_NOTICES[reason], reason === "replaced");
     },
-    onReaction: (kind) => floating.add(kind),
+    onReaction: floating.add,
     onError: notify,
   });
   const roomState = dev ? { ...DEV_STATE, phase: devPhase } : connection.state;
@@ -171,12 +171,12 @@ export function App() {
   // リアクション: 1 秒に送れる数を超えた分は、サーバーに送らず、浮かべもしない（サーバーと同じ数で止める）。
   // 自分の画面では、サーバーの返事を待たずにすぐ浮かべる（サーバーは押した人には送り返さない）
   const reactionHistory = useRef<number[]>([]);
-  const react = (kind: ReactionKind, button: HTMLElement) => {
+  const react = (kind: ReactionKind) => {
     const history = acceptReaction(reactionHistory.current, Date.now());
     if (!history) return;
     reactionHistory.current = history;
     connection.send({ type: "reaction", kind });
-    floating.add(kind, button);
+    floating.add(kind);
   };
 
   const enter = (r: Room) => {
@@ -365,7 +365,7 @@ type PhaseScreenProps = {
   connected: boolean;
   send: (message: ClientMessage) => void;
   phase: Phase;
-  onReact: (kind: ReactionKind, button: HTMLElement) => void;
+  onReact: (kind: ReactionKind) => void;
   /** 画面の下に、短いお知らせを出す */
   onNotify: (text: string) => void;
   /** Discord の部屋で、Bot（このアプリ）をサーバーに追加する Discord の画面を開く */

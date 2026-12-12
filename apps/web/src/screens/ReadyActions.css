@@ -1,4 +1,4 @@
-/* みんなの「準備OK」を待つあいだの、下のボタンと参加者のアイコン（ReadyActions.tsx・HoldButton.tsx） */
+/* みんなの「準備OK」を待つあいだの、下のボタン（ReadyActions.tsx・HoldButton.tsx）。参加者のアイコンは ReadyPlayers.css */
 
 .screen-actions:has(.ready-status) {
   flex-wrap: wrap;
@@ -16,26 +16,6 @@
   margin: 0;
   font-size: 13px;
   font-weight: 700;
-}
-
-/* 参加者のアイコン。まだ押していない人は薄くする */
-.ready-players {
-  list-style: none;
-  display: flex;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-}
-
-.ready-player {
-  display: grid;
-  opacity: 0.25;
-  /* 押した人の色は、ゆっくり濃くする（点滅させない） */
-  transition: opacity 0.3s ease-out;
-}
-
-.ready-player.done {
-  opacity: 1;
 }
 
 /* PC ではボタンが右端に寄るので、その上に来るようにそろえる */
