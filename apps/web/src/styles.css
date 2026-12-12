@@ -327,7 +327,6 @@ button:focus-visible {
   /* 色の付いたボタン */
 
   .btn:not(.ghost):not(:disabled):hover,
-  .help-button:hover,
   .toggle:not(:disabled):hover {
     filter: brightness(0.9);
   }

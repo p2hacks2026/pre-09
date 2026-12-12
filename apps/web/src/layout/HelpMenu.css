@@ -16,12 +16,19 @@
   place-items: center;
   width: var(--help-size);
   height: var(--help-size);
-  border: 0;
+  /* 主なボタンより目立たないよう、トップ画面の「遊び方」「設定」と同じ白にする */
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--field-bg);
+  color: var(--ink);
   cursor: pointer;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+}
+
+/* マウスを乗せたら、背景の色を少し暗くする（PC だけ） */
+@media (hover: hover) and (pointer: fine) {
+  .help-button:hover {
+    background-color: color-mix(in srgb, var(--field-bg), black 6%);
+  }
 }
 
 .help-button-icon {

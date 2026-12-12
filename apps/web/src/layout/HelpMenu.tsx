@@ -17,14 +17,14 @@ import { TermsOfService } from "./TermsOfService";
 import "./HelpMenu.css";
 
 /**
- * 画面の右下のメニューのボタン（トップ画面だけに置く）。押すと、ボタンの上に吹き出しで「遊び方」「アプリとして追加」
+ * 画面の右下のメニューのボタン（トップ画面だけに置く）。押すと、ボタンの上に吹き出しで「アプリとして追加」
  * 「利用規約」「プライバシーポリシー」「ライセンス」を出す。「アプリとして追加」は、追加したアプリで開いているときは出さない。
  * 開いている間は、吹き出しとメニューのボタン以外を暗くする。暗いところを押すか Esc キーで閉じる。
- * 「遊び方」「利用規約」「プライバシーポリシー」「ライセンス」を押すと、大きなポップアップで中身を出す
+ * 「利用規約」「プライバシーポリシー」「ライセンス」を押すと、大きなポップアップで中身を出す。
+ * 「遊び方」は、トップ画面のボタン（screens/Top.tsx）から開くので、ここには置かない
  */
 export function HelpMenu() {
   const [open, setOpen] = useState(false);
-  const [howToOpen, setHowToOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
   // 利用規約・プライバシーポリシーの URL（/terms・/privacy）で開いたときは、はじめから開いておく
   const [termsOpen, setTermsOpen] = useState(INITIAL_LEGAL_DOC === "terms");
@@ -36,7 +36,7 @@ export function HelpMenu() {
   const [standalone] = useState(isStandalone);
   const menuId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const firstItemRef = useRef<HTMLButtonElement>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
 
   // 閉じたら、フォーカスをメニューのボタンに戻す（吹き出しの中にあったフォーカスが行き場をなくさないように）
   const close = () => {
@@ -47,7 +47,7 @@ export function HelpMenu() {
   useEffect(() => {
     if (!open) return;
     // 開いたら最初の項目にフォーカスを移し、キーボードでもすぐ選べるようにする
-    firstItemRef.current?.focus();
+    bubbleRef.current?.querySelector("button")?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       // 上の close と同じ（effect の依存に関数を入れないよう、ここに直接書く）
@@ -68,26 +68,17 @@ export function HelpMenu() {
         onClick={close}
       />
       {/* 閉じている間は visibility: hidden にするので、フォーカスも読み上げも届かない */}
-      <div id={menuId} className={open ? "help-bubble open" : "help-bubble"}>
-        <button
-          ref={firstItemRef}
-          type="button"
-          className="help-item"
-          onClick={() => {
-            // 先に吹き出しを閉じてメニューのボタンにフォーカスを戻す。ポップアップを閉じたとき、フォーカスがそこに戻る
-            close();
-            setHowToOpen(true);
-          }}
-        >
-          <CircleQuestionMark className="help-item-icon" aria-hidden="true" />
-          遊び方
-        </button>
+      <div
+        ref={bubbleRef}
+        id={menuId}
+        className={open ? "help-bubble open" : "help-bubble"}
+      >
         {!standalone && (
           <button
             type="button"
             className="help-item"
             onClick={() => {
-              // 「遊び方」と同じく、先に吹き出しを閉じる
+              // 先に吹き出しを閉じてメニューのボタンにフォーカスを戻す。ポップアップを閉じたとき、フォーカスがそこに戻る
               close();
               setInstallOpen(true);
             }}
@@ -100,7 +91,7 @@ export function HelpMenu() {
           type="button"
           className="help-item"
           onClick={() => {
-            // 「遊び方」と同じく、先に吹き出しを閉じる
+            // 「アプリとして追加」と同じく、先に吹き出しを閉じる
             close();
             setTermsOpen(true);
           }}
@@ -112,7 +103,7 @@ export function HelpMenu() {
           type="button"
           className="help-item"
           onClick={() => {
-            // 「遊び方」と同じく、先に吹き出しを閉じる
+            // 「アプリとして追加」と同じく、先に吹き出しを閉じる
             close();
             setPrivacyOpen(true);
           }}
@@ -124,7 +115,7 @@ export function HelpMenu() {
           type="button"
           className="help-item"
           onClick={() => {
-            // 「プライバシーポリシー」と同じく、先に吹き出しを閉じる
+            // 「アプリとして追加」と同じく、先に吹き出しを閉じる
             close();
             setLicenseOpen(true);
           }}
@@ -144,14 +135,6 @@ export function HelpMenu() {
       >
         <Menu className="help-button-icon" aria-hidden="true" />
       </button>
-      <Modal
-        open={howToOpen}
-        onClose={() => setHowToOpen(false)}
-        title="遊び方"
-      >
-        {/* 開くたびに 1 ページ目から見せるため、閉じているあいだは出さない */}
-        {howToOpen && <HowToPlay />}
-      </Modal>
       <Modal
         open={installOpen}
         onClose={() => setInstallOpen(false)}
