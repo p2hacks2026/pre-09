@@ -16,69 +16,38 @@
   font-size: 14px;
 }
 
-/* 選ぶ行。行全体が押せる。選んでいる行はオレンジの枠にする（文字は黒のまま） */
-.again-choice {
+/* 出し方の 3 つ並びのボタン（styles.css の .segmented）を、ポップアップの幅いっぱいに広げる */
+.segmented.again-segmented {
+  display: flex;
+  width: 100%;
+}
+
+.segmented.again-segmented label {
+  flex: 1;
+  justify-content: center;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+/* 入力欄か、その代わりの 1 行。出し方が変わっても高さを変えない（入力欄の高さにそろえる） */
+.again-body {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 8px 12px;
-  border: 2px solid var(--line);
-  border-radius: 12px;
-  background: transparent;
-  font-weight: 700;
-  cursor: pointer;
+  justify-content: center;
+  min-height: 44px;
 }
 
-.again-choice:has(input:checked) {
-  border-color: var(--accent);
-}
-
-.again-choice:has(input:focus-visible) {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
-}
-
-/*
- * ラジオボタン。ブラウザ標準の見た目は使わず、丸を自分で描く
- * （accent-color のオレンジだと、Chrome が外側の輪を暗い色で描き、黒い輪に見えるため）。
- * 選んでいないときは灰色の輪、選んだらオレンジの輪の中に、白いすき間をあけてオレンジの丸を描く
- */
-.again-choice input {
-  flex: none;
-  width: 20px;
-  height: 20px;
+.again-note {
   margin: 0;
-  border: 2px solid var(--muted);
-  border-radius: 50%;
-  background: var(--surface);
-  appearance: none;
-  cursor: pointer;
-}
-
-.again-choice input:checked {
-  border-color: var(--accent);
-  background: var(--accent);
-  box-shadow: inset 0 0 0 3px var(--surface);
-}
-
-.again-choice-text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-/* いまのお題。長くても折り返す */
-.again-choice-note {
   color: var(--muted);
   font-size: 13px;
-  font-weight: 400;
-  overflow-wrap: anywhere;
+  text-align: center;
 }
 
-/* マウスを乗せたら、うすく暗い色を敷く（PC だけ） */
-@media (hover: hover) and (pointer: fine) {
-  .again-choice:hover {
-    background-color: rgb(0 0 0 / 0.06);
-  }
+/* 入力欄の下の 1 行。文がないときも高さを取っておく。
+   .hint と .error（styles.css）で字の大きさが違うと高さが変わるので、そろえる */
+.modal-form .again-hint {
+  min-height: 1.55em;
+  margin: -8px 0 0;
+  font-size: 12px;
 }
