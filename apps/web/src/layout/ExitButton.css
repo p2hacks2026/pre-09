@@ -1,17 +1,16 @@
-/* 退出ボタン */
+/* ヘッダーのボタン（退出・中断・メンバー・設定・ヘルプ）。アイコンだけで、文字は出さない */
 
 .exit-button {
   flex: none;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  min-width: 44px;
-  padding: 2px 4px;
+  justify-content: center;
+  width: 44px;
+  height: 40px;
+  padding: 0;
   border: 0;
   background: transparent;
   border-radius: 8px;
   color: var(--muted);
-  font-size: 11px;
-  line-height: 1.2;
   cursor: pointer;
 }
