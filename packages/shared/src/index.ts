@@ -614,14 +614,9 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   // どちらでも、前のゲームの写真・撮った理由・コメントは消す。
   // 「もう一度」は、すぐには始めず、みんなの「準備OK」を待つ（ホストは押したことにする）。待つあいだも「ルームに戻る」は選べる
   z.object({ type: z.literal("returnToLobby") }),
-  // 次のゲームのお題の出し方を変えるときは promptStyle を付ける（なければ、いまの出し方で続ける。#150・#178）。
-  // 「ホストが決める」でお題を書いたときは prompt も付ける（promptStyle がなければ「ホストが決める」とみなす）。
-  // 空かどうかは、出し方と合わせてサーバーが確かめる
-  z.object({
-    type: z.literal("playAgain"),
-    promptStyle: PromptStyleSchema.optional(),
-    prompt: CustomPromptSchema.optional(),
-  }),
+  // 「もう一度」は、同じモード・お題の出し方で続ける（ホストが決めるなら同じお題、ランダムなら選び直す）。
+  // モードやお題を変えるときは「ルームに戻る」
+  z.object({ type: z.literal("playAgain") }),
 ]);
 
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;
