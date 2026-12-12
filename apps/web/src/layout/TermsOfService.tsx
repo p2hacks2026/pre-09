@@ -122,10 +122,12 @@ export function TermsOfService() {
       <section>
         <h3>10. お問い合わせ</h3>
         <p>
-          この規約についてのご質問は、
-          <ExternalLink href={CONTACT_URL}>GitHub の Issue</ExternalLink>
-          からご連絡ください（GitHub のアカウントが必要です）。Issue
-          は誰でも読めるので、個人を特定できることは書かないでください。
+          この規約やこのアプリについてのご質問は、
+          <ExternalLink href={CONTACT_URL}>
+            お問い合わせフォーム（Google フォーム）
+          </ExternalLink>
+          からご連絡ください。メールアドレスとお名前（ニックネームでもかまいません）の入力が必要です。入力した情報の扱いは、プライバシーポリシーの「8.
+          お問い合わせ」のとおりです。
         </p>
       </section>
 
