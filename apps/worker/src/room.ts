@@ -1130,10 +1130,14 @@ export class Room extends DurableObject<Env> {
       null,
     );
     this.setPrompt(prompt);
-    // 待機のお題は null（お題があれば、画面でお題の演出を出す）
+    // 待機の「はじめる」では、いつも画面でお題の演出を出す（お題なしでも「なんでも」と出す）
     this.setPhase(
       "posting",
-      postingDeadline(room.mode, Date.now(), showsPromptIntro(null, prompt)),
+      postingDeadline(
+        room.mode,
+        Date.now(),
+        showsPromptIntro("lobby", null, prompt),
+      ),
     );
     await this.commit();
   }
@@ -1491,7 +1495,7 @@ export class Room extends DurableObject<Env> {
         ? postingDeadline(
             room.mode,
             Date.now(),
-            showsPromptIntro(room.prompt, nextPrompt),
+            showsPromptIntro("result", room.prompt, nextPrompt),
           )
         : null,
     );

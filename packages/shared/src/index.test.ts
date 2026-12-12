@@ -235,15 +235,17 @@ describe("お題", () => {
 });
 
 describe("お題の演出", () => {
-  it("「はじめる」（待機のお題は null）では、お題があれば出す", () => {
-    expect(showsPromptIntro(null, "好きな場所")).toBe(true);
-    expect(showsPromptIntro(null, null)).toBe(false);
+  it("「はじめる」では、お題なしでもいつも出す", () => {
+    expect(showsPromptIntro("lobby", null, "好きな場所")).toBe(true);
+    expect(showsPromptIntro("lobby", null, null)).toBe(true);
   });
 
   it("「もう一度」では、お題が変わったときだけ出す", () => {
-    expect(showsPromptIntro("好きな場所", "最近のお気に入り")).toBe(true);
-    expect(showsPromptIntro("好きな場所", "好きな場所")).toBe(false);
-    expect(showsPromptIntro(null, null)).toBe(false);
+    expect(showsPromptIntro("result", "好きな場所", "最近のお気に入り")).toBe(
+      true,
+    );
+    expect(showsPromptIntro("result", "好きな場所", "好きな場所")).toBe(false);
+    expect(showsPromptIntro("result", null, null)).toBe(false);
   });
 
   it("全体の時間は、各段階の合計", () => {
