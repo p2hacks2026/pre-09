@@ -1322,7 +1322,7 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  /** reveal: カジュアルで、開かれたほかの人のコメントに「！」をつけるか、取り消す。数は result まで誰にも送らない */
+  /** reveal: カジュアルで、開かれたほかの人のコメントに「！」をつけるか、取り消す。数は、すぐ全員の画面に出す */
   private exclaim(
     ws: WebSocket,
     sender: PlayerRow,
@@ -1350,7 +1350,7 @@ export class Room extends DurableObject<Env> {
       commentId,
       sender.id,
     );
-    // 自分がつけたか（exclaimed）が変わるので送る。ほかの人に届く状態は変わらない
+    // 数（exclamations）と、自分がつけたか（exclaimed）が変わるので送る
     this.broadcastState();
   }
 

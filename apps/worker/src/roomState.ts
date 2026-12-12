@@ -85,7 +85,7 @@ export type RoomData = {
  * - トークンは誰にも送らない
  * - 撮った理由と投稿者は、reveal でひっくり返すまで、投稿した本人以外に送らない
  * - コメントは、reveal で開かれるまで、書いた本人以外に送らない
- * - 「！」の数は、result になるまで誰にも送らない（reveal では、自分がつけたかだけを送る）。誰がつけたかは送らない
+ * - 「！」は、数と、自分がつけたかだけを送る。誰がつけたかは送らない
  * - 自分の写真は、自分の commenting には出さない
  * - ホストが書いたお題は、lobby ではホストにだけ送る（ほかの人には posting で初めて見せる）
  * viewerId が参加者でなければ、観戦している人（Discord でゲームの途中に開いた人）として作る。
@@ -233,8 +233,7 @@ function revealedPhoto(
       text: c.text,
       point: c.point,
       exclaimed: c.exclaimedBy.includes(viewerId),
-      exclamations:
-        inResult && hasExclamations(room.mode) ? c.exclaimedBy.length : null,
+      exclamations: hasExclamations(room.mode) ? c.exclaimedBy.length : null,
     })),
   };
 }

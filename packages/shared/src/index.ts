@@ -381,8 +381,8 @@ export const RevealedCommentSchema = z.object({
   /** 自分が「！」をつけたか（カジュアルだけ。ほかのモードでは false） */
   exclaimed: z.boolean(),
   /**
-   * ついた「！」の数。result で初めて入れる（ほかの人の「！」につられないよう、reveal のあいだは null）。
-   * 「！」のないモードでも null。誰がつけたかは送らない
+   * ついた「！」の数（全員ぶん）。reveal でも、つけたり取り消したりするたびに全員に送る。
+   * 「！」のないモードでは null。誰がつけたかは送らない
    */
   exclamations: z.number().int().nonnegative().nullable(),
 });

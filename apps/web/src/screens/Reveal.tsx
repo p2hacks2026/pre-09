@@ -42,7 +42,7 @@ function actionLabel(cursor: RevealCursor, lastPhoto: boolean): string {
 /**
  * ひっくり返し（reveal）。写真ごとに、まず本人のコメント（撮った理由）と撮った人をひっくり返し、
  * そのあとみんなのコメントを 1 件ずつ開く。
- * カジュアルでは、開いたほかの人のコメントに「！」をつけられる（数は結果で初めて出す）。
+ * カジュアルでは、開いたほかの人のコメントに「！」をつけられ、全員ぶんの数がその場で変わる。
  * 開くのはホストで、サーバーが全員の画面で同時に開く。みんなはリアクションを送れる。
  * PC・横向きのタブレットでは、写真を左、本人のコメントとみんなのコメントを右に並べる。
  * 開いたコメントは、新しく開いたものを一番上に出し、前に開いたものは下へずらしていく。
@@ -260,6 +260,7 @@ function RevealBody({
                           : undefined
                       }
                       exclaimed={c.exclaimed}
+                      exclamations={c.exclamations}
                       // 自分のコメントにはつけられない
                       onExclaim={
                         onExclaim && c.authorId !== me

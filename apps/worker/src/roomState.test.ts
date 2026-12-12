@@ -302,7 +302,7 @@ describe("roomStateFor: reveal", () => {
           text: "コメント-あおい→はると",
           point: { x: 0.25, y: 0.75, size: "large" },
           exclaimed: false,
-          exclamations: null,
+          exclamations: 0,
         },
         {
           id: "c2",
@@ -310,7 +310,7 @@ describe("roomStateFor: reveal", () => {
           text: "コメント-ゆい→はると",
           point: null,
           exclaimed: false,
-          exclamations: null,
+          exclamations: 0,
         },
       ],
     });
@@ -479,11 +479,11 @@ describe("「！」（カジュアルだけ）", () => {
     );
   const reveal = { photoIndex: 1, openedComments: 0, reasonRevealed: false };
 
-  it("reveal では、開いた順のまま、自分がつけたかだけを送り、数は送らない", () => {
+  it("reveal では、開いた順のまま（数で並べ替えず）、数と、自分がつけたかを送る", () => {
     const comments = photoB("p1", { phase: "reveal", reveal })?.comments;
     expect(comments?.map((c) => [c.id, c.exclaimed, c.exclamations])).toEqual([
-      ["c1", false, null],
-      ["c2", true, null],
+      ["c1", false, 1],
+      ["c2", true, 2],
     ]);
   });
 
@@ -504,9 +504,14 @@ describe("「！」（カジュアルだけ）", () => {
   });
 
   it("誰がつけたかは送らない", () => {
-    expect(
-      jsonFor("p1", { phase: "result", comments: exclaimed }),
-    ).not.toContain("exclaimedBy");
+    for (const patch of [
+      { phase: "reveal", reveal },
+      { phase: "result" },
+    ] as const) {
+      expect(jsonFor("p1", { ...patch, comments: exclaimed })).not.toContain(
+        "exclaimedBy",
+      );
+    }
   });
 
   it.each(["icebreak", "ideahack"] as const)(
