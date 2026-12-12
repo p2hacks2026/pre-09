@@ -61,6 +61,9 @@ export function formatRoomId(roomId: RoomId): string {
   return `${roomId.slice(0, 3)} ${roomId.slice(3)}`;
 }
 
+/** ルーム ID を隠しているときに、代わりに出すもの（formatRoomId と同じ区切り） */
+export const ROOM_ID_MASK = "••• •••";
+
 const ROOM_PATH_PREFIX = "/room/";
 
 /** 開くと部屋に参加できる URL（例: "https://mikata.hiraganas.workers.dev/room/482915"） */

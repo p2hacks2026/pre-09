@@ -56,7 +56,7 @@
 .hold-button > .hold-button-fill {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent-tint) 55%, transparent);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 0.2s ease-out;

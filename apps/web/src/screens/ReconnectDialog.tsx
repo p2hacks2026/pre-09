@@ -48,6 +48,8 @@ export function useSavedRoom(): { room: Room | null; clear: () => void } {
 
 type Props = {
   roomId: RoomId;
+  /** ルーム ID を文に出さない（設定の「プライバシーモード」） */
+  roomIdHidden: boolean;
   onReconnect: () => void;
   onCancel: () => void;
 };
@@ -57,7 +59,12 @@ type Props = {
  * 左に「キャンセル」、右に色の付いた「再接続」を置く。
  * 外側（暗くしたところ）を押しても閉じない（押しまちがえて、部屋から抜けないように）。Esc キーは「キャンセル」と同じ
  */
-export function ReconnectDialog({ roomId, onReconnect, onCancel }: Props) {
+export function ReconnectDialog({
+  roomId,
+  roomIdHidden,
+  onReconnect,
+  onCancel,
+}: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const reconnectRef = useRef<HTMLButtonElement>(null);
 
@@ -85,8 +92,9 @@ export function ReconnectDialog({ roomId, onReconnect, onCancel }: Props) {
         再接続しますか？
       </h2>
       <p id="reconnect-text" className="confirm-text">
-        前に入っていたルーム（ルーム ID {formatRoomId(roomId)}
-        ）に戻ります。キャンセルすると、このルームから抜けます。
+        前に入っていたルーム
+        {!roomIdHidden && `（ルーム ID ${formatRoomId(roomId)}）`}
+        に戻ります。キャンセルすると、このルームから抜けます。
       </p>
       <div className="confirm-actions">
         <button type="button" className="btn ghost" onClick={onCancel}>

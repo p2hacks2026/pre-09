@@ -193,6 +193,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* プライバシーモードのとき。入れた数字を丸で表示する。
+   type="password" にすると、ブラウザがパスワードとして保存しようとするので、見た目だけを変える。
+   丸はフォントの「•」で描かれ、ふつうの太さでは小さいので、待機画面の丸と同じ太さにする */
+.room-id-input.masked {
+  font-weight: 900;
+  -webkit-text-security: disc;
+}
+
+/* 「6 桁の数字」の案内は、丸にしない */
+.room-id-input.masked::placeholder {
+  font-weight: 400;
+  -webkit-text-security: none;
+}
+
 /* スマホでは、長押しでメニュー（コピー・貼り付けなど）を出さない（Top.tsx で、数字を選ばせないようにしている） */
 @media (pointer: coarse) {
   .room-id-input[type="text"] {

@@ -65,3 +65,9 @@
   color: var(--ink);
   font-weight: 700;
 }
+
+/* 高コントラストモードでは、線の色だけだと終わったところ（濃い青緑）と見分けにくいので、塗りつぶす */
+:root[data-high-contrast] .steps li.now {
+  background: var(--accent);
+  color: var(--on-accent);
+}

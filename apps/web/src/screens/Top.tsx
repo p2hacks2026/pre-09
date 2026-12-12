@@ -17,9 +17,11 @@ import { HowToPlay } from "../layout/HowToPlay";
 import { LegalNotice } from "../layout/LegalDocs";
 import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
+import { SettingsDialog } from "../layout/SettingsDialog";
 import { applyUpdate, usePwa } from "../pwa";
 import { editRoomIdInput, normalizeRoomIdInput, type Room } from "../room";
 import { loadLastName, saveLastName } from "../session";
+import { useSettings } from "../settings";
 import "./Top.css";
 
 type Props = {
@@ -52,6 +54,7 @@ export function Top({ onEnter, notice, invitedRoomId, onInviteClose }: Props) {
   // 新しいバージョンがあるか（PWA）。遊んでいる途中に入れ替えないよう、トップ画面にいるときだけ知らせる
   const { needRefresh } = usePwa();
   const [howToOpen, setHowToOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // 作成と参加を切り替えても、入れた名前は残す
   // 前に使った名前を、はじめから入れておく（部屋から抜けて入り直すとき、入れ直さなくてよいように）
   const [name, setName] = useState(loadLastName);
@@ -128,8 +131,12 @@ export function Top({ onEnter, notice, invitedRoomId, onInviteClose }: Props) {
                 />
                 遊び方
               </button>
-              {/* TODO: 設定の中身はまだない（あとで作る）。いまは押しても何も起きない */}
-              <button type="button" className="btn ghost top-sub-button">
+              <button
+                type="button"
+                className="btn ghost top-sub-button"
+                aria-haspopup="dialog"
+                onClick={() => setSettingsOpen(true)}
+              >
                 <Settings className="top-button-icon" aria-hidden="true" />
                 設定
               </button>
@@ -147,6 +154,10 @@ export function Top({ onEnter, notice, invitedRoomId, onInviteClose }: Props) {
         {/* 開くたびに 1 ページ目から見せるため、閉じているあいだは出さない */}
         {howToOpen && <HowToPlay />}
       </Modal>
+      <SettingsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+      />
       <Modal open={panel === "create"} onClose={close} title="ルームを作成">
         {/* 閉じたら中身を消し、次に開いたときにエラーなどが残らないようにする */}
         {panel === "create" && (
@@ -242,6 +253,7 @@ function JoinPanel({
   /** はじめから入れておくルーム ID（ルームの URL で開いたとき） */
   initialRoomId: string;
 }) {
+  const { privacyMode } = useSettings();
   // 日本語入力の変換中に書き換えると入力が壊れるので、変換中は入力をそのまま持ち、変換が終わってから数字だけにする
   const [input, setInput] = useState(initialRoomId);
   const [composing, setComposing] = useState(false);
@@ -343,7 +355,8 @@ function JoinPanel({
         <input
           ref={roomIdRef}
           id="room-id"
-          className="room-id-input"
+          // プライバシーモードでは、入れた数字を丸で表示する
+          className={privacyMode ? "room-id-input masked" : "room-id-input"}
           type="text"
           inputMode="numeric"
           autoComplete="off"
