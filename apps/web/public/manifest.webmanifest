@@ -7,8 +7,8 @@
   "scope": "/",
   "display": "standalone",
   "lang": "ja",
-  "background_color": "#f6f4ef",
-  "theme_color": "#f6f4ef",
+  "background_color": "#f4f6ea",
+  "theme_color": "#f4f6ea",
   "icons": [
     {
       "src": "/pwa-192.png",

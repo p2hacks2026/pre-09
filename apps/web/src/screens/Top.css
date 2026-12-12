@@ -50,7 +50,8 @@
   max-width: 300px;
 }
 
-/* 新しいバージョンがあるとき（PWA）。「更新」を押すと読み込み直して、新しいバージョンにする */
+/* 新しいバージョンがあるとき（PWA）。「更新」を押すと読み込み直して、新しいバージョンにする。
+   画面の背景から浮いて気づけるよう、白の上にオレンジの枠を付ける */
 .top-update {
   display: flex;
   flex-wrap: wrap;
@@ -58,8 +59,9 @@
   justify-content: center;
   gap: 8px;
   padding: 8px 12px;
+  border: 2px solid var(--accent);
   border-radius: 14px;
-  background: var(--accent-soft);
+  background: var(--surface);
   font-size: 14px;
   font-weight: 700;
 }
