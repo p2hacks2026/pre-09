@@ -107,26 +107,41 @@ export function commentingDeadline(
 }
 
 /**
- * reveal でホストが「次へ」を押したあとの位置。最後の写真まで開き終わっていたら null（result に進む）。
- * 写真ごとに、本人のコメント（撮った理由）をひっくり返す → みんなのコメントを 1 件ずつ開く → 次の写真、の順に進む
+ * reveal でホストがボタンを押して進めたあとの位置。写真ごとに、本人のコメント（撮った理由）をひっくり返す →
+ * みんなのコメントを 1 件ずつ開く → 全員ぶんの虫眼鏡を出して、みんなの「準備OK」を待つ、の順に進む。
+ * コメントのない写真は、本人のコメントをひっくり返したら、そのまま「準備OK」を待つ。
+ * もう「準備OK」を待っているなら null（次は nextPhotoProgress で次の写真に進む）
  */
 export function nextRevealProgress(
   current: RevealProgress,
   totalComments: number,
-  totalPhotos: number,
 ): RevealProgress | null {
-  if (!current.reasonRevealed) return { ...current, reasonRevealed: true };
+  if (current.awaitingReady) return null;
+  if (!current.reasonRevealed) {
+    return {
+      ...current,
+      reasonRevealed: true,
+      awaitingReady: totalComments === 0,
+    };
+  }
   if (current.openedComments < totalComments) {
     return { ...current, openedComments: current.openedComments + 1 };
   }
-  if (current.photoIndex + 1 < totalPhotos) {
-    return {
-      photoIndex: current.photoIndex + 1,
-      openedComments: 0,
-      reasonRevealed: false,
-    };
-  }
-  return null;
+  return { ...current, awaitingReady: true };
+}
+
+/** reveal で、みんなの「準備OK」がそろった（かホストが待たずに進めた）あとの位置（次の写真のはじめ）。最後の写真なら null（result に進む） */
+export function nextPhotoProgress(
+  current: RevealProgress,
+  totalPhotos: number,
+): RevealProgress | null {
+  if (current.photoIndex + 1 >= totalPhotos) return null;
+  return {
+    photoIndex: current.photoIndex + 1,
+    openedComments: 0,
+    reasonRevealed: false,
+    awaitingReady: false,
+  };
 }
 
 /** ばらばらに並べ替えた新しい配列を返す（Fisher–Yates）。random はテストで差し替える */

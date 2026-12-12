@@ -5,7 +5,7 @@ import {
   type RoomState,
 } from "@repo/shared";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "../avatar/Avatar";
 import { cardFilename } from "../card/cardFilename";
 import { exclaimersOf, personOf, toCardPhoto } from "../card/cardPhoto";
@@ -23,11 +23,15 @@ import { useHiddenMagnifiers } from "../photo/useHiddenMagnifiers";
 import type { Room } from "../room";
 import { CommentCard } from "./CommentCard";
 import { PlayAgainDialog } from "./PlayAgainDialog";
+import { ReadyActions } from "./ReadyActions";
 import "./Result.css";
 import { useResultChannelPost } from "./useResultChannelPost";
 
 /** 保存する画像。写真の番号（photos の何番目か）か、全部まとめた画像 */
 type SaveTarget = number | "all";
+
+/** 続けて切り替えたとき、前の切り替えのスクロールが終わっていないとみなす長さ（ms） */
+const MOVING_MS = 600;
 
 const SAVE_ERROR = "画像を作れませんでした。もう一度試してください。";
 
@@ -43,8 +47,8 @@ type Props = {
  * 結果（result）。写真ごとに、撮った人・撮った理由・みんなのコメントを並べる。一覧なのでスクロールしてよい。
  * カジュアルでは、みんなのコメントを「！」の多い順に並べ（サーバーが並べて送る）、一番多いものをオレンジの枠にする。
  * 下のボタンで、ホストが「ルームに戻る」（待機に戻る）か「もう一度」（同じ参加者・モードで投稿から）を選ぶ。
- * ほかの人はホストが選ぶのを待つ。
- * 写真ごとのカードの右下の「保存」で、そのカードを視点カードの画像にして保存する。
+ * ほかの人はホストが選ぶのを待つ。「もう一度」を選んだら、みんなの「準備OK」がそろってから始まる（ReadyActions）。
+ * 写真ごとのカードの、撮った人の名前の右の「保存」で、そのカードを視点カードの画像にして保存する。
  * 上の「まとめて保存」で、全部のカードを並べた 1 枚の画像にして保存する（CLAUDE.md の「出てきた視点は、次に使える形で残す」）。
  * 目のボタンで隠した虫眼鏡は、画像にも描かない。
  * Discord の中では画像を端末に保存できないので、保存のボタンは出さない（代わりに、まとめた画像を VC のチャットに送る。useResultChannelPost）
@@ -83,6 +87,19 @@ export function Result({ room, roomState, connected, send }: Props) {
     });
     setCurrent(nearest);
   };
+  // 最後に切り替えた先と、その時刻。スクロールしている途中は、いま見ているカード（current）がまだ変わっていないので、
+  // 続けて押されたら、ここから数えて次のカードに進む
+  const lastMove = useRef({ to: 0, at: Number.NEGATIVE_INFINITY });
+  /** 前（-1）か次（1）の写真に切り替える */
+  const move = (delta: -1 | 1) => {
+    const now = performance.now();
+    const from =
+      now - lastMove.current.at < MOVING_MS ? lastMove.current.to : current;
+    const to = from + delta;
+    if (to < 0 || to >= photos.length) return;
+    lastMove.current = { to, at: now };
+    goTo(to);
+  };
   const goTo = (i: number) => {
     const track = trackRef.current;
     const card = track && cardsOf(track)[i];
@@ -95,6 +112,31 @@ export function Result({ room, roomState, connected, send }: Props) {
       behavior: reduce ? "auto" : "smooth",
     });
   };
+
+  // キーボードの左右の矢印キーでも切り替える（PC の横に並べたときだけ）
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      // Alt + ← は「前のページに戻る」なので、ほかのキーと一緒に押したときは何もしない
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.shiftKey || e.isComposing) return;
+      // ポップアップや参加者の一覧を開いているときと、入力欄の中では、切り替えない
+      if (document.querySelector("dialog[open]")) return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest("input, textarea, select, [role=dialog]")
+      )
+        return;
+      const track = trackRef.current;
+      // スマホでは縦に並べていて、横にスクロールしない
+      if (!track || track.scrollWidth <= track.clientWidth) return;
+      // ブラウザが矢印キーで少しだけスクロールするのを止める
+      e.preventDefault();
+      move(e.key === "ArrowLeft" ? -1 : 1);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   // 作っている画像と、作れなかった画像
   const [saving, setSaving] = useState<SaveTarget | null>(null);
@@ -127,19 +169,33 @@ export function Result({ room, roomState, connected, send }: Props) {
     }
   };
 
+  const returnButton = (
+    <button
+      type="button"
+      className="btn ghost"
+      disabled={!connected}
+      onClick={() => send({ type: "returnToLobby" })}
+    >
+      ルームに戻る
+    </button>
+  );
+
   return (
     <Screen
       actions={
-        isHost ? (
+        roomState?.awaitingNextGame ? (
+          <ReadyActions
+            roomState={roomState}
+            me={room.playerId}
+            connected={connected}
+            send={send}
+            note="もう一度あそびます！"
+            // 待っているあいだも、ホストは「ルームに戻る」に変えられる
+            secondary={isHost && returnButton}
+          />
+        ) : isHost ? (
           <>
-            <button
-              type="button"
-              className="btn ghost"
-              disabled={!connected}
-              onClick={() => send({ type: "returnToLobby" })}
-            >
-              ルームに戻る
-            </button>
+            {returnButton}
             {/* ほかの人が抜けて人数（切断中の人も数える）が足りなければ、「もう一度」は押せない。理由をボタンの中に出す */}
             {enoughPlayers ? (
               <button
@@ -195,6 +251,7 @@ export function Result({ room, roomState, connected, send }: Props) {
         )}
       </div>
       {/* 写真ごとのカード。PC では横に並べ、1 枚ずつ止まるように横にスクロールする（前後のカードが左右の端に少し見える）。
+          左右のボタンと、キーボードの左右の矢印キーでも切り替えられる。
           スマホでは縦に並べる */}
       <div className="result-carousel">
         <div className="result-track" ref={trackRef} onScroll={onTrackScroll}>
@@ -229,12 +286,31 @@ export function Result({ room, roomState, connected, send }: Props) {
                   みんなのコメント（result-side）を右の列に置く（Result.css） */}
                 <div className="result-detail">
                   <div className="result-owner">
-                    <p className="result-author">
-                      <Avatar index={author.avatar} url={author.avatarUrl} />
-                      {photo.authorId === room.playerId
-                        ? "あなたの写真"
-                        : `${author.name}さんの写真`}
-                    </p>
+                    <div className="result-owner-head">
+                      <p className="result-author">
+                        <Avatar index={author.avatar} url={author.avatarUrl} />
+                        {photo.authorId === room.playerId
+                          ? "あなたの写真"
+                          : `${author.name}さんの写真`}
+                      </p>
+                      {!IN_DISCORD && (
+                        <button
+                          type="button"
+                          className="btn ghost small result-save"
+                          disabled={saving !== null}
+                          aria-label={`${i + 1} 枚目の写真の視点カードを画像にして保存`}
+                          onClick={() => void save(i)}
+                        >
+                          <Download size={16} aria-hidden="true" />
+                          {saving === i ? "作成中…" : "保存"}
+                        </button>
+                      )}
+                    </div>
+                    {saveFailed === i && (
+                      <p className="error" role="alert">
+                        {SAVE_ERROR}
+                      </p>
+                    )}
                     <p className="reason-box">
                       <span className="reason-box-label">本人のコメント</span>
                       {photo.reason}
@@ -266,23 +342,6 @@ export function Result({ room, roomState, connected, send }: Props) {
                         ))}
                       </ul>
                     )}
-                    {saveFailed === i && (
-                      <p className="error" role="alert">
-                        {SAVE_ERROR}
-                      </p>
-                    )}
-                    {!IN_DISCORD && (
-                      <button
-                        type="button"
-                        className="btn ghost small result-save result-save-card"
-                        disabled={saving !== null}
-                        aria-label={`${i + 1} 枚目の写真の視点カードを画像にして保存`}
-                        onClick={() => void save(i)}
-                      >
-                        <Download size={16} aria-hidden="true" />
-                        {saving === i ? "作成中…" : "保存"}
-                      </button>
-                    )}
                   </div>
                 </div>
               </section>
@@ -296,7 +355,7 @@ export function Result({ room, roomState, connected, send }: Props) {
               className="result-nav prev"
               aria-label="前の写真"
               disabled={current === 0}
-              onClick={() => goTo(current - 1)}
+              onClick={() => move(-1)}
             >
               <ChevronLeft size={24} aria-hidden="true" />
             </button>
@@ -305,7 +364,7 @@ export function Result({ room, roomState, connected, send }: Props) {
               className="result-nav next"
               aria-label="次の写真"
               disabled={current === photos.length - 1}
-              onClick={() => goTo(current + 1)}
+              onClick={() => move(1)}
             >
               <ChevronRight size={24} aria-hidden="true" />
             </button>
@@ -330,7 +389,11 @@ export function Result({ room, roomState, connected, send }: Props) {
           prompt={roomState?.prompt ?? null}
           promptStyle={roomState?.promptStyle ?? "none"}
           connected={connected}
-          onStart={(choice) => send({ type: "playAgain", ...choice })}
+          onStart={(choice) => {
+            send({ type: "playAgain", ...choice });
+            // すぐには始まらず、みんなの「準備OK」を待つので、ポップアップは閉じる
+            setAgainOpen(false);
+          }}
         />
       )}
     </Screen>

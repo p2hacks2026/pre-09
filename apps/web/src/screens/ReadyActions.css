@@ -1,0 +1,92 @@
+/* みんなの「準備OK」を待つあいだの、下のボタンと参加者のアイコン（ReadyActions.tsx・HoldButton.tsx） */
+
+.screen-actions:has(.ready-status) {
+  flex-wrap: wrap;
+}
+
+/* 下の操作の欄の 1 行を全部使い、ボタンの横ではなく上に置く */
+.ready-status {
+  flex: 1 0 100%;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+
+.ready-note {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* 参加者のアイコン。まだ押していない人は薄くする */
+.ready-players {
+  list-style: none;
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.ready-player {
+  display: grid;
+  opacity: 0.25;
+  /* 押した人の色は、ゆっくり濃くする（点滅させない） */
+  transition: opacity 0.3s ease-out;
+}
+
+.ready-player.done {
+  opacity: 1;
+}
+
+/* PC ではボタンが右端に寄るので、その上に来るようにそろえる */
+@media (min-width: 760px) {
+  .ready-status {
+    justify-items: end;
+  }
+}
+
+/* ホストが「準備OK」を押したあとの「待機中…」。ほかの人の「待機中…」と同じ灰色にするが、長押しできる。
+   長押しすると、左から右へ色がたまり、いっぱいになったら進む */
+.hold-button {
+  position: relative;
+  flex-direction: column;
+  gap: 1px;
+  padding-block: 4px;
+  line-height: 1.25;
+  overflow: hidden;
+  background: var(--disabled);
+  color: var(--muted);
+  /* 長押しで、文字の選択・画面の拡大・スクロール・メニューが始まらないようにする */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+.hold-button > span {
+  position: relative;
+}
+
+.hold-button-hint {
+  font-size: 11px;
+}
+
+/* たまっていく色。離したら、すばやく戻す */
+.hold-button > .hold-button-fill {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s ease-out;
+}
+
+.hold-button.charging > .hold-button-fill {
+  transform: scaleX(1);
+  transition: transform var(--hold-ms) linear;
+}
+
+.hold-button.charging {
+  color: var(--ink);
+}

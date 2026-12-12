@@ -18,6 +18,7 @@ import { useHiddenMagnifiers } from "../photo/useHiddenMagnifiers";
 import { ReactionBar } from "../reaction/Reactions";
 import type { Room } from "../room";
 import { CommentCard } from "./CommentCard";
+import { ReadyActions } from "./ReadyActions";
 import "./Reveal.css";
 
 type Props = {
@@ -27,23 +28,25 @@ type Props = {
   connected: boolean;
   send: (message: ClientMessage) => void;
   /** リアクションのボタンを押したとき */
-  onReact: (kind: ReactionKind) => void;
+  onReact: (kind: ReactionKind, button: HTMLElement) => void;
 };
 
 /** ホストのボタンの文。押すと、サーバーが全員の画面をそろえて 1 つ進める */
-function actionLabel(cursor: RevealCursor, lastPhoto: boolean): string {
+function actionLabel(cursor: RevealCursor): string {
   if (!cursor.reasonRevealed) return "本人のコメントを発表する";
   if (cursor.openedComments < cursor.totalComments) {
-    return cursor.openedComments === 0 ? "コメントを開く" : "次のコメント";
+    return cursor.openedComments === 0 ? "コメントを開く" : "次のコメントへ";
   }
-  return lastPhoto ? "ふりかえりへ" : "次の写真へ";
+  return "みんなのコメントへ";
 }
 
 /**
  * ひっくり返し（reveal）。写真ごとに、まず本人のコメント（撮った理由）と撮った人をひっくり返し、
  * そのあとみんなのコメントを 1 件ずつ開く。
- * カジュアルでは、開いたほかの人のコメントに「！」をつけられ、全員ぶんの数がその場で変わる。
  * 開くのはホストで、サーバーが全員の画面で同時に開く。みんなはリアクションを送れる。
+ * 全部開いたあとにホストが「みんなのコメントへ」を押すと、写真の上に全員ぶんの虫眼鏡を出し、ボタンが全員の「準備OK」に変わる。
+ * カジュアルでは、ここで初めて、ほかの人のコメントに「！」をつけられるようになり、全員ぶんの数がその場で変わる。
+ * つながっている人が全員押したら（ホストは長押しで待たずに）、サーバーが次の写真（最後の写真ならふりかえり）に進める。
  * PC・横向きのタブレットでは、写真を左、本人のコメントとみんなのコメントを右に並べる。
  * 開いたコメントは、新しく開いたものを一番上に出し、前に開いたものは下へずらしていく。
  * 演出では光の点滅・強い画面の反転・急な場面転換を使わず、ふわっと出す・ゆっくり回す（CLAUDE.md の判断の基準）
@@ -76,21 +79,17 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
       avatarUrl: p?.avatarUrl ?? null,
     };
   };
-  // 写真の上に置く虫眼鏡。コメントを開くあいだは、いま開いたコメントのものだけ。全部開いたら全部。
-  // コメントのカードのボタンで隠したものは出さない
-  const allOpened = cursor.openedComments >= cursor.totalComments;
+  // 写真の上に置く虫眼鏡。コメントを開くあいだ（最後のコメントも）は、いま開いたコメントのものだけ。
+  // 全部開いて「準備OK」を待つあいだは全部。コメントのカードのボタンで隠したものは出さない
   const markers = (
-    allOpened
+    cursor.awaitingReady
       ? photo.comments
       : photo.comments.slice(
           Math.max(0, cursor.openedComments - 1),
           cursor.openedComments,
         )
   ).filter((c) => !hidden.has(c.id));
-  const isHost = roomState.players.some(
-    (p) => p.id === room.playerId && p.isHost,
-  );
-  const lastPhoto = cursor.photoIndex === photos.length - 1;
+  const me = roomState.players.find((p) => p.id === room.playerId);
   // スマホでの写真の大きさ。コメントを開いたら少し小さくし、理由のカードとコメントが入るようにする
   // （PC では、写真の横にカードを並べるので、大きさを変えない）
   const photoSize = cursor.openedComments > 0 ? "medium" : "large";
@@ -107,14 +106,21 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
           {!roomState.watching && (
             <ReactionBar onReact={onReact} disabled={!connected} />
           )}
-          {isHost ? (
+          {cursor.awaitingReady ? (
+            <ReadyActions
+              roomState={roomState}
+              me={room.playerId}
+              connected={connected}
+              send={send}
+            />
+          ) : me?.isHost ? (
             <button
               type="button"
               className="btn"
               onClick={advance}
               disabled={!connected || pressedStep === roomState.step}
             >
-              {actionLabel(cursor, lastPhoto)}
+              {actionLabel(cursor)}
             </button>
           ) : (
             <button type="button" className="btn" disabled>
@@ -169,7 +175,9 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
             hiddenMagnifiers={hidden}
             onToggleMagnifier={toggle}
             onExclaim={
-              hasExclamations(roomState.mode) && !roomState.watching
+              hasExclamations(roomState.mode) &&
+              cursor.awaitingReady &&
+              !roomState.watching
                 ? (commentId, on) => send({ type: "exclaim", commentId, on })
                 : undefined
             }
@@ -193,7 +201,10 @@ type BodyProps = {
   /** コメントのカードのボタンで隠した虫眼鏡 */
   hiddenMagnifiers: ReadonlySet<CommentId>;
   onToggleMagnifier: (id: CommentId) => void;
-  /** ほかの人のコメントに「！」をつける・取り消す。カジュアルでないときと、観戦している人は undefined */
+  /**
+   * ほかの人のコメントに「！」をつける・取り消す。
+   * カジュアルでないとき・コメントを 1 件ずつ開いているあいだ・観戦している人は undefined
+   */
   onExclaim?: (id: CommentId, on: boolean) => void;
   connected: boolean;
 };
@@ -216,7 +227,8 @@ function RevealBody({
 }: BodyProps) {
   // サーバーは、開いたコメントだけを、開いた順に送ってくる。新しく開いたものを一番上に出すので、逆に並べる
   const opened = [...photo.comments].reverse();
-  const allOpened = cursor.openedComments >= cursor.totalComments;
+  // 自分のコメントしかなければ、「！」をつけられるものがないので、案内を出さない
+  const canExclaimAny = onExclaim && opened.some((c) => c.authorId !== me);
   return (
     <>
       <ReasonCard
@@ -233,9 +245,18 @@ function RevealBody({
       />
       {opened.length > 0 ? (
         <>
-          <p className="counter">
-            {cursor.openedComments} / {cursor.totalComments} 件目のコメント
-          </p>
+          <div className="reveal-comments-head">
+            <span className="counter">
+              {cursor.awaitingReady
+                ? `${cursor.totalComments} 件のコメント`
+                : `${cursor.openedComments} / ${cursor.totalComments} 件目のコメント`}
+            </span>
+            {canExclaimAny && (
+              <span className="reveal-exclaim-hint">
+                良いと思ったコメントに「！」を押そう
+              </span>
+            )}
+          </div>
           <ul className="comments reveal-comments">
             {opened.map((c, i) => {
               const current = i === 0;
@@ -253,14 +274,17 @@ function RevealBody({
                       text={c.text}
                       pointed={c.point !== null}
                       magnifierVisible={!hiddenMagnifiers.has(c.id)}
-                      // 写真の上に虫眼鏡を出しているもの（いま開いたものか、全部開いたあと）だけ切り替えられる
+                      // 写真の上に虫眼鏡を出しているもの（いま開いたものか、「準備OK」を待つあいだ）だけ切り替えられる
                       onToggleMagnifier={
-                        current || allOpened
+                        current || cursor.awaitingReady
                           ? () => onToggleMagnifier(c.id)
                           : undefined
                       }
                       exclaimed={c.exclaimed}
-                      exclamations={c.exclamations}
+                      // 1 件ずつ開いているあいだは、「！」のボタンも数も出さない
+                      exclamations={
+                        cursor.awaitingReady ? c.exclamations : null
+                      }
                       // 自分のコメントにはつけられない
                       onExclaim={
                         onExclaim && c.authorId !== me

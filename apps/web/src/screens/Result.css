@@ -28,10 +28,12 @@
   gap: 12px;
 }
 
-/* 視点カードの画像を保存するボタン（アイコンと文字） */
-.result-save {
+/* 視点カードの画像を保存するボタン（アイコンと文字）。
+   背景は、投稿画面の「選び直す」と同じ色にする（.btn.ghost の透明な背景を上書きする） */
+.btn.ghost.result-save {
   flex: none;
   gap: 4px;
+  background: var(--field-bg);
 }
 
 /* 見出しの行を高くしないよう、ボタンは上下に少しはみ出させる（下の説明の文とは重ならない） */
@@ -39,9 +41,12 @@
   margin-block: -8px;
 }
 
-/* 写真ごとのカードの「保存」。カードの右下に置く */
-.result-save-card {
-  align-self: flex-end;
+/* 撮った人の名前と、そのカードの「保存」。ボタンは右に寄せる（PC では写真の右端にそろう） */
+.result-owner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 /* 結果: 写真ごとのカード。PC では写真を左、理由とコメントを右に並べる */
@@ -70,7 +75,9 @@
   align-items: center;
   gap: 6px;
   margin: 0;
+  min-width: 0;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .reason-box {
@@ -240,5 +247,9 @@
 @media (hover: hover) and (pointer: fine) {
   .result-nav:hover {
     filter: brightness(0.9);
+  }
+
+  .btn.ghost.result-save:not(:disabled):hover {
+    background-color: color-mix(in srgb, var(--field-bg), black 6%);
   }
 }
