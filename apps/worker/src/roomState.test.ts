@@ -309,6 +309,44 @@ describe("roomStateFor: commenting", () => {
   });
 });
 
+describe("roomStateFor: アイデアハック（ホストの写真 1 枚だけ）", () => {
+  const hostPost = base.posts.filter((p) => p.authorId === "p1");
+
+  it("posting では、写真を出さない人をはじめから done にする", () => {
+    const state = stateFor("p2", {
+      phase: "posting",
+      mode: "ideahack",
+      posts: [],
+    });
+    expect(state.players.map((p) => p.done)).toEqual([false, true, true]);
+  });
+
+  it("ホストが投稿し終えたら、全員 done", () => {
+    const state = stateFor("p2", {
+      phase: "posting",
+      mode: "ideahack",
+      posts: hostPost,
+    });
+    expect(state.players.map((p) => p.done)).toEqual([true, true, true]);
+  });
+
+  it("commenting では、ホストにも自分の写真を出す", () => {
+    expect(
+      stateFor("p1", { phase: "commenting", mode: "ideahack", posts: hostPost })
+        .photos,
+    ).toEqual([
+      { id: "post-a", authorId: "p1", reason: "理由-あおい", comments: [] },
+    ]);
+  });
+
+  it("ほかの人には、投稿者と撮った理由を入れずに送る", () => {
+    expect(
+      stateFor("p2", { phase: "commenting", mode: "ideahack", posts: hostPost })
+        .photos,
+    ).toEqual([{ id: "post-a", authorId: null, reason: null, comments: [] }]);
+  });
+});
+
 describe("roomStateFor: reveal", () => {
   // 2 枚目（post-c）を開いているところ。1 枚目（post-b）は開き終わっている
   const cursorAt = (openedComments: number, reasonRevealed: boolean) => ({

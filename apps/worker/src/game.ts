@@ -22,6 +22,32 @@ export function hasTimeLimit(mode: Mode): boolean {
 }
 
 /**
+ * 写真を出すのがホスト 1 人だけのモードか。アイデアハックでは、ホストの写真 1 枚に、ホストも含めた全員でコメントする
+ * （CLAUDE.md の「ホスト・人数・名前・モード」）
+ */
+export function isSinglePhotoMode(mode: Mode): boolean {
+  return mode === "ideahack";
+}
+
+/** posting で、写真を送ってよいか。写真 1 枚のモードでは、ホストだけが送れる */
+export function canUploadPhoto(mode: Mode, isHost: boolean): boolean {
+  return !isSinglePhotoMode(mode) || isHost;
+}
+
+/**
+ * posting で、写真を出す人（終えるのを待つ人）。ふつうは全員。写真 1 枚のモードでは、ホストだけ
+ * （ゲームの途中でホストが変わったら、新しいホストが写真を出す。room.ts の dropNonHostPosts）
+ */
+export function postingPlayerIds(
+  mode: Mode,
+  players: readonly { id: PlayerId; isHost: boolean }[],
+): PlayerId[] {
+  return players
+    .filter((p) => !isSinglePhotoMode(mode) || p.isHost)
+    .map((p) => p.id);
+}
+
+/**
  * posting の制限時間が切れる時刻。制限時間がなければ null。
  * 画面でお題の演出を出すとき（withIntro。#151）は、演出のあいだは写真を選べないので、そのぶん延ばす
  */
@@ -79,12 +105,36 @@ export function endsAfterLeave(
   );
 }
 
-/** commenting で playerId の人がコメントする写真の数（自分の写真は除く） */
+/**
+ * ゲームに出す写真を投稿した人が抜けたら、ゲームを中断して待機に戻すか。写真 1 枚のモードの、投稿・コメントのあいだだけ
+ * （その 1 枚が消えて、コメントする写真がなくなるため。共有・ふりかえりでは、写真を残すので続けられる）
+ */
+export function abortsAfterPosterLeaves(mode: Mode, phase: Phase): boolean {
+  return (
+    isSinglePhotoMode(mode) && (phase === "posting" || phase === "commenting")
+  );
+}
+
+/**
+ * commenting で、playerId の人が authorId の人の写真にコメントするか。
+ * ふつうは自分の写真にはコメントしない。写真 1 枚のモードでは、撮った人（ホスト）も自分の写真にコメントする
+ */
+export function commentsOnPhoto(
+  mode: Mode,
+  authorId: PlayerId,
+  playerId: PlayerId,
+): boolean {
+  return isSinglePhotoMode(mode) || authorId !== playerId;
+}
+
+/** commenting で playerId の人がコメントする写真の数（ふつうは自分の写真を除く） */
 export function photosToComment(
+  mode: Mode,
   posts: readonly { authorId: PlayerId }[],
   playerId: PlayerId,
 ): number {
-  return posts.filter((p) => p.authorId !== playerId).length;
+  return posts.filter((p) => commentsOnPhoto(mode, p.authorId, playerId))
+    .length;
 }
 
 /**
@@ -101,7 +151,7 @@ export function commentingDeadline(
   if (!hasTimeLimit(mode)) return null;
   const photos = Math.max(
     0,
-    ...playerIds.map((id) => photosToComment(posts, id)),
+    ...playerIds.map((id) => photosToComment(mode, posts, id)),
   );
   return now + photos * COMMENTING_TIME_LIMIT_PER_PHOTO_MS;
 }

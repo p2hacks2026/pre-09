@@ -1,5 +1,6 @@
 import {
   type ClientMessage,
+  type PlayerId,
   REASON_MAX_LENGTH,
   ReasonTextSchema,
   type RoomState,
@@ -43,6 +44,10 @@ export function Posting(props: Props) {
   const { room, roomState, send } = props;
   const me = roomState?.players.find((p) => p.id === room.playerId);
   const waiting = !!roomState?.myPost && !!me?.done;
+  // アイデアハックでは、写真を出すのはホストだけ。ほかの人は、ホストが投稿するのを待つ
+  if (roomState?.mode === "ideahack" && me && !me.isHost) {
+    return <PostingHostWait roomState={roomState} me={room.playerId} />;
+  }
   return (
     <>
       {/* 選び直すときに、選んだ写真（切り抜く前の写真も）と書いたコメントが残るよう、待っているあいだも消さずに隠す */}
@@ -232,6 +237,35 @@ function PostingForm({
             </p>
           )}
       </div>
+    </Screen>
+  );
+}
+
+/** アイデアハックで、ホストが写真を選ぶのを待つ（ホスト以外の人の画面） */
+function PostingHostWait({
+  roomState,
+  me,
+}: {
+  roomState: RoomState;
+  /** 自分の参加者 ID */
+  me: PlayerId;
+}) {
+  return (
+    <Screen>
+      <div className="screen-title">
+        <h1>ホストが写真を選んでいます</h1>
+      </div>
+      <p className="lead">
+        ホストが写真を投稿したら、その写真にみんなでコメントします。
+      </p>
+      <section className="card">
+        <PlayerProgress
+          players={roomState.players.filter((p) => p.isHost)}
+          me={me}
+          doneLabel="投稿済み"
+          workingLabel="考え中…"
+        />
+      </section>
     </Screen>
   );
 }

@@ -1,12 +1,16 @@
 import { MODE_PROMPTS, PROMPT_INTRO_MS } from "@repo/shared";
 import { describe, expect, it } from "vitest";
 import {
+  abortsAfterPosterLeaves,
+  canUploadPhoto,
   closesAfterLeave,
   commentingDeadline,
+  commentsOnPhoto,
   endsAfterLeave,
   everyoneDone,
   HOST_AVATAR,
   hasTimeLimit,
+  isSinglePhotoMode,
   keepsLeaverContributions,
   nextPhotoProgress,
   nextRevealProgress,
@@ -16,6 +20,7 @@ import {
   pickPrompt,
   playAgainPrompt,
   postingDeadline,
+  postingPlayerIds,
   shuffle,
 } from "./game";
 import {
@@ -49,9 +54,9 @@ describe("制限時間", () => {
 
   it("commenting では、自分の写真を除いた枚数だけコメントする", () => {
     const posts = [{ authorId: "p1" }, { authorId: "p2" }];
-    expect(photosToComment(posts, "p1")).toBe(1);
+    expect(photosToComment("casual", posts, "p1")).toBe(1);
     // 写真を出さなかった人は、全員の写真を見る
-    expect(photosToComment(posts, "p3")).toBe(2);
+    expect(photosToComment("casual", posts, "p3")).toBe(2);
   });
 
   it("commenting の締め切りは、写真 1 枚あたりの時間 × ほかの人の写真の枚数", () => {
@@ -79,6 +84,46 @@ describe("制限時間", () => {
   });
 });
 
+describe("アイデアハックは、ホストの写真 1 枚だけ", () => {
+  const players = [
+    { id: "h", isHost: true },
+    { id: "p1", isHost: false },
+    { id: "p2", isHost: false },
+  ];
+
+  it("アイデアハックだけが、写真 1 枚のモード", () => {
+    expect(isSinglePhotoMode("ideahack")).toBe(true);
+    expect(isSinglePhotoMode("casual")).toBe(false);
+    expect(isSinglePhotoMode("icebreak")).toBe(false);
+  });
+
+  it("写真を送れるのはホストだけ。ほかのモードでは全員", () => {
+    expect(canUploadPhoto("ideahack", true)).toBe(true);
+    expect(canUploadPhoto("ideahack", false)).toBe(false);
+    expect(canUploadPhoto("casual", false)).toBe(true);
+  });
+
+  it("posting で待つのは、ホストだけ。ほかのモードでは全員", () => {
+    expect(postingPlayerIds("ideahack", players)).toEqual(["h"]);
+    expect(postingPlayerIds("casual", players)).toEqual(["h", "p1", "p2"]);
+  });
+
+  it("ホストも自分の写真にコメントする", () => {
+    const posts = [{ authorId: "h" }];
+    expect(commentsOnPhoto("ideahack", "h", "h")).toBe(true);
+    expect(commentsOnPhoto("casual", "h", "h")).toBe(false);
+    expect(photosToComment("ideahack", posts, "h")).toBe(1);
+    expect(photosToComment("ideahack", posts, "p1")).toBe(1);
+  });
+
+  it("投稿・コメントのあいだに写真を投稿した人が抜けたら、中断する", () => {
+    expect(abortsAfterPosterLeaves("ideahack", "posting")).toBe(true);
+    expect(abortsAfterPosterLeaves("ideahack", "commenting")).toBe(true);
+    expect(abortsAfterPosterLeaves("ideahack", "reveal")).toBe(false);
+    expect(abortsAfterPosterLeaves("casual", "commenting")).toBe(false);
+  });
+});
+
 describe("ゲームの途中の退出（#149）", () => {
   it("全員が終えたら進む。切断中の人も待つ", () => {
     expect(everyoneDone(["p1", "p2"], new Set(["p1", "p2"]))).toBe(true);
@@ -97,8 +142,8 @@ describe("ゲームの途中の退出（#149）", () => {
   it("抜けた人の写真が消えて、コメントする写真がなくなった人は 0 枚になる", () => {
     // p1・p2 の 2 人が残り、p2 の写真だけが残った（抜けた p3 の写真は消えた）
     const posts = [{ authorId: "p2" }];
-    expect(photosToComment(posts, "p2")).toBe(0);
-    expect(photosToComment(posts, "p1")).toBe(1);
+    expect(photosToComment("casual", posts, "p2")).toBe(0);
+    expect(photosToComment("casual", posts, "p1")).toBe(1);
   });
 
   it("投稿・コメントのあいだに抜けたら消し、ひっくり返し・結果で抜けたら残す", () => {

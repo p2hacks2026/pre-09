@@ -629,6 +629,9 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("reaction"), kind: ReactionKindSchema }),
   // 送ったメッセージを受け付けなかったとき
   z.object({ type: z.literal("error"), error: z.string() }),
+  // 部屋の状態だけでは分からない出来事のお知らせ。部屋の状態より先に送る。
+  // posterLeft: アイデアハックで、写真を投稿した人が抜けたので、ゲームを中断して待機に戻した
+  z.object({ type: z.literal("notice"), notice: z.enum(["posterLeft"]) }),
 ]);
 
 export type ServerMessage = z.infer<typeof ServerMessageSchema>;

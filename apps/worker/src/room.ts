@@ -32,11 +32,15 @@ import {
   type ResultPostPhoto,
 } from "./discord";
 import {
+  abortsAfterPosterLeaves,
+  canUploadPhoto,
   closesAfterLeave,
   commentingDeadline,
+  commentsOnPhoto,
   endsAfterLeave,
   everyoneDone,
   hasTimeLimit,
+  isSinglePhotoMode,
   keepsLeaverContributions,
   nextPhotoProgress,
   nextRevealProgress,
@@ -46,6 +50,7 @@ import {
   pickPrompt,
   playAgainPrompt,
   postingDeadline,
+  postingPlayerIds,
   shuffle,
 } from "./game";
 import { canViewPhoto, newPhotoKey } from "./photo";
@@ -635,6 +640,10 @@ export class Room extends DurableObject<Env> {
   ): Promise<void> {
     // ここから SQLite を書き換え終えるまでは await を挟まない（そのあいだに、ほかの処理が動かないように）
     let photoKeys: string[] = [];
+    // アイデアハックで、ゲームに出す 1 枚の写真を投稿した人が抜けたら、写真がなくなるので、ゲームを中断する（下）
+    const posterLeft =
+      abortsAfterPosterLeaves(room.mode, room.phase) &&
+      this.readGamePosts().some((p) => p.authorId === player.id);
     if (keepsLeaverContributions(room.phase)) {
       this.ctx.storage.sql.exec(
         "INSERT OR REPLACE INTO left_players (id, name, avatar, avatar_url) VALUES (?, ?, ?, ?)",
@@ -666,11 +675,17 @@ export class Room extends DurableObject<Env> {
       );
       return;
     }
-    if (room.phase === "posting") {
-      if (this.allPostingDone()) this.enterCommenting(room);
+    if (posterLeft) {
+      // ホストの「中断」と同じく待機に戻す。画面で理由を出せるよう、部屋の状態より先に知らせる
+      photoKeys = [...photoKeys, ...this.beginNextGame(room, "lobby")];
+      for (const c of this.connectedSockets()) {
+        send(c.ws, { type: "notice", notice: "posterLeft" });
+      }
+    } else if (room.phase === "posting") {
+      if (this.allPostingDone(room.mode)) this.enterCommenting(room);
     } else if (room.phase === "commenting") {
       // 抜けた人の写真が消えて、コメントする写真がなくなった人は、終えたことにする
-      this.markDoneIfNothingToComment();
+      this.markDoneIfNothingToComment(room.mode);
       if (this.allCommentingDone()) this.enterReveal();
     } else if (room.awaitingNextGame && !hasEnoughPlayers(remainingPlayers)) {
       // 次のゲームを始める人数が足りなくなったので、「もう一度」を選ぶ前に戻す
@@ -869,7 +884,12 @@ export class Room extends DurableObject<Env> {
     | { ok: false; reason: "invalid" | "closed" } {
     const player = this.findPlayerByToken(token);
     if (!player) return { ok: false, reason: "invalid" };
-    if (this.readRoom()?.phase !== "posting") {
+    const room = this.readRoom();
+    if (room?.phase !== "posting") {
+      return { ok: false, reason: "closed" };
+    }
+    // アイデアハックでは、写真を出すのはホストだけ（画面でも、ほかの人には写真を選ぶ画面を出さない）
+    if (!canUploadPhoto(room.mode, player.isHost)) {
       return { ok: false, reason: "closed" };
     }
     return { ok: true, player };
@@ -952,8 +972,8 @@ export class Room extends DurableObject<Env> {
    * （Discord ではアクティビティを閉じたら戻ってこないことが多く、ホストがいないと進められなくなるため）。
    * 閉じた人が戻ってきても、ホストには戻さない。closing は閉じかけの接続で、つながっている人に数えない
    */
-  private handOverHostIfAway(closing?: WebSocket) {
-    if (!this.readRoom()?.discord) return;
+  private handOverHostIfAway(closing?: WebSocket): string[] {
+    if (!this.readRoom()?.discord) return [];
     const players = this.readPlayers();
     const connected = new Set(
       this.connectedSockets(closing)
@@ -961,13 +981,15 @@ export class Room extends DurableObject<Env> {
         .map((c) => c.playerId),
     );
     const host = players.find((p) => p.isHost);
-    if (host && connected.has(host.id)) return;
+    if (host && connected.has(host.id)) return [];
     const next = players.find((p) => connected.has(p.id));
-    if (!next) return;
+    if (!next) return [];
     this.ctx.storage.sql.exec(
       "UPDATE players SET is_host = CASE WHEN id = ? THEN 1 ELSE 0 END",
       next.id,
     );
+    // アイデアハックの投稿のあいだなら、前のホストの写真を消して、新しいホストに出してもらう
+    return this.dropNonHostPosts();
   }
 
   // ---- WebSocket ----
@@ -1013,7 +1035,7 @@ export class Room extends DurableObject<Env> {
     switch (parsed.type) {
       // ホストの譲渡とキックは、ゲームの途中でもできる
       case "transferHost":
-        this.transferHost(ws, sender, parsed.playerId);
+        await this.transferHost(ws, sender, parsed.playerId);
         return;
       case "kick":
         await this.kick(ws, sender, parsed.playerId);
@@ -1142,7 +1164,7 @@ export class Room extends DurableObject<Env> {
       sender.id,
     );
     // 全員（切断中の人も含む）が投稿し終えたら、制限時間を待たずに進む
-    if (this.allPostingDone()) this.enterCommenting(room);
+    if (this.allPostingDone(room.mode)) this.enterCommenting(room);
     await this.commit();
   }
 
@@ -1179,12 +1201,13 @@ export class Room extends DurableObject<Env> {
     text: string,
     point: CommentPoint | null,
   ) {
-    if (this.readRoom()?.phase !== "commenting") {
+    const room = this.readRoom();
+    if (room?.phase !== "commenting") {
       send(ws, { type: "error", error: "いまはコメントできません" });
       return;
     }
     const post = this.readGamePosts().find((p) => p.id === postId);
-    if (!post || post.authorId === sender.id) {
+    if (!post || !commentsOnPhoto(room.mode, post.authorId, sender.id)) {
       send(ws, { type: "error", error: "その写真にはコメントできません" });
       return;
     }
@@ -1229,7 +1252,11 @@ export class Room extends DurableObject<Env> {
       return;
     }
     // コメントする写真がない人（はじめから終えたことにした人）には、書き直すものがない
-    if (photosToComment(this.readGamePosts(), sender.id) === 0) return;
+    const room = this.readRoom();
+    if (!room) return;
+    if (photosToComment(room.mode, this.readGamePosts(), sender.id) === 0) {
+      return;
+    }
     this.ctx.storage.sql.exec(
       "DELETE FROM commenting_done WHERE player_id = ?",
       sender.id,
@@ -1280,6 +1307,15 @@ export class Room extends DurableObject<Env> {
             type: "error",
             error: "全員が終わるか、制限時間が来ると進みます",
           });
+          return;
+        }
+        // アイデアハックの写真はホストの 1 枚だけなので、まだ投稿していなければ進めない
+        if (
+          room.phase === "posting" &&
+          isSinglePhotoMode(room.mode) &&
+          this.readGamePosts().length === 0
+        ) {
+          send(ws, { type: "error", error: "先に写真を投稿してください" });
           return;
         }
         if (room.phase === "posting") this.enterCommenting(room);
@@ -1638,15 +1674,15 @@ export class Room extends DurableObject<Env> {
       ),
     );
     // コメントする写真がない人（ほかの人の写真がない人）は、はじめから終えたことにする
-    this.markDoneIfNothingToComment();
+    this.markDoneIfNothingToComment(room.mode);
     if (this.allCommentingDone()) this.enterReveal();
   }
 
   /** commenting で、コメントする写真がない人（ほかの人の写真がない人）を、終えたことにする */
-  private markDoneIfNothingToComment() {
+  private markDoneIfNothingToComment(mode: Mode) {
     const posts = this.readGamePosts();
     for (const player of this.readPlayers()) {
-      if (photosToComment(posts, player.id) === 0) {
+      if (photosToComment(mode, posts, player.id) === 0) {
         this.ctx.storage.sql.exec(
           "INSERT OR IGNORE INTO commenting_done (player_id) VALUES (?)",
           player.id,
@@ -1749,11 +1785,14 @@ export class Room extends DurableObject<Env> {
     await this.syncAlarm();
   }
 
-  /** 全員（切断中の人も含む）が、写真と撮った理由を投稿し終えたか（「選び直す」で投稿し直している人は、まだ） */
-  private allPostingDone(): boolean {
+  /**
+   * 写真を出す人が全員（切断中の人も含む）、写真と撮った理由を投稿し終えたか（「選び直す」で投稿し直している人は、まだ）。
+   * アイデアハックでは、写真を出すのはホストだけ（postingPlayerIds）
+   */
+  private allPostingDone(mode: Mode): boolean {
     const editing = this.readPostingEditingIds();
     return everyoneDone(
-      this.readPlayers().map((p) => p.id),
+      postingPlayerIds(mode, this.readPlayers()),
       new Set(
         this.readGamePosts()
           .map((p) => p.authorId)
@@ -1879,14 +1918,43 @@ export class Room extends DurableObject<Env> {
   }
 
   /** ホストの「ホストを譲渡」。待機中だけでなく、ゲームの途中でもできる */
-  private transferHost(ws: WebSocket, sender: PlayerRow, targetId: PlayerId) {
+  private async transferHost(
+    ws: WebSocket,
+    sender: PlayerRow,
+    targetId: PlayerId,
+  ) {
     const target = this.hostActionTarget(ws, sender, targetId);
     if (!target) return;
     this.ctx.storage.sql.exec(
       "UPDATE players SET is_host = CASE WHEN id = ? THEN 1 ELSE 0 END",
       target.id,
     );
+    const photoKeys = this.dropNonHostPosts();
     this.broadcastState();
+    for (const key of photoKeys) await this.deletePhotoObject(key);
+  }
+
+  /**
+   * アイデアハックの posting で、ホストが変わったときに呼ぶ。写真を出すのはホストだけなので、前のホストが出した写真
+   * （まだ誰にも見せていない）を消し、新しいホストに出してもらう。R2 から消す写真のキーを返す
+   * （ホストが抜けたときは、抜けた人の写真は removeFromRoom で消える）
+   */
+  private dropNonHostPosts(): string[] {
+    const room = this.readRoom();
+    if (room?.phase !== "posting" || !isSinglePhotoMode(room.mode)) return [];
+    const keys = this.ctx.storage.sql
+      .exec<{ photo_key: string }>(
+        "SELECT photo_key FROM posts WHERE author_id NOT IN (SELECT id FROM players WHERE is_host = 1)",
+      )
+      .toArray()
+      .map((r) => r.photo_key);
+    this.ctx.storage.sql.exec(
+      "DELETE FROM posts WHERE author_id NOT IN (SELECT id FROM players WHERE is_host = 1)",
+    );
+    this.ctx.storage.sql.exec(
+      "DELETE FROM posting_editing WHERE player_id NOT IN (SELECT id FROM players WHERE is_host = 1)",
+    );
+    return keys;
   }
 
   /**
@@ -1948,14 +2016,16 @@ export class Room extends DurableObject<Env> {
   private async connectionLost(ws: WebSocket) {
     if (this.deleted) return;
     // Discord の部屋でホストが閉じたら、ほかの人にホストを移す
-    this.handOverHostIfAway(ws);
+    const droppedKeys = this.handOverHostIfAway(ws);
     // 切れた人だけが「準備OK」を押していなかったら、待たずに進む（制限時間や後片付けの時刻も合わせる）
     const photoKeys = this.proceedIfReady(ws);
     if (photoKeys) await this.syncAlarm();
     // 切れた人を「切断中」にして、ほかの人に知らせる
     this.broadcastState(ws);
     await this.updateConnections(ws);
-    for (const key of photoKeys ?? []) await this.deletePhotoObject(key);
+    for (const key of [...droppedKeys, ...(photoKeys ?? [])]) {
+      await this.deletePhotoObject(key);
+    }
   }
 
   /** トークンで参加者（か観戦者）を見分け、この接続をその人のものにする（再接続も同じ） */
@@ -1974,11 +2044,12 @@ export class Room extends DurableObject<Env> {
     }
     ws.serializeAttachment({ playerId: person.id } satisfies Attachment);
     // ホストが閉じたまま、ひとりきりだった部屋に人が来たときも、ホストを移す（Discord の部屋だけ）
-    this.handOverHostIfAway();
+    const droppedKeys = this.handOverHostIfAway();
     // 部屋がいっぱいで観戦していた人が、待機中に開き直したら、空きがあれば入れる
     if (this.inLobby()) this.promoteWatchers();
     this.broadcastState();
     await this.updateConnections();
+    for (const key of droppedKeys) await this.deletePhotoObject(key);
   }
 
   /**

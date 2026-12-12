@@ -13,6 +13,7 @@ import {
   type RoomId,
   type RoomState,
 } from "@repo/shared";
+import { commentsOnPhoto, postingPlayerIds } from "./game";
 
 /** SQLite に保存している参加者。トークンを含むので、このままクライアントに送らない */
 export type PlayerRow = {
@@ -92,7 +93,7 @@ export type RoomData = {
  * - 撮った理由と投稿者は、reveal でひっくり返すまで、投稿した本人以外に送らない
  * - コメントは、reveal で開かれるまで、書いた本人以外に送らない
  * - 「！」は、数と、自分がつけたかだけを送る。誰がつけたかは送らない
- * - 自分の写真は、自分の commenting には出さない
+ * - 自分の写真は、自分の commenting には出さない（アイデアハックでは、ホストの写真 1 枚に、ホストもコメントするので出す）
  * - ホストが書いたお題は、lobby ではホストにだけ送る（ほかの人には posting で初めて見せる）
  * viewerId が参加者でなければ、観戦している人（Discord でゲームの途中に開いた人）として作る。
  * 観戦している人には、reveal と result の写真だけを送る
@@ -158,6 +159,10 @@ export function roomStateFor(viewerId: PlayerId, room: RoomData): RoomState {
 function isDone(room: RoomData, playerId: PlayerId): boolean {
   switch (room.phase) {
     case "posting":
+      // 写真を出さない人（アイデアハックのホスト以外）は、はじめから終えたことにする
+      if (!postingPlayerIds(room.mode, room.players).includes(playerId)) {
+        return true;
+      }
       return (
         room.posts.some((p) => p.authorId === playerId) &&
         !room.postingEditingIds.has(playerId)
@@ -256,8 +261,9 @@ function photosFor(viewerId: PlayerId, room: RoomData): Photo[] {
       // ほかの人の写真は、commenting まで送らない
       return [];
     case "commenting":
+      // ふつうは自分の写真を除く。アイデアハックでは、撮った人（ホスト）も自分の写真にコメントする
       return room.posts
-        .filter((p) => p.authorId !== viewerId)
+        .filter((p) => commentsOnPhoto(room.mode, p.authorId, viewerId))
         .map((p) => hiddenPhoto(viewerId, p));
     case "reveal": {
       const cursor = room.reveal;
