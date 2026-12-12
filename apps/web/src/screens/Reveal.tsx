@@ -32,11 +32,11 @@ type Props = {
 
 /** ホストのボタンの文。押すと、サーバーが全員の画面をそろえて 1 つ進める */
 function actionLabel(cursor: RevealCursor, lastPhoto: boolean): string {
-  if (!cursor.reasonRevealed) return "本人のコメントをひっくり返す";
+  if (!cursor.reasonRevealed) return "本人のコメントを発表する";
   if (cursor.openedComments < cursor.totalComments) {
     return cursor.openedComments === 0 ? "コメントを開く" : "次のコメント";
   }
-  return lastPhoto ? "結果を見る" : "次の写真へ";
+  return lastPhoto ? "ふりかえりへ" : "次の写真へ";
 }
 
 /**
