@@ -83,6 +83,10 @@
   cursor: not-allowed;
 }
 
+:root[data-high-contrast] .icon-button:disabled {
+  opacity: 0.65;
+}
+
 /* 「ルーム ID」の見出しは、下の大きな数字に合わせて真ん中に置く（ほかの枠の見出しは左寄せ） */
 .card-title.room-title {
   margin-bottom: 0;
@@ -91,17 +95,14 @@
 
 /* ルーム ID と、その右の「コピー」（ルーム ID）・「共有」（参加用の URL）のボタン。
    ルーム ID を枠の真ん中に置き、「コピー」はそのすぐ右、「共有」は枠の右端に置く（PC でもスマホでも同じ並び）。
-   3 列に分け、まん中の列にルーム ID、右の列の左端に「コピー」、右端に「共有」を重ねて置く。
-   右の列は、2 つのボタン（44px × 2）と間（6px）より狭くしない。幅の狭いスマホでは、そのぶんルーム ID が少し左に寄る */
+   表示・非表示の切り替えは、ルーム ID のすぐ左に置く。
+   3 列に分け、左の列の右端に切り替え、まん中の列にルーム ID、右の列の左端に「コピー」、右端に「共有」を重ねて置く。
+   左の列はボタン 1 つと間（44px + 6px）、右の列はボタン 2 つと間（44px × 2 + 6px）より狭くしない。
+   幅の狭いスマホでは、そのぶんルーム ID が少し左に寄る */
 .room-code-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(94px, 1fr);
+  grid-template-columns: minmax(50px, 1fr) auto minmax(94px, 1fr);
   align-items: center;
-}
-
-/* 左の列（空き） */
-.room-code-row::before {
-  content: "";
 }
 
 /* アイコンの下に文字を置く。枠は付けず、マウスを乗せたときだけ色を敷く（src/styles.css）。
@@ -130,6 +131,14 @@
   translate: 0 4px;
 }
 
+/* 表示・非表示の切り替えは、左の列の右端（ルーム ID のすぐ左） */
+.room-code-button:first-child {
+  grid-column: 1;
+  justify-self: end;
+  margin-left: 0;
+  margin-right: 6px;
+}
+
 /* 「共有」は、枠の右端。文字はボタンの端より 6px ほど内側にあるので、そのぶん右に出して、文字の右端を枠の余白の位置にそろえる */
 .room-code-button:last-child {
   justify-self: end;
@@ -139,6 +148,8 @@
 
 /* 人に見せても読めるくらい大きく出す。幅の狭いスマホでは、右のボタンが入るように小さくする */
 .room-code {
+  grid-row: 1;
+  grid-column: 2;
   font-size: clamp(28px, 10vw, 40px);
   white-space: nowrap;
   font-weight: 900;
@@ -149,6 +160,12 @@
   font-variant-numeric: tabular-nums;
   /* このフォントの数字は、行の真ん中より 0.065em 下に描かれるので、そのぶん上げて、行の真ん中にそろえる */
   translate: 0 -0.065em;
+}
+
+/* 隠しているとき。点は数字より幅が狭いので、字の間を広げて数字と同じ幅にする（切り替えても、左右のボタンが動かないように） */
+.room-code.masked {
+  letter-spacing: 0.2em;
+  padding-left: 0.2em;
 }
 
 .mode-switch {
@@ -391,19 +408,6 @@
 
 .lobby-discord .hint {
   margin: 0;
-}
-
-/* 設定の名前と、右端のトグルを 1 行に並べる */
-.setting-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.setting-label {
-  font-size: 14px;
-  font-weight: 700;
 }
 
 /* Bot（アプリ）がサーバーに入っているとき。終わったことなので青緑 */

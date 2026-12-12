@@ -1,0 +1,16 @@
+/* 「設定」のポップアップ */
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* 名前と説明。トグルに押されても縮むようにする */
+.settings-text {
+  flex: 1;
+  min-width: 0;
+}

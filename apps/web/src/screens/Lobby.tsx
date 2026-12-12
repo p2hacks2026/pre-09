@@ -10,14 +10,28 @@ import {
   ROOM_CAPACITY,
   type RoomState,
 } from "@repo/shared";
-import { ChevronLeft, ChevronRight, Copy, Link, Share } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Eye,
+  EyeOff,
+  Link,
+  Share,
+} from "lucide-react";
 import waitingArt from "../assets/avatar-waiting.webp";
 import { Avatar } from "../avatar/Avatar";
 import { hostFirst, PlayerBadges } from "../avatar/PlayerBadges";
 import { isOverLimit } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
 import { MODE_INFO, MODES, shiftMode } from "../modes";
-import { formatRoomId, isDiscordRoom, type Room, roomUrl } from "../room";
+import {
+  formatRoomId,
+  isDiscordRoom,
+  ROOM_ID_MASK,
+  type Room,
+  roomUrl,
+} from "../room";
 import "./Lobby.css";
 import { DiscordSettings } from "./lobby/DiscordSettings";
 import { HostMenuButton } from "./lobby/HostMenuButton";
@@ -31,6 +45,9 @@ type Props = {
   roomState: RoomState | null;
   /** いまサーバーとつながっているか */
   connected: boolean;
+  /** ルーム ID を隠しているか。隠していても、コピーと共有はできる */
+  roomIdHidden: boolean;
+  onChangeRoomIdHidden: (hidden: boolean) => void;
   /** 画面の下に、短いお知らせを出す（コピーしたときなど） */
   onNotify: (text: string) => void;
   onStart: () => void;
@@ -70,6 +87,8 @@ export function Lobby({
   room,
   roomState,
   connected,
+  roomIdHidden,
+  onChangeRoomIdHidden,
   onNotify,
   onStart,
   onRename,
@@ -192,7 +211,31 @@ export function Lobby({
               ルーム ID
             </h2>
             <div className="room-code-row">
-              <div className="room-code">{formatRoomId(room.roomId)}</div>
+              {/* 目のアイコンは、コメントの虫眼鏡の切り替え（CommentCard）と同じく、いまの状態を表す */}
+              <button
+                type="button"
+                className="room-code-button"
+                aria-label={
+                  roomIdHidden ? "ルーム ID を表示" : "ルーム ID を隠す"
+                }
+                title={roomIdHidden ? "ルーム ID を表示" : "ルーム ID を隠す"}
+                onClick={() => onChangeRoomIdHidden(!roomIdHidden)}
+              >
+                {roomIdHidden ? (
+                  <EyeOff size={20} aria-hidden="true" />
+                ) : (
+                  <Eye size={20} aria-hidden="true" />
+                )}
+                {roomIdHidden ? "非表示" : "表示"}
+              </button>
+              {roomIdHidden ? (
+                <div className="room-code masked">
+                  <span aria-hidden="true">{ROOM_ID_MASK}</span>
+                  <span className="visually-hidden">非表示</span>
+                </div>
+              ) : (
+                <div className="room-code">{formatRoomId(room.roomId)}</div>
+              )}
               <button
                 type="button"
                 className="room-code-button"

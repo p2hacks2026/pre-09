@@ -22,6 +22,7 @@ import { ExitButton } from "./layout/ExitButton";
 import { Header } from "./layout/Header";
 import { HeaderHelpButton } from "./layout/HelpMenu";
 import { MembersButton } from "./layout/MembersButton";
+import { SettingsButton } from "./layout/SettingsDialog";
 import { MODE_INFO } from "./modes";
 import { clearRoomPhotos } from "./photo/RoomPhoto";
 import { useOnline } from "./pwa";
@@ -50,6 +51,7 @@ import {
   saveLastName,
   saveSession,
 } from "./session";
+import { useSettings } from "./settings";
 import { type ConnectionEnd, useRoomConnection } from "./useRoomConnection";
 import "./App.css";
 
@@ -92,6 +94,15 @@ export function App() {
     setInvitedRoomId(null);
     leaveInvitePath();
   };
+  // ルーム ID を隠しているか（ヘッダーと待機画面）。部屋に入るたびに設定の値に戻し、待機画面のボタンで切り替える。
+  // 部屋にいるあいだに設定を変えたら、その部屋にもすぐ反映する（ゲーム中は、切り替えのボタンがないため）
+  const { privacyMode } = useSettings();
+  const [roomIdHidden, setRoomIdHidden] = useState(privacyMode);
+  const [lastPrivacyMode, setLastPrivacyMode] = useState(privacyMode);
+  if (lastPrivacyMode !== privacyMode) {
+    setLastPrivacyMode(privacyMode);
+    setRoomIdHidden(privacyMode);
+  }
   // 開発用の仮の部屋（DevPhaseSwitcher）で出すフェーズ。本物の部屋のフェーズは、サーバーから受け取る
   const [devPhase, setDevPhase] = useState<Phase>("lobby");
   const [notice, setNotice] = useState("");
@@ -190,6 +201,7 @@ export function App() {
     saved.clear();
     saveSession(r);
     setRoom(r);
+    setRoomIdHidden(privacyMode);
     setDevPhase("lobby");
     setNotice("");
   };
@@ -198,6 +210,7 @@ export function App() {
     endInvite();
     saved.clear();
     setRoom(r);
+    setRoomIdHidden(privacyMode);
     setDevPhase("lobby");
     setNotice("");
   };
@@ -235,29 +248,33 @@ export function App() {
         <Header
           room={room}
           phase={phase}
+          roomIdHidden={roomIdHidden}
           // 退出ボタンは、待機画面だけでなくゲームの途中でも出す（#149）。
           // Discord では出さない（抜けるときは Discord の操作で閉じる）。トップ画面がないので、待機画面の右上にヘルプを置く
           leading={
             IN_DISCORD ? undefined : <ExitButton phase={phase} onExit={exit} />
           }
-          // ゲーム中は、右上の「メンバー」から参加者の一覧を見られる（待機画面には一覧があるので出さない）
+          // ゲーム中は、右上の「メンバー」から参加者の一覧を見られる（待機画面には一覧があるので出さない）。
+          // 右端の歯車から、トップ画面と同じ「設定」を開ける。
+          // 開いているあいだにゲームが始まっても閉じないよう、どのフェーズでも同じ場所に置く
           trailing={
-            phase === "lobby" ? (
-              IN_DISCORD ? (
-                <HeaderHelpButton />
-              ) : undefined
-            ) : roomState ? (
-              <MembersButton
-                players={roomState.players}
-                myId={room.playerId}
-                watching={roomState.watching}
-                phase={phase}
-                onTransferHost={(playerId) =>
-                  send({ type: "transferHost", playerId })
-                }
-                onKick={(playerId) => send({ type: "kick", playerId })}
-              />
-            ) : undefined
+            <>
+              {phase === "lobby" ? (
+                IN_DISCORD && <HeaderHelpButton />
+              ) : roomState ? (
+                <MembersButton
+                  players={roomState.players}
+                  myId={room.playerId}
+                  watching={roomState.watching}
+                  phase={phase}
+                  onTransferHost={(playerId) =>
+                    send({ type: "transferHost", playerId })
+                  }
+                  onKick={(playerId) => send({ type: "kick", playerId })}
+                />
+              ) : null}
+              <SettingsButton />
+            </>
           }
         />
       )}
@@ -293,6 +310,8 @@ export function App() {
             connected={dev || connection.connected}
             send={send}
             phase={phase}
+            roomIdHidden={roomIdHidden}
+            onChangeRoomIdHidden={setRoomIdHidden}
             onReact={react}
             onNotify={notify}
             onAddDiscordBot={() => {
@@ -336,6 +355,7 @@ export function App() {
         (!invitedRoomId || invitedRoomId === saved.room.roomId) && (
           <ReconnectDialog
             roomId={saved.room.roomId}
+            roomIdHidden={privacyMode}
             onReconnect={() => saved.room && reconnect(saved.room)}
             onCancel={() => saved.room && cancelReconnect(saved.room)}
           />
@@ -369,6 +389,9 @@ type PhaseScreenProps = {
   connected: boolean;
   send: (message: ClientMessage) => void;
   phase: Phase;
+  /** ルーム ID を隠しているか */
+  roomIdHidden: boolean;
+  onChangeRoomIdHidden: (hidden: boolean) => void;
   onReact: (kind: ReactionKind) => void;
   /** 画面の下に、短いお知らせを出す */
   onNotify: (text: string) => void;
@@ -383,6 +406,8 @@ function PhaseScreen({
   connected,
   send,
   phase,
+  roomIdHidden,
+  onChangeRoomIdHidden,
   onReact,
   onNotify,
   onAddDiscordBot,
@@ -402,6 +427,8 @@ function PhaseScreen({
           room={room}
           roomState={roomState}
           connected={connected}
+          roomIdHidden={roomIdHidden}
+          onChangeRoomIdHidden={onChangeRoomIdHidden}
           onNotify={onNotify}
           onStart={() => send({ type: "start" })}
           onRename={(name) => {

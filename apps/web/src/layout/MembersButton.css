@@ -1,10 +1,5 @@
 /* ヘッダーの右上の「メンバー」のボタンと、参加者の一覧（スマホは下のシート、PC は吹き出し） */
 
-/* スマホではアイコンだけにする（文字は PC の幅だけ出す。下の @media） */
-.members-button-label {
-  display: none;
-}
-
 /* 一覧以外を暗くする。リアクション（z-index: 20）より上、切り抜き画面（40）より下 */
 .members-overlay {
   position: fixed;
@@ -126,10 +121,6 @@
 /* PC・横向きのタブレット（HelpMenu と同じ切り替え）: ボタンの下に、右端をそろえた吹き出し
    （しっぽが右上の角丸にかかるときは、吹き出しを少し右へ広げる。MembersButton.tsx） */
 @media (min-width: 720px) and (orientation: landscape) {
-  .members-button-label {
-    display: inline;
-  }
-
   .members-panel {
     left: auto;
     bottom: auto;

@@ -131,16 +131,12 @@ export function MembersButton({
         ref={buttonRef}
         type="button"
         className="exit-button members-button"
-        aria-label="メンバー"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={toggle}
       >
         <Users size={22} aria-hidden="true" />
-        {/* PC の幅だけ出す。スマホではアイコンだけ（aria-label で読む） */}
-        <span className="members-button-label" aria-hidden="true">
-          メンバー
-        </span>
+        <span>メンバー</span>
       </button>
       {/* 幕と一覧は閉じても消さずに置いておき、CSS でふわっと出し入れする（閉じるときもフェードアウトさせるため） */}
       {/* 暗くする幕。押すと閉じる（キーボードでは Esc キーで閉じる） */}

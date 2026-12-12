@@ -26,6 +26,11 @@
   opacity: 1;
 }
 
+/* 高コントラストモードでは、薄くしても誰のアイコンか分かるようにする */
+:root[data-high-contrast] .ready-player:not(.done) > .avatar {
+  opacity: 0.45;
+}
+
 /* 名前の吹き出し。--shift は、画面からはみ出さないように横へずらす量 */
 .ready-tip {
   position: absolute;

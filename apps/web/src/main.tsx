@@ -9,6 +9,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { setupPwa } from "./pwa";
+import { applySettings } from "./settings";
+
+// 保存していた設定（高コントラストモード）を、画面を出す前に反映する
+applySettings();
 
 // PWA: Service Worker の登録と、「アプリとして追加」の準備（開発サーバーと Discord の中では登録しない）
 setupPwa();

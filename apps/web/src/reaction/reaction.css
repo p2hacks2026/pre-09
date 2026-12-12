@@ -120,3 +120,7 @@
     }
   }
 }
+
+:root[data-high-contrast] .reaction-button:disabled {
+  opacity: 0.65;
+}
