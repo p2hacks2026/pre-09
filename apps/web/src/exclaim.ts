@@ -2,7 +2,7 @@ import type { CommentId, RevealedComment } from "@repo/shared";
 
 /**
  * 写真 1 枚のコメントのうち、「！」が一番多いもの。結果でオレンジの枠にする。
- * 同じ数で並んだら全部。「！」が 1 つもなければ空（「！」のないモードと、数を送らない reveal でも空）
+ * 同じ数で並んだら全部。「！」が 1 つもなければ空（「！」のないモードでも空）
  */
 export function mostExclaimed(
   comments: readonly Pick<RevealedComment, "id" | "exclamations">[],

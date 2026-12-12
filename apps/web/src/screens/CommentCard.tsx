@@ -28,7 +28,10 @@ type Props = {
   onExclaim?: (on: boolean) => void;
   /** サーバーとつながっていないあいだは、「！」のボタンを押せない */
   exclaimDisabled?: boolean;
-  /** 結果で出す、ついた「！」の数（0 も出す）。「！」のないモードとひっくり返しでは null で、出さない */
+  /**
+   * ついた「！」の数（全員ぶん。0 も出す）。「！」のないモードでは null で、出さない。
+   * 「！」のボタンがあればボタンの下に、なければ（自分のコメント・観戦・結果）しるしの下に出す
+   */
   exclamations?: number | null;
   /** 結果で、カードに敷くオレンジの濃さ（exclaim.ts の exclaimTint） */
   tint?: number;
@@ -56,7 +59,7 @@ export function CommentCard({
   const toggleLabel = magnifierVisible
     ? "写真の上の虫眼鏡を隠す"
     : "写真の上に虫眼鏡を出す";
-  const exclaimLabel = exclaimed ? "「！」を取り消す" : "「！」をつける";
+  const exclaimTitle = exclaimed ? "「！」を取り消す" : "「！」をつける";
   return (
     <div
       className={`comment${big ? " big appear" : ""}${tint > 0 ? " tinted" : ""}${mostExclaimed ? " most-exclaimed" : ""}`}
@@ -100,15 +103,16 @@ export function CommentCard({
         <button
           type="button"
           className={exclaimed ? "comment-exclaim on" : "comment-exclaim"}
-          aria-label={exclaimLabel}
-          title={exclaimLabel}
+          aria-label={`${exclaimTitle}（いま ${exclamations ?? 0} 個）`}
+          title={exclaimTitle}
           disabled={exclaimDisabled}
           onClick={() => onExclaim(!exclaimed)}
         >
-          ！
+          <span className="comment-exclaim-mark">！</span>
+          {exclamations}
         </button>
       )}
-      {exclamations !== null && (
+      {!onExclaim && exclamations !== null && (
         <span
           className={
             exclamations > 0
