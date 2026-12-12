@@ -544,10 +544,12 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   // result: ホストが「ルームに戻る」（lobby に戻る）か「もう一度」（同じ参加者・モードで posting から）を選ぶ。
   // どちらでも、前のゲームの写真・撮った理由・コメントは消す
   z.object({ type: z.literal("returnToLobby") }),
-  // 「ホストが決める」で「お題を変える」を選んだときは、新しいお題を付ける（#150）。
-  // 空かどうかは、いまのお題の出し方と合わせてサーバーが確かめる
+  // 次のゲームのお題の出し方を変えるときは promptStyle を付ける（なければ、いまの出し方で続ける。#150・#178）。
+  // 「ホストが決める」でお題を書いたときは prompt も付ける（promptStyle がなければ「ホストが決める」とみなす）。
+  // 空かどうかは、出し方と合わせてサーバーが確かめる
   z.object({
     type: z.literal("playAgain"),
+    promptStyle: PromptStyleSchema.optional(),
     prompt: CustomPromptSchema.optional(),
   }),
 ]);

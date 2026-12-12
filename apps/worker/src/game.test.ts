@@ -318,61 +318,110 @@ describe("playAgainPrompt", () => {
     customPrompt: "駅前の不便",
     prompt: "駅前の不便",
   } as const;
+  const noneRoom = { ...room, promptStyle: "none", prompt: null } as const;
+  const previous = MODE_PROMPTS.casual[0] ?? "";
+  const randomRoom = {
+    mode: "casual",
+    promptStyle: "random",
+    customPrompt: "",
+    prompt: previous,
+  } as const;
 
-  it("ホストが決めるで新しいお題がなければ、同じお題で続ける", () => {
-    expect(playAgainPrompt(room, undefined)).toEqual({
+  it("ホストが決めるで何も選ばなければ、同じお題で続ける", () => {
+    expect(playAgainPrompt(room, {})).toEqual({
       prompt: "駅前の不便",
       customPrompt: "駅前の不便",
+      promptStyle: "host",
     });
   });
 
-  it("新しいお題があれば、前後の空白を除いて次のお題にし、ホストが書いたお題も置き換える", () => {
-    expect(playAgainPrompt(room, "  雨の日の楽しみ ")).toEqual({
+  it("お題を書いたら、前後の空白を除いて次のお題にし、ホストが書いたお題も置き換える", () => {
+    expect(playAgainPrompt(room, { prompt: "  雨の日の楽しみ " })).toEqual({
       prompt: "雨の日の楽しみ",
       customPrompt: "雨の日の楽しみ",
+      promptStyle: "host",
     });
   });
 
-  it("新しいお題が空なら、始められない", () => {
-    expect(playAgainPrompt(room, "   ")).toEqual({
+  it("書いたお題が空なら、始められない", () => {
+    expect(playAgainPrompt(room, { prompt: "   " })).toEqual({
       error: "お題を入れてください",
     });
+    expect(
+      playAgainPrompt(noneRoom, { promptStyle: "host", prompt: "  " }),
+    ).toEqual({ error: "お題を入れてください" });
   });
 
-  it("ホストが決める以外では、お題を変えられない", () => {
+  it("ホストが決める以外の出し方では、お題を書けない", () => {
     expect(
-      playAgainPrompt({ ...room, promptStyle: "random" }, "雨の日の楽しみ"),
-    ).toHaveProperty("error");
-    expect(
-      playAgainPrompt({ ...room, promptStyle: "none" }, "雨の日の楽しみ"),
-    ).toHaveProperty("error");
-  });
-
-  it("ランダムなら、前と違うお題を選び直す", () => {
-    const previous = MODE_PROMPTS.casual[0] ?? "";
-    const result = playAgainPrompt(
-      {
-        mode: "casual",
+      playAgainPrompt(room, {
         promptStyle: "random",
-        customPrompt: "",
-        prompt: previous,
-      },
-      undefined,
-      () => 0,
-    );
-    expect(result).not.toHaveProperty("error");
+        prompt: "雨の日の楽しみ",
+      }),
+    ).toHaveProperty("error");
+    expect(
+      playAgainPrompt(room, { promptStyle: "none", prompt: "雨の日の楽しみ" }),
+    ).toHaveProperty("error");
+  });
+
+  it("なしで何も選ばなければ、お題なしで続ける", () => {
+    expect(playAgainPrompt(noneRoom, {})).toEqual({
+      prompt: null,
+      customPrompt: "駅前の不便",
+      promptStyle: "none",
+    });
+  });
+
+  it("なしからお題を書いたら、そのお題で始め、出し方をホストが決めるに変える", () => {
+    expect(
+      playAgainPrompt(noneRoom, {
+        promptStyle: "host",
+        prompt: " 雨の日の楽しみ",
+      }),
+    ).toEqual({
+      prompt: "雨の日の楽しみ",
+      customPrompt: "雨の日の楽しみ",
+      promptStyle: "host",
+    });
+  });
+
+  it("ランダムで何も選ばなければ、前と違うお題を選び直す", () => {
+    const result = playAgainPrompt(randomRoom, {}, () => 0);
+    expect(result).toMatchObject({ promptStyle: "random" });
     if ("prompt" in result) {
       expect(result.prompt).not.toBe(previous);
       expect(MODE_PROMPTS.casual).toContain(result.prompt);
     }
   });
 
-  it("なしなら、お題を出さない", () => {
+  it("ランダムからなしを選んだら、お題を出さない", () => {
+    expect(playAgainPrompt(randomRoom, { promptStyle: "none" })).toEqual({
+      prompt: null,
+      customPrompt: "",
+      promptStyle: "none",
+    });
+  });
+
+  it("ランダムからお題を書いたら、ホストが決めるに変える", () => {
     expect(
-      playAgainPrompt(
-        { mode: "casual", promptStyle: "none", customPrompt: "", prompt: null },
-        undefined,
-      ),
-    ).toEqual({ prompt: null, customPrompt: "" });
+      playAgainPrompt(randomRoom, {
+        promptStyle: "host",
+        prompt: "雨の日の楽しみ",
+      }),
+    ).toEqual({
+      prompt: "雨の日の楽しみ",
+      customPrompt: "雨の日の楽しみ",
+      promptStyle: "host",
+    });
+  });
+
+  it("なし・ホストが決めるからランダムを選んだら、モードの候補から選ぶ", () => {
+    for (const from of [noneRoom, room]) {
+      const result = playAgainPrompt(from, { promptStyle: "random" }, () => 0);
+      expect(result).toMatchObject({ promptStyle: "random" });
+      if ("prompt" in result) {
+        expect(MODE_PROMPTS.ideahack).toContain(result.prompt);
+      }
+    }
   });
 });

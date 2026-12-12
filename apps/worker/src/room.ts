@@ -35,6 +35,7 @@ import {
   hasTimeLimit,
   keepsLeaverContributions,
   nextRevealProgress,
+  type PlayAgainRequest,
   photosToComment,
   pickAvatar,
   pickDiscordAvatar,
@@ -963,7 +964,10 @@ export class Room extends DurableObject<Env> {
         await this.restart(ws, sender, "lobby");
         return;
       case "playAgain":
-        await this.restart(ws, sender, "posting", parsed.prompt);
+        await this.restart(ws, sender, "posting", {
+          promptStyle: parsed.promptStyle,
+          prompt: parsed.prompt,
+        });
         return;
     }
   }
@@ -1170,7 +1174,7 @@ export class Room extends DurableObject<Env> {
     ws: WebSocket,
     sender: PlayerRow,
     to: "lobby" | "posting",
-    requestedPrompt?: string,
+    requested: PlayAgainRequest = {},
   ) {
     const room = this.readRoom();
     if (room?.phase !== "result") {
@@ -1185,15 +1189,16 @@ export class Room extends DurableObject<Env> {
     // 「ルームに戻る」なら、始めるときに決めるので消す
     let nextPrompt: string | null = null;
     if (to === "posting") {
-      const decided = playAgainPrompt(room, requestedPrompt);
+      const decided = playAgainPrompt(room, requested);
       if ("error" in decided) {
         send(ws, { type: "error", error: decided.error });
         return;
       }
       nextPrompt = decided.prompt;
       this.ctx.storage.sql.exec(
-        "UPDATE room SET custom_prompt = ? WHERE id = 1",
+        "UPDATE room SET custom_prompt = ?, prompt_style = ? WHERE id = 1",
         decided.customPrompt,
+        decided.promptStyle,
       );
     }
     const keys = this.ctx.storage.sql

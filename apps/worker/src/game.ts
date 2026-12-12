@@ -206,33 +206,46 @@ type PromptSettings = {
   prompt: string | null;
 };
 
+/** 「もう一度」でホストが選んだ、次のゲームのお題の出し方とお題 */
+export type PlayAgainRequest = {
+  /** なければ、いまの出し方で続ける（prompt があれば「ホストが決める」） */
+  promptStyle?: PromptStyle;
+  /** 「ホストが決める」で書いたお題 */
+  prompt?: string;
+};
+
 /**
- * 「もう一度」のときの次のお題を決める（#150）。
- * requested がなければ、いまの出し方で決め直す（ホストが決めるなら同じお題、ランダムなら選び直す）。
- * requested があれば（「ホストが決める」で「お題を変える」を選んだとき）、それを次のお題にし、ホストが書いたお題も置き換える。
+ * 「もう一度」のときの次のお題と出し方を決める（#150・#178）。
+ * 出し方を選んでいなければ、いまの出し方で決め直す（ホストが決めるなら同じお題、ランダムなら選び直す、なしならお題なし）。
+ * 出し方を選んでいれば、その出し方に変える。お題を書いていれば、それを次のお題にし、ホストが書いたお題も置き換える。
  * 決められないときは error を返す。そのときは部屋を何も変えない。random はテストで差し替える
  */
 export function playAgainPrompt(
   room: PromptSettings,
-  requested: string | undefined,
+  requested: PlayAgainRequest,
   random = Math.random,
-): { prompt: string | null; customPrompt: string } | { error: string } {
-  if (requested !== undefined && room.promptStyle !== "host") {
+):
+  | { prompt: string | null; customPrompt: string; promptStyle: PromptStyle }
+  | { error: string } {
+  const promptStyle: PromptStyle =
+    requested.promptStyle ??
+    (requested.prompt !== undefined ? "host" : room.promptStyle);
+  if (requested.prompt !== undefined && promptStyle !== "host") {
     return {
-      error: "お題を変えられるのは「ホストが決める」のときだけです",
+      error: "お題を書けるのは「ホストが決める」のときだけです",
     };
   }
-  const customPrompt = requested?.trim() ?? room.customPrompt;
+  const customPrompt = requested.prompt?.trim() ?? room.customPrompt;
   const prompt = pickPrompt(
     room.mode,
-    room.promptStyle,
+    promptStyle,
     customPrompt,
     room.prompt,
     random,
   );
   // 「ホストが決める」で空なら始められない（「はじめる」と同じ）
-  if (room.promptStyle === "host" && prompt === null) {
+  if (promptStyle === "host" && prompt === null) {
     return { error: "お題を入れてください" };
   }
-  return { prompt, customPrompt };
+  return { prompt, customPrompt, promptStyle };
 }
