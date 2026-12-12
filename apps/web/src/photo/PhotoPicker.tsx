@@ -1,4 +1,4 @@
-import { Camera } from "lucide-react";
+import { Camera, Crop, ImageIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { PercentCrop } from "react-image-crop";
 import { CropDialog } from "./CropDialog";
@@ -165,20 +165,22 @@ export function PhotoPicker({ onChange }: Props) {
           <div className="photo-actions">
             <button
               type="button"
-              className="btn ghost small"
+              className="btn ghost small photo-action"
               onClick={openFilePicker}
               disabled={converting}
             >
+              <ImageIcon size={16} aria-hidden="true" />
               {converting ? "変換中…" : "選び直す"}
             </button>
             <button
               type="button"
-              className="btn ghost small"
+              className="btn ghost small photo-action"
               disabled={converting}
               onClick={() =>
                 setPending({ source: current.source, crop: current.crop })
               }
             >
+              <Crop size={16} aria-hidden="true" />
               切り抜き直す
             </button>
           </div>
