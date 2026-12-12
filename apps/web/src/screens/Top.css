@@ -6,17 +6,19 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  /* 下は、右下の「？」ボタンとボタンが重ならないように空ける */
-  padding: 16px 0 80px;
+  gap: 12px;
+  /* 上は、キャラクターが上に寄りすぎないように、画面の高さに余裕があれば空ける。
+     下は、右下の「？」ボタンとボタンが重ならないように空ける */
+  padding: clamp(16px, 100dvh - 660px, 48px) 0 80px;
 }
 
 /* キャラクター（画像は src/assets/character.webp。縦横比 約 7:10）。
-   スマホで 1 画面に収まるよう、画面の高さに合わせて小さくする */
+   スマホで 1 画面に収まるよう、画面の高さに合わせて小さくする
+   （460px は、ロゴ・ボタン・余白のぶん。縦の短い端末でも 30dvh より小さくしない） */
 .top-character {
   display: block;
   width: auto;
-  height: min(30dvh, 360px);
+  height: clamp(30dvh, 100dvh - 460px, min(36dvh, 420px));
 }
 
 /* ロゴとボタン */
