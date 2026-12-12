@@ -6,7 +6,7 @@ import {
   SquareArrowRightEnter,
   SquarePlus,
 } from "lucide-react";
-import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { ApiError, createRoom, joinRoom } from "../api";
 import character from "../assets/character.webp";
 import logo from "../assets/logo.webp";
@@ -243,24 +243,19 @@ function JoinPanel({
   const [error, setError] = useState("");
   const roomIdRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  // 書き換えたあとに置くカーソルの位置。React が中身を入れ替えると、カーソルが末尾に飛ぶため
-  const caretRef = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    const el = roomIdRef.current;
-    if (caretRef.current === null || !el || document.activeElement !== el)
-      return;
-    el.setSelectionRange(caretRef.current, caretRef.current);
-    caretRef.current = null;
-  });
-
-  /** 入力欄の中身を、数字だけにして入れる（途中に打った数字は上書きする） */
+  /**
+   * 入力欄の中身を、数字だけにして入れる（途中に打った数字は上書きする）。
+   * 中身とカーソルは、ここで入力欄に直接入れておく。React に入れ替えさせると、カーソルが末尾に飛ぶため
+   * （前と同じ数字で上書きしたときは、中身が変わらず描き直しも起きないので、あとから戻すこともできない）
+   */
   const applyRoomIdInput = (el: HTMLInputElement) => {
     const edited = editRoomIdInput(
       el.value,
       el.selectionStart ?? el.value.length,
       normalizeRoomIdInput(input).length,
     );
-    caretRef.current = edited.caret;
+    el.value = edited.value;
+    el.setSelectionRange(edited.caret, edited.caret);
     setInput(edited.value);
   };
 
