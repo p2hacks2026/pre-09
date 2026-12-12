@@ -11,8 +11,11 @@ import "./PrivacyPolicy.css";
 
 /** 運営者の表記 */
 export const OPERATOR = "ひらがなのかたまり";
-/** 問い合わせ先（公開リポジトリの Issue） */
-export const CONTACT_URL = "https://github.com/p2hacks2026/pre-09/issues";
+/** 問い合わせ先（Google フォーム）。フォームの質問を変えたら、「8. お問い合わせ」の、入れてもらう情報も直す */
+export const CONTACT_URL =
+  "https://docs.google.com/forms/d/e/1FAIpQLSdpS9P0JCfc1xgPpR9B82imfeMRem21ZTChlPsTadZDEQfhMg/viewform";
+/** Google のプライバシーポリシー */
+const GOOGLE_PRIVACY_URL = "https://policies.google.com/privacy";
 /** Cloudflare のプライバシーポリシー */
 const CLOUDFLARE_PRIVACY_URL = "https://www.cloudflare.com/privacypolicy/";
 /** Discord のプライバシーポリシー */
@@ -81,7 +84,8 @@ export function PrivacyPolicy() {
         <ul>
           <li>
             アカウントの登録はありません。メールアドレス・電話番号・本名などは聞きません（Discord
-            で遊ぶときも、メールアドレスは受け取りません）。
+            で遊ぶときも、メールアドレスは受け取りません）。ただし、お問い合わせのときは、フォームにメールアドレスとお名前を入れてもらいます（「8.
+            お問い合わせ」）。
           </li>
           <li>
             写真は、送る前にお使いの端末の中で縮め、撮影した場所などの情報（EXIF）を消してから送ります。
@@ -271,11 +275,20 @@ export function PrivacyPolicy() {
         <h3>8. お問い合わせ</h3>
         <p>
           情報の扱いについてのご質問や、自動で消えるのを待たずに消してほしいときは、
-          <ExternalLink href={CONTACT_URL}>GitHub の Issue</ExternalLink>
-          からご連絡ください（GitHub のアカウントが必要です）。Issue
-          は誰でも読めるので、名前や写真の内容など、個人を特定できることは書かないでください。消してほしいときは、ルーム
-          ID（Discord で遊んだときは、Discord
-          で遊んだこと）と遊んだ日時を書いてください。
+          <ExternalLink href={CONTACT_URL}>
+            お問い合わせフォーム（Google フォーム）
+          </ExternalLink>
+          からご連絡ください。消してほしいときは、ルーム ID（Discord
+          で遊んだときは、Discord で遊んだこと）と遊んだ日時を書いてください。
+        </p>
+        <p>
+          フォームでは、メールアドレス・お名前（ニックネームでもかまいません）・お問い合わせの種類と内容を入れてもらいます。これらは、お問い合わせに対応するためにだけ使います。フォームは
+          Google のサービスで、入れた情報は Google
+          のサーバーに保存されます。Google での情報の扱いは、
+          <ExternalLink href={GOOGLE_PRIVACY_URL}>
+            Google のプライバシーポリシー
+          </ExternalLink>
+          をご覧ください。
         </p>
       </section>
 
