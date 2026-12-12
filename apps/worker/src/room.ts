@@ -8,8 +8,10 @@ import {
   type CommentPoint,
   DEFAULT_MAGNIFIER_SIZE,
   DEFAULT_PROMPT_STYLE,
+  hasEnoughPlayers,
   type JoinResponse,
   MagnifierSizeSchema,
+  MIN_PLAYERS,
   type Mode,
   type Phase,
   type PlayerId,
@@ -605,10 +607,7 @@ export class Room extends DurableObject<Env> {
       return "ok";
     }
     // 退出していない参加者（切断中の人も数える）が 1 人だけになったら、1 人ではゲームを続けられないので終える
-    const remainingPlayers =
-      this.ctx.storage.sql
-        .exec<{ n: number }>("SELECT COUNT(*) AS n FROM players")
-        .toArray()[0]?.n ?? 0;
+    const remainingPlayers = this.playerCount();
     if (endsAfterLeave(room.phase, remainingPlayers)) {
       await this.cleanup(
         room,
@@ -1006,6 +1005,15 @@ export class Room extends DurableObject<Env> {
   // ---- ゲームの進行（CLAUDE.md の「フェーズの進め方」） ----
 
   /** lobby: ホストが「はじめる」を押した */
+  /** 退出していない参加者の数（切断中の人も数える。観戦している人は数えない） */
+  private playerCount(): number {
+    return (
+      this.ctx.storage.sql
+        .exec<{ n: number }>("SELECT COUNT(*) AS n FROM players")
+        .toArray()[0]?.n ?? 0
+    );
+  }
+
   private async start(ws: WebSocket, sender: PlayerRow) {
     const room = this.readRoom();
     if (room?.phase !== "lobby") {
@@ -1014,6 +1022,11 @@ export class Room extends DurableObject<Env> {
     }
     if (!sender.isHost) {
       send(ws, { type: "error", error: "ホストだけができます" });
+      return;
+    }
+    // 1 人では始められない（画面でも「はじめる」を押せなくしている）
+    if (!hasEnoughPlayers(this.playerCount())) {
+      send(ws, { type: "error", error: `${MIN_PLAYERS} 人以上で始められます` });
       return;
     }
     // 「ホストが決める」でお題が空なら始められない（画面でも「はじめる」を押せなくしている）
@@ -1214,6 +1227,11 @@ export class Room extends DurableObject<Env> {
     }
     if (!sender.isHost) {
       send(ws, { type: "error", error: "ホストだけができます" });
+      return;
+    }
+    // 「もう一度」は、ほかの人が抜けて人数が足りなければできない（画面でも押せなくしている）。「ルームに戻る」はできる
+    if (to === "posting" && !hasEnoughPlayers(this.playerCount())) {
+      send(ws, { type: "error", error: "人数が足りません" });
       return;
     }
     // 「もう一度」の次のお題は、何かを消す前に決める（決められなければ、部屋を何も変えずに終わる）。

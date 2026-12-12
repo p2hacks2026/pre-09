@@ -11,6 +11,8 @@ import {
   DISCORD_BOT_PERMISSIONS,
   DiscordRoomIdSchema,
   discordBotInstallUrl,
+  hasEnoughPlayers,
+  MIN_PLAYERS,
   MODE_PROMPTS,
   ModeSchema,
   PLAYER_NAME_MAX_LENGTH,
@@ -20,6 +22,7 @@ import {
   REACTION_LIMIT_PER_SECOND,
   REASON_MAX_LENGTH,
   ReasonTextSchema,
+  ROOM_CAPACITY,
   RoomIdSchema,
   showsPromptIntro,
 } from "./index";
@@ -300,5 +303,14 @@ describe("discordBotInstallUrl", () => {
 
   it("権限は、チャンネルを見る・メッセージを送信・埋め込みリンク・ファイルを添付", () => {
     expect(DISCORD_BOT_PERMISSIONS).toBe(1024 + 2048 + 16384 + 32768);
+  });
+});
+
+describe("hasEnoughPlayers", () => {
+  it("2 人から始められる", () => {
+    expect(hasEnoughPlayers(0)).toBe(false);
+    expect(hasEnoughPlayers(1)).toBe(false);
+    expect(hasEnoughPlayers(MIN_PLAYERS)).toBe(true);
+    expect(hasEnoughPlayers(ROOM_CAPACITY)).toBe(true);
   });
 });

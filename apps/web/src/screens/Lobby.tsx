@@ -1,5 +1,7 @@
 import {
   DEFAULT_PROMPT_STYLE,
+  hasEnoughPlayers,
+  MIN_PLAYERS,
   type Mode,
   type PlayerId,
   type PlayerName,
@@ -92,8 +94,10 @@ export function Lobby({
     onSetCustomPrompt,
   );
   // 「はじめる」を押せるかは、手元の文で決める（30 文字を超えた文はサーバーが受け付けず、古い文のまま始まってしまうため）
-  const promptProblem =
-    promptStyle !== "host"
+  // 押せない理由。人数（切断中の人も数える）が足りないときを先に出す
+  const startProblem = !hasEnoughPlayers(members.length)
+    ? `${MIN_PLAYERS} 人以上で始められます`
+    : promptStyle !== "host"
       ? null
       : isOverLimit(customPrompt.text.trim(), PROMPT_MAX_LENGTH)
         ? `お題を ${PROMPT_MAX_LENGTH} 文字までにしてください`
@@ -133,10 +137,10 @@ export function Lobby({
       actionsAlign="center"
       actions={
         isHost ? (
-          promptProblem ? (
+          startProblem ? (
             // 押せない理由を、ボタンの中に出す（ボタンの高さを変えないため）
             <button type="button" className="btn start-button" disabled>
-              {promptProblem}
+              {startProblem}
             </button>
           ) : (
             <button

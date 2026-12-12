@@ -35,6 +35,16 @@ export type RoomResponse = z.infer<typeof RoomResponseSchema>;
 export const ROOM_CAPACITY = 6;
 
 /**
+ * ゲームを始められる人数の下限（ホストを含む）。1 人ではコメントする写真がなく、ゲームにならないため。
+ * 切断中の人も数える。観戦している人（Discord）は数えない
+ */
+export const MIN_PLAYERS = 2;
+
+/** 参加者の数で、ゲームを始められるか（「はじめる」と「もう一度」） */
+export const hasEnoughPlayers = (playerCount: number): boolean =>
+  playerCount >= MIN_PLAYERS;
+
+/**
  * アバターのイラストの数（apps/web/src/assets/avatars の 01〜06）。
  * 同じ部屋で重ならないよう、参加したときにサーバーが空いているものを選ぶので、定員と同じ数にしておく
  */
