@@ -1,6 +1,6 @@
 import type { RoomId } from "@repo/shared";
 import { useEffect, useRef, useState } from "react";
-import { roomExists } from "../api";
+import { canReconnect } from "../api";
 import { IN_DISCORD } from "../discord";
 import { INITIAL_LEGAL_DOC } from "../legalLinks";
 import { formatRoomId, type Room } from "../room";
@@ -10,8 +10,8 @@ import "../layout/Modal.css";
 /**
  * 開き直したときに、前に入っていた部屋（ブラウザに保存していた参加者の情報）。
  * 自動では戻らず、トップ画面で ReconnectDialog を出して、戻るか聞く。
- * 部屋がもうなければ（後片付けのあとなど）、聞かずに保存していた情報を消す。
- * 部屋があるか確かめているあいだと、聞く部屋がないときは room が null
+ * もう戻れなければ（部屋の後片付けのあとや、接続が切れたままで退出したことになったあとなど）、聞かずに保存していた情報を消す。
+ * 戻れるか確かめているあいだと、聞く部屋がないときは room が null
  */
 export function useSavedRoom(): { room: Room | null; clear: () => void } {
   // Discord では保存しない（開くたびに、Discord のユーザーで同じ参加者に戻る）。
@@ -25,12 +25,12 @@ export function useSavedRoom(): { room: Room | null; clear: () => void } {
   useEffect(() => {
     if (!saved || checked) return;
     let cancelled = false;
-    // 確かめられなかったとき（インターネットにつながっていないなど）は、部屋があるものとして聞く
-    void roomExists(saved.roomId)
+    // 確かめられなかったとき（インターネットにつながっていないなど）は、戻れるものとして聞く
+    void canReconnect(saved)
       .catch(() => true)
-      .then((exists) => {
+      .then((ok) => {
         if (cancelled) return;
-        if (exists) {
+        if (ok) {
           setChecked(true);
         } else {
           // ゲームのあとで、退出せずに閉じるのがふつうなので、お知らせは出さない

@@ -28,8 +28,11 @@ export type ConnectionHandlers = {
 /** サーバーから届くお知らせの種類 */
 export type RoomNotice = Extract<ServerMessage, { type: "notice" }>["notice"];
 
-/** つなぎ直すまでの待ち時間の上限 */
-const MAX_RETRY_DELAY_MS = 10_000;
+/**
+ * つなぎ直すまでの待ち時間の上限。待機とふりかえりでは、切れてから 15 秒で退出したことになるので
+ * （apps/worker の DISCONNECT_LEAVE_DELAY_MS）、その前に何度かつなぎ直せる長さにする
+ */
+const MAX_RETRY_DELAY_MS = 3_000;
 
 function parseServerMessage(data: unknown): ServerMessage | null {
   if (typeof data !== "string") return null;

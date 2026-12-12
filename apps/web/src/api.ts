@@ -143,6 +143,19 @@ export async function postResultImages(
   }
 }
 
+/**
+ * 前に入っていた部屋に戻れるか確かめる。部屋がなくなっていたり、待機・ふりかえりで接続が切れたままになって
+ * 退出したことになっていたりしたら false
+ */
+export async function canReconnect(room: Room): Promise<boolean> {
+  const res = await request(`/api/rooms/${room.roomId}/players/me`, {
+    headers: { Authorization: `Bearer ${room.token}` },
+  });
+  if (res.status === 404 || res.status === 401) return false;
+  if (!res.ok) throw new ApiError(NETWORK_ERROR);
+  return true;
+}
+
 /** ルーム ID の部屋があるか確かめる */
 export async function roomExists(roomId: RoomId): Promise<boolean> {
   const res = await request(`/api/rooms/${roomId}`);
