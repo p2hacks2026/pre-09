@@ -220,7 +220,7 @@ function PostingForm({
         />
         <p className="hint with-icon">
           <Lock size={14} aria-hidden="true" />
-          書いたことは、結果発表まであなた以外には見えません
+          書いたことは、共有まであなた以外には見えません
         </p>
         {/* Discord の部屋で、ホストが「チャットに写真とコメントを残す」をオンにしていて、Bot がサーバーにいるとき */}
         {roomState?.discord?.canPost &&

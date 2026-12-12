@@ -33,7 +33,7 @@ type Props = {
 
 /** ホストのボタンの文。押すと、サーバーが全員の画面をそろえて 1 つ進める */
 function actionLabel(cursor: RevealCursor): string {
-  if (!cursor.reasonRevealed) return "本人のコメントを発表する";
+  if (!cursor.reasonRevealed) return "本人のコメントをシェアする";
   if (cursor.openedComments < cursor.totalComments) {
     return cursor.openedComments === 0 ? "コメントを開く" : "次のコメントへ";
   }
