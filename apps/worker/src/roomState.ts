@@ -72,6 +72,8 @@ export type RoomData = {
   /** 撮った理由まで投稿し終えた投稿（写真だけの投稿は入れない）。並び順は見せる順 */
   posts: PostRow[];
   comments: CommentRow[];
+  /** posting で、投稿し終えたあとに「選び直す」を押し、投稿し直している参加者（終えていないことにする） */
+  postingEditingIds: ReadonlySet<PlayerId>;
   /** commenting で、最後の写真で「次へ」を押した参加者 */
   commentingDoneIds: ReadonlySet<PlayerId>;
   /** reveal（いまの写真）と result（「もう一度」）で、「準備OK」を押した参加者 */
@@ -156,7 +158,10 @@ export function roomStateFor(viewerId: PlayerId, room: RoomData): RoomState {
 function isDone(room: RoomData, playerId: PlayerId): boolean {
   switch (room.phase) {
     case "posting":
-      return room.posts.some((p) => p.authorId === playerId);
+      return (
+        room.posts.some((p) => p.authorId === playerId) &&
+        !room.postingEditingIds.has(playerId)
+      );
     case "commenting":
       return room.commentingDoneIds.has(playerId);
     case "reveal":

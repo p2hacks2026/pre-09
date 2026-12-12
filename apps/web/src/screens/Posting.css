@@ -12,6 +12,23 @@
   margin-right: 0.5em;
 }
 
+/* 待ち画面の「写真とコメントを選び直す」。写真の下の左に、中身の幅で置く。
+   見た目は、投稿画面の「選び直す」「切り抜き直す」（photo/photo.css の .photo-action）と同じ */
+.posting-repost {
+  align-self: flex-start;
+}
+
+/* 読み込み直したあとで選び直すときの、いま投稿している写真と案内 */
+.posting-current {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.posting-current .hint {
+  margin: 0;
+}
+
 /* 写真が送れなかったとき */
 .upload-error {
   display: flex;

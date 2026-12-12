@@ -34,13 +34,15 @@ function pasteShortcut(): string | null {
 type Props = {
   /** 写真を処理し終えたとき。original は選んだ元のファイル */
   onChange: (photo: ProcessedPhoto, original: File) => void;
+  /** 画面に出ていない（隠している）。貼り付けた画像を受け付けない */
+  inactive?: boolean;
 };
 
 /**
  * 写真を 1 枚選び、切り抜いて、縮小しながら EXIF を消す。処理した写真をプレビューする。
  * サーバーへのアップロードはしない（別の Issue）。
  */
-export function PhotoPicker({ onChange }: Props) {
+export function PhotoPicker({ onChange, inactive = false }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [current, setCurrent] = useState<Current | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -124,7 +126,7 @@ export function PhotoPicker({ onChange }: Props) {
     // 画像があっても入力欄では取らない
     if (isEditableTarget(e.target)) return;
     // 切り抜き画面が出ている間と、処理・変換の途中は受け付けない（ファイル選択のボタンと合わせる）
-    if (pending || busy || converting) return;
+    if (inactive || pending || busy || converting) return;
     const file = imageFileFromClipboard(e.clipboardData);
     if (!file) return;
     e.preventDefault();
