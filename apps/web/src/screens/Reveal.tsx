@@ -10,6 +10,7 @@ import {
 } from "@repo/shared";
 import { CircleUserRound, Lock } from "lucide-react";
 import { useState } from "react";
+import iMark from "../assets/comment-marks/i.webp";
 import { Avatar } from "../avatar/Avatar";
 import { Screen } from "../layout/Screen";
 import { Magnifier } from "../photo/Magnifier";
@@ -277,6 +278,7 @@ function RevealBody({
                   <div className="reveal-comment-body">
                     <CommentCard
                       big={current}
+                      bikkuri
                       {...playerOf(c.authorId)}
                       text={c.text}
                       pointed={c.point !== null}
@@ -331,7 +333,7 @@ type ReasonCardProps = {
  * 撮った理由（本人のコメント）のカード。ほかの人のコメントと同じく、左にアバターを置く（大きさは Reveal.css の .reason-avatar）。
  * ひっくり返す前は、撮った人を隠したまま、人の形のアイコンと「本人のコメントは…？」を出す。
  * 文は、アイコンを除いた残りの幅の真ん中に置く（枠の幅の真ん中ではない）。
- * ひっくり返すと、ゆっくり回って裏の撮った人のアバター・名前・理由が出る
+ * ひっくり返すと、ゆっくり回って裏の撮った人のアバター・「i」の絵・名前・理由が出る
  */
 function ReasonCard({ revealed, reason, author, avatar }: ReasonCardProps) {
   return (
@@ -354,6 +356,14 @@ function ReasonCard({ revealed, reason, author, avatar }: ReasonCardProps) {
                 url={avatar?.avatarUrl}
                 size={48}
                 className="reason-avatar"
+              />
+              <img
+                src={iMark}
+                alt=""
+                width={52}
+                height={144}
+                className="reason-mark"
+                draggable={false}
               />
               <div className="flip-body">
                 <div className="flip-label">{author}のコメント</div>

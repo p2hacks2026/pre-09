@@ -1,5 +1,6 @@
 import { Eye, EyeOff, Search } from "lucide-react";
 import type { CSSProperties } from "react";
+import bikkuriMark from "../assets/comment-marks/bikkuri.webp";
 import { Avatar } from "../avatar/Avatar";
 import "./CommentCard.css";
 
@@ -15,6 +16,8 @@ type Props = {
   pointed?: boolean;
   /** ひっくり返しで、いま開いたコメントを大きく出すとき */
   big?: boolean;
+  /** ひっくり返しで、アバターの右に「！」の絵を置く（飾り。カジュアルの「！」のボタンや数とは別のもの） */
+  bikkuri?: boolean;
   /** 写真の上に、このコメントの虫眼鏡を出しているか */
   magnifierVisible?: boolean;
   /**
@@ -47,6 +50,7 @@ export function CommentCard({
   text,
   pointed,
   big,
+  bikkuri,
   magnifierVisible = true,
   onToggleMagnifier,
   exclaimed = false,
@@ -68,6 +72,16 @@ export function CommentCard({
       }
     >
       <Avatar index={avatar} url={avatarUrl} />
+      {bikkuri && (
+        <img
+          src={bikkuriMark}
+          alt=""
+          width={61}
+          height={144}
+          className="comment-mark"
+          draggable={false}
+        />
+      )}
       <div className="comment-body">
         <div className="comment-who">
           {name}

@@ -152,6 +152,13 @@
   color: var(--muted);
 }
 
+/* アバターの右の「i」の絵。高さをアバターとそろえる */
+.reason-mark {
+  flex: none;
+  width: auto;
+  height: 48px;
+}
+
 /* ひっくり返す前の文。アイコンを除いた残りの幅の真ん中に置く */
 .flip-question {
   flex: 1;
