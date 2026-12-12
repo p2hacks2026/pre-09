@@ -7,9 +7,8 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  /* 上は、キャラクターが上に寄りすぎないように、画面の高さに余裕があれば空ける。
-     下は、右下の「？」ボタンとボタンが重ならないように空ける */
-  padding: clamp(16px, 100dvh - 660px, 48px) 0 80px;
+  /* 下は、右下の「？」ボタンとボタンが重ならず、ボタンが下に寄りすぎないように、画面の高さに合わせて空ける */
+  padding: 16px 0 max(80px, 14dvh);
 }
 
 /* キャラクター（画像は src/assets/character.webp。縦横比 約 7:10）。
@@ -20,7 +19,7 @@
   flex: 1 1 0px;
   width: auto;
   min-height: 100px;
-  max-height: min(36dvh, 420px);
+  max-height: min(32dvh, 400px);
 }
 
 /* ロゴとボタン */
@@ -28,13 +27,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 28px;
+  gap: 20px;
   width: 100%;
 }
 
 /* ロゴ（画像は src/assets/logo.webp。縦横比 5:2） */
 .brand-title {
-  width: min(100%, 400px);
+  width: min(84%, 400px);
   margin: 0;
   line-height: 0;
 }
