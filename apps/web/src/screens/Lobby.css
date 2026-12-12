@@ -172,16 +172,68 @@
   display: grid;
   grid-template-columns: 44px 1fr 44px;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
+}
+
+/* 中身の高さ（ヘッダーと下のボタンを除いた高さ）を、cqh で使えるようにする */
+.screen-body:has(> .lobby) {
+  container-type: size;
+}
+
+/* モードの絵。3 枚を同じ場所に重ね、いまのモードだけを見せる（大きさが同じなので、切り替えても枠は動かない）。
+   高さは、中身の高さに合わせて変える。スマホでは絵を大きく見せたいので、メンバーの 1 行目までが見えればよいことにし、
+   2 行目から下はスクロールで見てもらう（--mode-image-rest は、そこまでの、絵のほかの部分の高さ）。
+   上限は、左右の矢印のあいだの幅（100cqw - 126px）に絵が収まる高さ */
+.mode-images {
+  --mode-image-rest: 470px;
+  display: grid;
+  width: 100%;
+  height: clamp(
+    112px,
+    calc(100cqh - var(--mode-image-rest)),
+    min((100cqw - 126px) * 0.7, 260px)
+  );
+}
+
+/* Discord の部屋では、モードの上の Discord 設定がルーム ID の枠より高いぶん、小さくする */
+.lobby.discord-room .mode-images {
+  --mode-image-rest: 570px;
+}
+
+.mode-image {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  visibility: hidden;
+}
+
+.mode-image.current {
+  visibility: visible;
+}
+
+@media (min-width: 900px) and (orientation: landscape) {
+  /* モードの枠を、左の列の下のほうまで広げ、そのぶん絵を大きくする（右の枠の高さには合わせない）。
+     引いている高さは、モードの枠の、絵のほかの部分（見出し・説明・お題など） */
+  .mode-images {
+    height: clamp(104px, 100cqh - 272px, 431px);
+  }
+
+  /* Discord の部屋では、モードの上に Discord 設定があるぶんも引く */
+  .lobby.discord-room .mode-images {
+    height: clamp(64px, 100cqh - 480px, 431px);
+  }
 }
 
 .mode-name {
   text-align: center;
   font-size: 18px;
   font-weight: 900;
+  line-height: 1.3;
 }
 
-/* モードの名前と、その下の点 */
+/* モードの絵と、その下の名前と点 */
 .mode-current {
   display: flex;
   flex-direction: column;

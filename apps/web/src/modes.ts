@@ -1,4 +1,7 @@
 import { type Mode, ModeSchema, type PromptStyle } from "@repo/shared";
+import casualImage from "./assets/modes/casual.webp";
+import icebreakImage from "./assets/modes/icebreak.webp";
+import ideahackImage from "./assets/modes/ideahack.webp";
 
 /** モードの並び（待機画面で左右の矢印を押したときの順） */
 export const MODES = ModeSchema.options;
@@ -6,6 +9,8 @@ export const MODES = ModeSchema.options;
 type ModeInfo = {
   /** 待機画面で出すモードの名前。仮 */
   label: string;
+  /** 待機画面で、名前の上に出す絵。3 枚とも 800 × 581px（まわりは透明） */
+  image: string;
   /** 待機画面で出すモードの説明 */
   description: string;
   /** コメント画面の問いかけの文。撮影のお題の候補は、サーバーも使うので packages/shared の MODE_PROMPTS にある */
@@ -16,18 +21,21 @@ type ModeInfo = {
 export const MODE_INFO: Record<Mode, ModeInfo> = {
   casual: {
     label: "カジュアル",
+    image: casualImage,
     description:
       "みんなでわいわい、写真に新しい視点や面白いところを見つけよう！",
     commentQuestion: "この写真の、どこが気になった？",
   },
   icebreak: {
     label: "アイスブレイク",
+    image: icebreakImage,
     description: "グループワークの前にお互いを知ろう",
     // 投稿者は reveal まで隠すので、撮った人を想像してもらう
     commentQuestion: "この写真から、撮った人はどんな人だと思う？",
   },
   ideahack: {
     label: "アイデアハック",
+    image: ideahackImage,
     description: "新しい視点、アイデアを得る",
     commentQuestion: "この写真から、どんなアイデアが浮かぶ？",
   },
