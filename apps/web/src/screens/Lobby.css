@@ -359,23 +359,6 @@
   }
 }
 
-/* 参加者の行の右端に置くボタン（名前の変更・ホストの「…」）。名前のすぐ右ではなく、枠の右端に寄せる */
-.member-action {
-  flex: none;
-  margin-left: auto;
-  /* アイコンはボタンの端から 8px 内側にあるので、そのぶん右に出して、アイコンの右端を枠の余白の位置（左のアバターと同じ）にそろえる */
-  margin-right: -8px;
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-
 /* Discord 設定。待機画面の、モードの上に置く */
 .lobby-discord {
   display: grid;

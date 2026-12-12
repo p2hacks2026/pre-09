@@ -583,6 +583,25 @@ export class Room extends DurableObject<Env> {
     const player = this.findPlayerByToken(token);
     const room = this.readRoom();
     if (!player || !room) return "invalid";
+    await this.removeFromRoom(
+      player,
+      room,
+      CloseCode.InvalidSession,
+      "退出しました",
+    );
+    return "ok";
+  }
+
+  /**
+   * 参加者を部屋から外し、そのあとの後始末をする。「退出」と、ゲームの途中のホストの「部屋からキック」で使う
+   * （どちらも、抜けた人の写真・コメントの扱いと、そのあとの進め方は同じ）。code・reason は、外した人の接続を閉じるときに送る
+   */
+  private async removeFromRoom(
+    player: PlayerRow,
+    room: RoomInfo,
+    code: number,
+    reason: string,
+  ): Promise<void> {
     // ここから SQLite を書き換え終えるまでは await を挟まない（そのあいだに、ほかの処理が動かないように）
     let photoKeys: string[] = [];
     if (keepsLeaverContributions(room.phase)) {
@@ -596,7 +615,7 @@ export class Room extends DurableObject<Env> {
     } else {
       photoKeys = this.deleteContributions(player.id);
     }
-    this.deletePlayer(player, CloseCode.InvalidSession, "退出しました");
+    this.deletePlayer(player, code, reason);
     // ゲームの途中の退出で、つながっている参加者がいなくなったら、すぐに部屋を片付ける（R2 の写真も全部消す）。
     // 切断中の人が残っていても片付ける（戻ってきても、部屋がないので、トップ画面に戻る）
     const connectedPlayers = this.connectedSockets().filter(
@@ -604,7 +623,7 @@ export class Room extends DurableObject<Env> {
     ).length;
     if (closesAfterLeave(room.phase, connectedPlayers)) {
       await this.cleanup(room);
-      return "ok";
+      return;
     }
     // 退出していない参加者（切断中の人も数える）が 1 人だけになったら、1 人ではゲームを続けられないので終える
     const remainingPlayers = this.playerCount();
@@ -614,7 +633,7 @@ export class Room extends DurableObject<Env> {
         CloseCode.GameOver,
         "ほかの人がみんな退出しました",
       );
-      return "ok";
+      return;
     }
     if (room.phase === "posting") {
       if (this.allPostingDone()) this.enterCommenting(room);
@@ -626,7 +645,6 @@ export class Room extends DurableObject<Env> {
     await this.commit();
     await this.updateConnections();
     for (const key of photoKeys) await this.deletePhotoObject(key);
-    return "ok";
   }
 
   /**
@@ -952,10 +970,13 @@ export class Room extends DurableObject<Env> {
       return;
     }
     switch (parsed.type) {
-      // 名前の変更・ホストの譲渡・キック・モードとお題の切り替えは、待機画面でだけできる
+      // キックは、ゲームの途中でもできる
+      case "kick":
+        await this.kick(ws, sender, parsed.playerId);
+        return;
+      // 名前の変更・ホストの譲渡・モードとお題の切り替えは、待機画面でだけできる
       case "rename":
       case "transferHost":
-      case "kick":
       case "setMode":
       case "setPromptStyle":
       case "setCustomPrompt":
@@ -1579,7 +1600,6 @@ export class Room extends DurableObject<Env> {
         type:
           | "rename"
           | "transferHost"
-          | "kick"
           | "setMode"
           | "setPromptStyle"
           | "setCustomPrompt"
@@ -1671,14 +1691,28 @@ export class Room extends DurableObject<Env> {
         this.broadcastState();
         return;
       }
-      case "kick": {
-        const target = this.hostActionTarget(ws, sender, parsed.playerId);
-        if (!target) return;
-        this.deletePlayer(target, CloseCode.Kicked, "部屋から外されました");
-        await this.updateConnections();
-        return;
-      }
     }
+  }
+
+  /**
+   * ホストの「部屋からキック」。待機中だけでなく、ゲームの途中でもできる。
+   * ゲームの途中では「退出」と同じく、外した人の写真・コメントを消すか残すかを決め、残った人で進める（removeFromRoom）
+   */
+  private async kick(ws: WebSocket, sender: PlayerRow, targetId: PlayerId) {
+    const target = this.hostActionTarget(ws, sender, targetId);
+    const room = this.readRoom();
+    if (!target || !room) return;
+    if (room.phase === "lobby") {
+      this.deletePlayer(target, CloseCode.Kicked, "部屋から外されました");
+      await this.updateConnections();
+      return;
+    }
+    await this.removeFromRoom(
+      target,
+      room,
+      CloseCode.Kicked,
+      "部屋から外されました",
+    );
   }
 
   /**

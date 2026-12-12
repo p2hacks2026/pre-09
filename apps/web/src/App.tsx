@@ -240,6 +240,8 @@ export function App() {
                 players={roomState.players}
                 myId={room.playerId}
                 watching={roomState.watching}
+                phase={phase}
+                onKick={(playerId) => send({ type: "kick", playerId })}
               />
             ) : undefined
           }

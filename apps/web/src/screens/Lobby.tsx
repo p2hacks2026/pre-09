@@ -293,6 +293,8 @@ export function Lobby({
                         discordRoom={discordRoom}
                         onTransferHost={onTransferHost}
                         onKick={onKick}
+                        phase="lobby"
+                        playerCount={members.length}
                       />
                     )
                   )}
