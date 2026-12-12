@@ -3,6 +3,7 @@ import {
   type ClientMessage,
   type Phase,
   type ReactionKind,
+  type RoomId,
   type RoomState,
 } from "@repo/shared";
 import { Unplug, WifiOff } from "lucide-react";
@@ -16,6 +17,7 @@ import {
   useDiscordEntry,
   useDiscordPresence,
 } from "./discord";
+import { INITIAL_INVITED_ROOM_ID, leaveInvitePath } from "./inviteLink";
 import { ExitButton } from "./layout/ExitButton";
 import { Header } from "./layout/Header";
 import { HeaderHelpButton } from "./layout/HelpMenu";
@@ -36,7 +38,7 @@ import { Result } from "./screens/Result";
 import { Reveal } from "./screens/Reveal";
 import { Top } from "./screens/Top";
 import { Watching } from "./screens/Watching";
-import { clearSession, saveSession } from "./session";
+import { clearSession, loadCurrentSession, saveSession } from "./session";
 import { type ConnectionEnd, useRoomConnection } from "./useRoomConnection";
 import "./App.css";
 
@@ -60,7 +62,7 @@ const DISCORD_END_NOTICES: Record<ConnectionEnd, string> = {
  */
 const DISCORD_AUTO_REJOIN_MS = 10_000;
 
-/** サーバーが操作を受け付けなかったときのお知らせを、出しておく時間 */
+/** 画面の下のお知らせ（サーバーが操作を受け付けなかったとき、コピーしたときなど）を、出しておく時間 */
 const TOAST_MS = 4000;
 
 export function App() {
@@ -68,10 +70,19 @@ export function App() {
   // 開き直したとき（再読み込みも）は、前に入っていた部屋に自動では戻らない。
   // トップ画面で「再接続しますか？」と聞き、「再接続」を押したときだけ戻る
   const saved = useSavedRoom();
+  // ルームの URL（/room/482915）で開いたときの、参加するルーム ID。部屋に入るか、参加のポップアップを閉じたら null
+  const [invitedRoomId, setInvitedRoomId] = useState<RoomId | null>(
+    IN_DISCORD ? null : INITIAL_INVITED_ROOM_ID,
+  );
+  const endInvite = () => {
+    setInvitedRoomId(null);
+    leaveInvitePath();
+  };
   // 開発用の仮の部屋（DevPhaseSwitcher）で出すフェーズ。本物の部屋のフェーズは、サーバーから受け取る
   const [devPhase, setDevPhase] = useState<Phase>("lobby");
   const [notice, setNotice] = useState("");
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const notify = (text: string) => setToast({ id: Date.now(), text });
   const floating = useFloatingReactions();
 
   /** keepSession: 保存した参加者の情報を消さない（別のタブが同じ参加者でつないだときは、そのタブが使っているため） */
@@ -116,7 +127,7 @@ export function App() {
       else backToTop(END_NOTICES[reason], reason === "replaced");
     },
     onReaction: floating.add,
-    onError: (text) => setToast({ id: Date.now(), text }),
+    onError: notify,
   });
   const roomState = dev ? { ...DEV_STATE, phase: devPhase } : connection.state;
   // Discord のプロフィールに、進み具合と人数を出す（Rich Presence）
@@ -150,6 +161,12 @@ export function App() {
   };
 
   const enter = (r: Room) => {
+    // ルームの URL から別の部屋に入ったら、前に入っていた部屋からは抜ける（「再接続しますか？」と聞いていないため）
+    const previous = invitedRoomId ? loadCurrentSession() : null;
+    if (previous && previous.playerId !== r.playerId) {
+      void leaveRoom(previous).catch(() => {});
+    }
+    endInvite();
     // 前に入っていた部屋の分は、saveSession が消す
     saved.clear();
     saveSession(r);
@@ -159,6 +176,7 @@ export function App() {
   };
   // 「再接続しますか？」の「再接続」。保存していた参加者の情報で、前の部屋につなぎ直す
   const reconnect = (r: Room) => {
+    endInvite();
     saved.clear();
     setRoom(r);
     setDevPhase("lobby");
@@ -247,6 +265,7 @@ export function App() {
             send={send}
             phase={phase}
             onReact={react}
+            onNotify={notify}
             onAddDiscordBot={() => {
               if (discord.session) void openBotInstall(discord.session);
             }}
@@ -257,7 +276,12 @@ export function App() {
             onRetry={() => void discord.enter()}
           />
         ) : (
-          <Top onEnter={enter} notice={notice} />
+          <Top
+            onEnter={enter}
+            notice={notice}
+            invitedRoomId={invitedRoomId}
+            onInviteClose={endInvite}
+          />
         )}
       </main>
       {!consented && (
@@ -268,13 +292,16 @@ export function App() {
           }}
         />
       )}
-      {!room && saved.room && (
-        <ReconnectDialog
-          roomId={saved.room.roomId}
-          onReconnect={() => saved.room && reconnect(saved.room)}
-          onCancel={() => saved.room && cancelReconnect(saved.room)}
-        />
-      )}
+      {/* ルームの URL で別の部屋に来たときは、参加のポップアップを先に出し、閉じたら聞く */}
+      {!room &&
+        saved.room &&
+        (!invitedRoomId || invitedRoomId === saved.room.roomId) && (
+          <ReconnectDialog
+            roomId={saved.room.roomId}
+            onReconnect={() => saved.room && reconnect(saved.room)}
+            onCancel={() => saved.room && cancelReconnect(saved.room)}
+          />
+        )}
       {promptIntro.intro && (
         <PromptIntro
           key={promptIntro.intro.step}
@@ -301,6 +328,8 @@ type PhaseScreenProps = {
   send: (message: ClientMessage) => void;
   phase: Phase;
   onReact: (kind: ReactionKind) => void;
+  /** 画面の下に、短いお知らせを出す */
+  onNotify: (text: string) => void;
   /** Discord の部屋で、Bot（このアプリ）をサーバーに追加する Discord の画面を開く */
   onAddDiscordBot: () => void;
 };
@@ -313,6 +342,7 @@ function PhaseScreen({
   send,
   phase,
   onReact,
+  onNotify,
   onAddDiscordBot,
 }: PhaseScreenProps) {
   const mode = roomState?.mode ?? "casual";
@@ -330,6 +360,7 @@ function PhaseScreen({
           room={room}
           roomState={roomState}
           connected={connected}
+          onNotify={onNotify}
           onStart={() => send({ type: "start" })}
           onRename={(name) => send({ type: "rename", name })}
           onTransferHost={(playerId) =>
