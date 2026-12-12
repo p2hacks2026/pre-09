@@ -45,8 +45,8 @@ export const MAGNIFIER_SCALES: Record<MagnifierSize, number> = {
 export const CHARACTER_MAGNIFIER = {
   width: 72,
   aspect: 1680 / 1202,
-  anchorX: 0.645,
-  anchorY: 0.83,
+  anchorX: 0.62,
+  anchorY: 0.92,
 } as const;
 
 /**

@@ -34,11 +34,11 @@
 
 /* アバターが虫眼鏡を持っている絵（src/assets/avatars_magnifier/01〜06.webp。6 枚とも同じ形）。
    元の絵（2048px）の透明なまわりを切り落とした 1680×1202 の範囲で、
-   柄の先（羽に隠れた柄の下のほう。絵の幅の 64.5%、高さの 83%）を、置いた場所に合わせる */
+   柄の先（羽に隠れた柄の下のほう。絵の幅の 62%、高さの 92%）を、置いた場所に合わせる */
 .magnifier.magnifier-character {
   width: calc(72 * var(--magnifier-px) * var(--magnifier-scale));
   aspect-ratio: 1680 / 1202;
-  transform: translate(-64.5%, -83%);
+  transform: translate(-62%, -92%);
 }
 
 .magnifier-icon {
