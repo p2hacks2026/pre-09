@@ -74,8 +74,12 @@ export type RoomData = {
   comments: CommentRow[];
   /** commenting で、最後の写真で「次へ」を押した参加者 */
   commentingDoneIds: ReadonlySet<PlayerId>;
+  /** reveal（いまの写真）と result（「もう一度」）で、「準備OK」を押した参加者 */
+  readyIds: ReadonlySet<PlayerId>;
   /** reveal のときだけ入れる */
   reveal: RevealProgress | null;
+  /** result で、ホストが「もう一度」を選び、みんなの「準備OK」を待っているか */
+  awaitingNextGame: boolean;
   /** Discord の部屋の設定。Web 版の部屋では null */
   discord: RoomState["discord"];
 };
@@ -145,6 +149,7 @@ export function roomStateFor(viewerId: PlayerId, room: RoomData): RoomState {
             ).length,
           }
         : null,
+    awaitingNextGame: room.phase === "result" && room.awaitingNextGame,
   };
 }
 
@@ -154,6 +159,9 @@ function isDone(room: RoomData, playerId: PlayerId): boolean {
       return room.posts.some((p) => p.authorId === playerId);
     case "commenting":
       return room.commentingDoneIds.has(playerId);
+    case "reveal":
+    case "result":
+      return room.readyIds.has(playerId);
     default:
       return false;
   }
@@ -180,7 +188,8 @@ export function sortByExclamations(
 
 /**
  * playerId の人が、このコメントに「！」をつけたり取り消したりできるか。
- * カジュアルの reveal で、もう開かれた、ほかの人のコメントだけ
+ * カジュアルの reveal で、全部のコメントを開き終えた（「みんなのコメントへ」を押した）写真の、ほかの人のコメントだけ。
+ * 押すのと同時に次の写真に進んでも捨てないよう、前の写真のコメントにもつけられる
  */
 export function canExclaim(
   playerId: PlayerId,
@@ -192,13 +201,10 @@ export function canExclaim(
   }
   const comment = room.comments.find((c) => c.id === commentId);
   if (!comment || comment.authorId === playerId) return false;
-  const { photoIndex, openedComments } = room.reveal;
+  const { photoIndex, awaitingReady } = room.reveal;
   const postIndex = room.posts.findIndex((p) => p.id === comment.postId);
-  if (postIndex < 0 || postIndex > photoIndex) return false;
-  return (
-    postIndex < photoIndex ||
-    commentsOf(room, comment.postId).indexOf(comment) < openedComments
-  );
+  if (postIndex < 0) return false;
+  return postIndex < photoIndex || (postIndex === photoIndex && awaitingReady);
 }
 
 /** 何も明かしていない写真。自分の写真なら、投稿者と撮った理由だけは入れる */

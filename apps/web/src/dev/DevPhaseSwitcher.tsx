@@ -44,6 +44,7 @@ export const DEV_STATE: RoomState = {
   photos: [],
   myComments: {},
   reveal: null,
+  awaitingNextGame: false,
 };
 
 export const isDevRoom = (room: Room | null) => room === DEV_ROOM;

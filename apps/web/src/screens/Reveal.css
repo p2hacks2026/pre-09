@@ -19,6 +19,26 @@
   min-width: 0;
 }
 
+/* コメントの件数と、「！」を押す案内。入りきらなければ、案内を次の行に送る */
+.reveal-comments-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+
+.reveal-exclaim-hint {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* 「みんなのコメントへ」を押したあとに出すものは、ふわっと出す */
+.reveal-exclaim-hint,
+.reveal-comments .comment-exclaim,
+.reveal-comments .comment-exclamations {
+  animation: fade-in 0.4s ease-out;
+}
+
 /* 自分がつけられないコメントの「！」のしるしも、ほかのコメントの「！」のボタン（CommentCard.css の .comment-exclaim）と
    同じ大きさ・同じ位置にする。コメントによって「！」の大きさが変わって見えないようにするため */
 .reveal-comments .comment-exclamations {
@@ -28,9 +48,12 @@
   padding: 2px 0;
 }
 
+/* 結果発表では「オレンジ = 自分がつけた」なので、ほかの人がつけた自分のコメントのしるしは、数が増えても灰のままにする */
 .reveal-comments .comment-exclamations-mark {
   width: 30px;
   height: 30px;
+  background: var(--disabled);
+  color: var(--muted);
   font-size: 16px;
 }
 
