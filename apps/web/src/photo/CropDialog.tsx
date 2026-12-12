@@ -117,7 +117,7 @@ export function CropDialog({
           onClick={onCancel}
           disabled={busy}
         >
-          やめる
+          もどる
         </button>
       </div>
       <div className="crop-stage">
