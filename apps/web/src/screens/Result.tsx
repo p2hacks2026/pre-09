@@ -61,16 +61,8 @@ export function Result({ room, roomState, connected, send }: Props) {
   // Discord の部屋では、ホストの画面で写真に虫眼鏡を重ねた画像を作り、VC のチャットに送る
   useResultChannelPost(room, roomState, isHost);
 
-  // 「ホストが決める」「なし」のときの「もう一度」のポップアップ（#150・#178）
+  // 「もう一度」のポップアップ。次のゲームのお題の出し方を選んでもらう（#150・#178）
   const [againOpen, setAgainOpen] = useState(false);
-  const againAsks =
-    roomState?.promptStyle === "host" || roomState?.promptStyle === "none";
-  const playAgain = () => {
-    // 「ホストが決める」なら同じお題で続けるかお題を変えるかを、「なし」ならお題なしで続けるかお題を決めるかを
-    // 選んでもらう。「ランダム」は、すぐ始める
-    if (againAsks) setAgainOpen(true);
-    else send({ type: "playAgain" });
-  };
 
   // 作っている画像と、作れなかった画像
   const [saving, setSaving] = useState<SaveTarget | null>(null);
@@ -129,8 +121,8 @@ export function Result({ room, roomState, connected, send }: Props) {
               type="button"
               className="btn"
               disabled={!connected}
-              aria-haspopup={againAsks ? "dialog" : undefined}
-              onClick={playAgain}
+              aria-haspopup="dialog"
+              onClick={() => setAgainOpen(true)}
             >
               もう一度
             </button>
@@ -251,15 +243,9 @@ export function Result({ room, roomState, connected, send }: Props) {
           open={againOpen}
           onClose={() => setAgainOpen(false)}
           prompt={roomState?.prompt ?? null}
-          noPrompt={roomState?.promptStyle === "none"}
+          promptStyle={roomState?.promptStyle ?? "none"}
           connected={connected}
-          onStart={(newPrompt) =>
-            send(
-              newPrompt === undefined
-                ? { type: "playAgain" }
-                : { type: "playAgain", prompt: newPrompt },
-            )
-          }
+          onStart={(choice) => send({ type: "playAgain", ...choice })}
         />
       )}
     </Screen>
