@@ -9,11 +9,11 @@ import { AVATAR_MAGNIFIER_ART, PLAIN_MAGNIFIER_ART } from "./magnifierArt";
 // （src/assets/avatars_magnifier/01〜06.webp。番号はアバター（src/assets/avatars）と同じ）を出す。
 // Discord のアイコンがある人は、イラストのアバターでは誰か分からないので、虫眼鏡だけの絵
 // （src/assets/magnifier.webp）を出し、柄の先にアイコンを小さく出す。
-// 柄の先が置いた場所（押したところ）に来るよう、Magnifier.css でずらしている。絵を描き直したら、そこの割合と、
+// レンズの真ん中が置いた場所に来るよう、Magnifier.css でずらしている（置くときに指でつかむのは柄の先）。絵を描き直したら、そこの割合と、
 // 画像に描くときの形（magnifierArt.ts）も直す
 
 type Props = {
-  /** 置いた場所（写真の幅・高さに対する割合）と大きさ */
+  /** 置いた場所（レンズの真ん中。写真の幅・高さに対する割合）と大きさ */
   point: CommentPoint;
   /** 書いた人のアバター。どのコメントの虫眼鏡か分かるように、そのアバターが虫眼鏡を持っている絵を出す */
   avatar?: number;

@@ -13,6 +13,7 @@ import { useState } from "react";
 import { isOverLimit, LimitedTextarea } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
 import { Magnifier } from "../photo/Magnifier";
+import { tipToLens } from "../photo/magnifierArt";
 import { RoomPhoto } from "../photo/RoomPhoto";
 import type { Room } from "../room";
 import { Countdown } from "./Countdown";
@@ -212,6 +213,8 @@ function CommentingForm({
             alt={`${i + 1} 枚目の写真`}
             className={part ? "fill picking" : "fill"}
             onPick={part ? (p) => update({ point: p }) : undefined}
+            // 指・カーソルは柄の先をつかみ、置く場所はレンズの真ん中にする（Discord のアイコンがある人は、虫眼鏡だけの絵）
+            pickOffset={tipToLens(!!me?.avatarUrl, size)}
             pickLabel="写真の気になったところに虫眼鏡を置く"
           >
             {part &&

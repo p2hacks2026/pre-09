@@ -39,19 +39,21 @@ export const MAGNIFIER_SCALES: Record<MagnifierSize, number> = {
 
 /**
  * アバターが虫眼鏡を持っている絵の形（Magnifier.css の .magnifier-character）。
- * width は基準の大きさのときの幅（px）。anchorX・anchorY は、置いた場所に合わせる柄の先
- * （羽に隠れた柄の下のほう。絵の幅・高さに対する割合）
+ * width は基準の大きさのときの幅（px）。anchorX・anchorY は、虫眼鏡を動かすときに指（カーソル）でつかむ柄の先
+ * （羽に隠れた柄の下のほう）。lensX・lensY は、置いた場所に合わせるレンズの真ん中。どれも絵の幅・高さに対する割合
  */
 export const CHARACTER_MAGNIFIER = {
   width: 72,
   aspect: 1680 / 1202,
   anchorX: 0.62,
   anchorY: 0.92,
+  lensX: 0.775,
+  lensY: 0.313,
 } as const;
 
 /**
  * 虫眼鏡だけの絵の形（Magnifier.css の .magnifier）。
- * 置いた場所に合わせるのは、柄の先（絵の幅の anchorX、高さのいちばん下）。
+ * 置いた場所に合わせるのは、レンズの真ん中（lensX・lensY）。指（カーソル）でつかむのは、柄の先（絵の幅の anchorX、高さのいちばん下）。
  * その左に、Discord のアイコン（avatarSize）を少し重ねて出す。
  * avatarDx・avatarDy は、柄の先からアイコンの左上までのずれ（基準の大きさのときの px）
  */
@@ -60,7 +62,27 @@ export const PLAIN_MAGNIFIER = {
   aspect: 1172 / 1779,
   anchorX: 0.177,
   anchorY: 1,
+  lensX: 0.5,
+  lensY: 0.323,
   avatarSize: 20,
   avatarDx: -18,
   avatarDy: -12,
 } as const;
+
+/**
+ * 柄の先から、レンズの真ん中までのずれ（基準の大きさのときの px。右・下が正）。
+ * 虫眼鏡を置くとき、指（カーソル）は柄の先をつかみ、置く場所はレンズの真ん中にするので、このぶんずらす。
+ * plain は、虫眼鏡だけの絵（Discord のアイコンがある人）か
+ */
+export function tipToLens(
+  plain: boolean,
+  size: MagnifierSize,
+): { x: number; y: number } {
+  const shape = plain ? PLAIN_MAGNIFIER : CHARACTER_MAGNIFIER;
+  const w = shape.width * MAGNIFIER_SCALES[size];
+  const h = w / shape.aspect;
+  return {
+    x: (shape.lensX - shape.anchorX) * w,
+    y: (shape.lensY - shape.anchorY) * h,
+  };
+}
