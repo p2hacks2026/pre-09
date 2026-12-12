@@ -22,6 +22,7 @@ import { type Context, Hono } from "hono";
 import {
   avatarUrlOf,
   buildResultMessage,
+  buildSummaryMessage,
   DiscordApiError,
   discordConfig,
   exchangeCode,
@@ -231,7 +232,8 @@ const DISCORD_UNAVAILABLE =
 
 // Discord の部屋で結果（result）に進んだときに、ホストの画面が作った画像（写真に虫眼鏡を重ねたもの）を受け取り、
 // コメントなどの文と一緒に、1 つのメッセージにまとめて VC のチャットに送る。
-// 本文は multipart で、名前を投稿 ID にした JPEG を写真の数だけ入れる。トークンは Authorization ヘッダーで送る。
+// 送り終わったら、全部の写真の視点カードを 1 枚に並べた「まとめ画像」を、次のメッセージで送る。
+// 本文は multipart で、名前を投稿 ID にした JPEG を写真の数だけと、まとめ画像（RESULT_SUMMARY_FIELD）を入れる。トークンは Authorization ヘッダーで送る。
 // 送ってよいか（ホストか・結果か・オンか・まだ送っていないか・写真がそろっているか）は部屋の Durable Object で確かめ、
 // 文の中身もそこで作る（画面から届いた文は使わない）
 app.post("/api/rooms/:roomId/result-images", async (c) => {
@@ -254,7 +256,7 @@ app.post("/api/rooms/:roomId/result-images", async (c) => {
   const images = form ? await readResultImages(form) : null;
   if (!images) return c.json(error("JPEG の画像を送ってください"), 400);
   const result = await roomObject(c.env, room.objectId).claimResultPost(token, [
-    ...images.keys(),
+    ...images.photos.keys(),
   ]);
   if (!result.ok) {
     switch (result.reason) {
@@ -273,10 +275,17 @@ app.post("/api/rooms/:roomId/result-images", async (c) => {
       result.channelId,
       message.payload,
       result.photos.map((photo, i) => ({
-        bytes: images.get(photo.postId) ?? new ArrayBuffer(0),
+        bytes: images.photos.get(photo.postId) ?? new ArrayBuffer(0),
         filename: message.filenames[i] ?? "",
       })),
     );
+    // まとめ画像は、写真ごとの Embed が届いてから送る（チャットで、Embed の下に並ぶように）
+    if (images.summary) {
+      const summary = buildSummaryMessage();
+      await postChannelMessage(config, result.channelId, summary.payload, [
+        { bytes: images.summary, filename: summary.filename },
+      ]);
+    }
   } catch (e) {
     // 送れなくても（Bot がサーバーにいない・権限がない など）、ゲームは止めずにログだけ残す
     console.error("VC のチャットに送れませんでした", e);

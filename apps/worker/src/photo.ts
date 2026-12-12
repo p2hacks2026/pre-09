@@ -4,6 +4,8 @@ import {
   type PlayerId,
   type PostId,
   PostIdSchema,
+  RESULT_SUMMARY_FIELD,
+  RESULT_SUMMARY_MAX_BYTES,
   ROOM_CAPACITY,
 } from "@repo/shared";
 import { roomPhotoPrefix } from "./cleanup";
@@ -52,30 +54,47 @@ export async function readBodyUpTo(
 
 /**
  * 結果の画像（写真に虫眼鏡を重ねたもの）をまとめて送るリクエストの、本文の大きさの上限。
- * 1 部屋の人数ぶんの写真と、multipart の区切りなどの分
+ * 1 部屋の人数ぶんの写真と、まとめ画像と、multipart の区切りなどの分
  */
 export const RESULT_IMAGES_MAX_BYTES =
-  PHOTO_MAX_BYTES * ROOM_CAPACITY + 64 * 1024;
+  PHOTO_MAX_BYTES * ROOM_CAPACITY + RESULT_SUMMARY_MAX_BYTES + 64 * 1024;
+
+/** 結果の画像 */
+export type ResultImages = {
+  /** 投稿 ID ごとの、写真に虫眼鏡を重ねた画像 */
+  photos: Map<PostId, ArrayBuffer>;
+  /** 全部の写真の視点カードを 1 枚に並べた、まとめ画像。画面で作れなかったときは null */
+  summary: ArrayBuffer | null;
+};
 
 /**
- * 結果の画像を読む。multipart の本文に、名前を投稿 ID にした JPEG のファイルを、写真の数だけ入れる。
+ * 結果の画像を読む。multipart の本文に、名前を投稿 ID にした JPEG のファイルを写真の数だけ入れ、
+ * まとめ画像があれば RESULT_SUMMARY_FIELD の名前で入れる。
  * どれか 1 つでも正しくなければ（ファイルでない・名前が投稿 ID でない・同じ名前が 2 つ・大きすぎる・JPEG でない）、
  * 全部を断って null を返す。ゲームに出た写真とちょうど同じかは、部屋の Durable Object で確かめる
  */
 export async function readResultImages(
   form: FormData,
-): Promise<Map<PostId, ArrayBuffer> | null> {
-  const images = new Map<PostId, ArrayBuffer>();
+): Promise<ResultImages | null> {
+  const photos = new Map<PostId, ArrayBuffer>();
+  let summary: ArrayBuffer | null = null;
   for (const [name, value] of form.entries()) {
-    const postId = PostIdSchema.safeParse(name);
-    if (!postId.success || images.has(postId.data)) return null;
-    if (typeof value === "string" || value.size > PHOTO_MAX_BYTES) return null;
+    const isSummary = name === RESULT_SUMMARY_FIELD;
+    const maxBytes = isSummary ? RESULT_SUMMARY_MAX_BYTES : PHOTO_MAX_BYTES;
+    if (typeof value === "string" || value.size > maxBytes) return null;
     const bytes = await value.arrayBuffer();
     if (!isJpeg(new Uint8Array(bytes))) return null;
-    images.set(postId.data, bytes);
+    if (isSummary) {
+      if (summary) return null;
+      summary = bytes;
+      continue;
+    }
+    const postId = PostIdSchema.safeParse(name);
+    if (!postId.success || photos.has(postId.data)) return null;
+    photos.set(postId.data, bytes);
   }
-  if (images.size === 0 || images.size > ROOM_CAPACITY) return null;
-  return images;
+  if (photos.size === 0 || photos.size > ROOM_CAPACITY) return null;
+  return { photos, summary };
 }
 
 /**
