@@ -353,101 +353,26 @@ describe("playAgainPrompt", () => {
     prompt: previous,
   } as const;
 
-  it("ホストが決めるで何も選ばなければ、同じお題で続ける", () => {
-    expect(playAgainPrompt(room, {})).toEqual({
-      prompt: "駅前の不便",
-      customPrompt: "駅前の不便",
-      promptStyle: "host",
-    });
+  it("ホストが決めるなら、同じお題で続ける", () => {
+    expect(playAgainPrompt(room)).toEqual({ prompt: "駅前の不便" });
   });
 
-  it("お題を書いたら、前後の空白を除いて次のお題にし、ホストが書いたお題も置き換える", () => {
-    expect(playAgainPrompt(room, { prompt: "  雨の日の楽しみ " })).toEqual({
-      prompt: "雨の日の楽しみ",
-      customPrompt: "雨の日の楽しみ",
-      promptStyle: "host",
-    });
-  });
-
-  it("書いたお題が空なら、始められない", () => {
-    expect(playAgainPrompt(room, { prompt: "   " })).toEqual({
+  it("ホストが決めるで、お題が空なら始められない", () => {
+    expect(playAgainPrompt({ ...room, customPrompt: "  " })).toEqual({
       error: "お題を入れてください",
     });
-    expect(
-      playAgainPrompt(noneRoom, { promptStyle: "host", prompt: "  " }),
-    ).toEqual({ error: "お題を入れてください" });
   });
 
-  it("ホストが決める以外の出し方では、お題を書けない", () => {
-    expect(
-      playAgainPrompt(room, {
-        promptStyle: "random",
-        prompt: "雨の日の楽しみ",
-      }),
-    ).toHaveProperty("error");
-    expect(
-      playAgainPrompt(room, { promptStyle: "none", prompt: "雨の日の楽しみ" }),
-    ).toHaveProperty("error");
+  it("なしなら、お題なしで続ける", () => {
+    expect(playAgainPrompt(noneRoom)).toEqual({ prompt: null });
   });
 
-  it("なしで何も選ばなければ、お題なしで続ける", () => {
-    expect(playAgainPrompt(noneRoom, {})).toEqual({
-      prompt: null,
-      customPrompt: "駅前の不便",
-      promptStyle: "none",
-    });
-  });
-
-  it("なしからお題を書いたら、そのお題で始め、出し方をホストが決めるに変える", () => {
-    expect(
-      playAgainPrompt(noneRoom, {
-        promptStyle: "host",
-        prompt: " 雨の日の楽しみ",
-      }),
-    ).toEqual({
-      prompt: "雨の日の楽しみ",
-      customPrompt: "雨の日の楽しみ",
-      promptStyle: "host",
-    });
-  });
-
-  it("ランダムで何も選ばなければ、前と違うお題を選び直す", () => {
-    const result = playAgainPrompt(randomRoom, {}, () => 0);
-    expect(result).toMatchObject({ promptStyle: "random" });
+  it("ランダムなら、前と違うお題を選び直す", () => {
+    const result = playAgainPrompt(randomRoom, () => 0);
+    expect(result).toHaveProperty("prompt");
     if ("prompt" in result) {
       expect(result.prompt).not.toBe(previous);
       expect(MODE_PROMPTS.casual).toContain(result.prompt);
-    }
-  });
-
-  it("ランダムからなしを選んだら、お題を出さない", () => {
-    expect(playAgainPrompt(randomRoom, { promptStyle: "none" })).toEqual({
-      prompt: null,
-      customPrompt: "",
-      promptStyle: "none",
-    });
-  });
-
-  it("ランダムからお題を書いたら、ホストが決めるに変える", () => {
-    expect(
-      playAgainPrompt(randomRoom, {
-        promptStyle: "host",
-        prompt: "雨の日の楽しみ",
-      }),
-    ).toEqual({
-      prompt: "雨の日の楽しみ",
-      customPrompt: "雨の日の楽しみ",
-      promptStyle: "host",
-    });
-  });
-
-  it("なし・ホストが決めるからランダムを選んだら、モードの候補から選ぶ", () => {
-    for (const from of [noneRoom, room]) {
-      const result = playAgainPrompt(from, { promptStyle: "random" }, () => 0);
-      expect(result).toMatchObject({ promptStyle: "random" });
-      if ("prompt" in result) {
-        expect(MODE_PROMPTS.ideahack).toContain(result.prompt);
-      }
     }
   });
 });

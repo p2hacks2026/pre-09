@@ -22,7 +22,6 @@ import { RoomPhoto } from "../photo/RoomPhoto";
 import { useHiddenMagnifiers } from "../photo/useHiddenMagnifiers";
 import type { Room } from "../room";
 import { CommentCard } from "./CommentCard";
-import { PlayAgainDialog } from "./PlayAgainDialog";
 import { ReadyActions } from "./ReadyActions";
 import "./Result.css";
 import { useResultChannelPost } from "./useResultChannelPost";
@@ -65,8 +64,6 @@ export function Result({ room, roomState, connected, send }: Props) {
   useResultChannelPost(room, roomState, isHost);
 
   const enoughPlayers = hasEnoughPlayers(roomState?.players.length ?? 0);
-  // 「もう一度」のポップアップ。次のゲームのお題の出し方を選んでもらう（#150・#178）
-  const [againOpen, setAgainOpen] = useState(false);
 
   // PC の横に並べたカード。いまどのカードを見ているかは、スクロールの位置から決める
   const trackRef = useRef<HTMLDivElement>(null);
@@ -202,8 +199,8 @@ export function Result({ room, roomState, connected, send }: Props) {
                 type="button"
                 className="btn"
                 disabled={!connected}
-                aria-haspopup="dialog"
-                onClick={() => setAgainOpen(true)}
+                // 同じモード・お題の出し方で続ける（ランダムならお題を選び直す）。変えるときは「ルームに戻る」
+                onClick={() => send({ type: "playAgain" })}
               >
                 もう一度
               </button>
@@ -381,20 +378,6 @@ export function Result({ room, roomState, connected, send }: Props) {
             />
           ))}
         </div>
-      )}
-      {isHost && (
-        <PlayAgainDialog
-          open={againOpen}
-          onClose={() => setAgainOpen(false)}
-          prompt={roomState?.prompt ?? null}
-          promptStyle={roomState?.promptStyle ?? "none"}
-          connected={connected}
-          onStart={(choice) => {
-            send({ type: "playAgain", ...choice });
-            // すぐには始まらず、みんなの「準備OK」を待つので、ポップアップは閉じる
-            setAgainOpen(false);
-          }}
-        />
       )}
     </Screen>
   );

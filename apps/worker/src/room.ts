@@ -40,7 +40,6 @@ import {
   keepsLeaverContributions,
   nextPhotoProgress,
   nextRevealProgress,
-  type PlayAgainRequest,
   photosToComment,
   pickAvatar,
   pickDiscordAvatar,
@@ -1065,10 +1064,7 @@ export class Room extends DurableObject<Env> {
         await this.returnToLobby(ws, sender);
         return;
       case "playAgain":
-        await this.playAgain(ws, sender, {
-          promptStyle: parsed.promptStyle,
-          prompt: parsed.prompt,
-        });
+        await this.playAgain(ws, sender);
         return;
     }
   }
@@ -1386,14 +1382,10 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * result: ホストの「もう一度」。次のゲームのお題を決めて、みんなの「準備OK」を待つ（ホストは押したことにする）。
-   * お題は始まるまで誰にも送らない。ホストが新しいお題を付けてきたら、そのお題で始める（#150）
+   * result: ホストの「もう一度」。同じモード・お題の出し方で次のお題を決めて、みんなの「準備OK」を待つ
+   * （ホストは押したことにする）。お題は始まるまで誰にも送らない
    */
-  private async playAgain(
-    ws: WebSocket,
-    sender: PlayerRow,
-    requested: PlayAgainRequest,
-  ) {
+  private async playAgain(ws: WebSocket, sender: PlayerRow) {
     const room = this.readResultForHost(ws, sender);
     // もう待っているときは、2 回押されたものとして何もしない
     if (!room || room.awaitingNextGame) return;
@@ -1403,17 +1395,14 @@ export class Room extends DurableObject<Env> {
       return;
     }
     // 決められなければ、部屋を何も変えずに終わる
-    const decided = playAgainPrompt(room, requested);
+    const decided = playAgainPrompt(room);
     if ("error" in decided) {
       send(ws, { type: "error", error: decided.error });
       return;
     }
     this.ctx.storage.sql.exec(
-      `UPDATE room SET step = step + 1, custom_prompt = ?, prompt_style = ?,
-         awaiting_next_game = 1, next_prompt = ?
+      `UPDATE room SET step = step + 1, awaiting_next_game = 1, next_prompt = ?
        WHERE id = 1`,
-      decided.customPrompt,
-      decided.promptStyle,
       decided.prompt,
     );
     this.markReady(sender.id);
