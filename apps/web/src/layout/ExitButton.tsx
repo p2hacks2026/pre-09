@@ -35,7 +35,7 @@ function confirmText(phase: Phase): { title: string; text: string } {
 }
 
 /**
- * 退出ボタン（アイコンと、その真下に「退出」）。押すと確認のポップアップを出す。
+ * 退出ボタン（アイコンだけ）。押すと確認のポップアップを出す。
  * 待機画面だけでなく、ゲームの途中でも出す（#149）。
  * ポップアップはブラウザ標準の confirm() ではなく、<dialog> を自分たちの見た目で出す
  */
@@ -50,10 +50,11 @@ export function ExitButton({ phase, onExit }: Props) {
       <button
         type="button"
         className="exit-button"
+        aria-label="退出"
+        title="退出"
         onClick={() => dialogRef.current?.showModal()}
       >
         <LogOut size={22} aria-hidden="true" />
-        <span>退出</span>
       </button>
       {/* Esc キー（<dialog> の標準の動き）や、外側（暗くしたところ）を押しても閉じる */}
       <dialog

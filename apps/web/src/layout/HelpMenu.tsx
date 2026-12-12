@@ -182,7 +182,7 @@ export function HelpMenu() {
 type HeaderHelpPanel = "menu" | "howTo" | "terms" | "privacy" | "license";
 
 /**
- * ヘッダーの右上に置くヘルプのボタン（アイコンと、その真下に「ヘルプ」。見た目は退出ボタンと同じ）。
+ * ヘッダーの右上に置くヘルプのボタン（アイコンだけ。見た目は退出ボタンと同じ）。
  * Discord ではトップ画面を出さないので、右下のメニューの代わりに、待機画面のヘッダーの右上に置く。
  * 押すとポップアップで「遊び方」「利用規約」「プライバシーポリシー」「ライセンス」を選び、大きなポップアップで中身を出す
  */
@@ -194,11 +194,12 @@ export function HeaderHelpButton() {
       <button
         type="button"
         className="exit-button"
+        aria-label="ヘルプ"
+        title="ヘルプ"
         aria-haspopup="dialog"
         onClick={() => setPanel("menu")}
       >
         <CircleQuestionMark size={22} aria-hidden="true" />
-        <span>ヘルプ</span>
       </button>
       <Modal open={panel === "menu"} onClose={close} title="ヘルプ">
         <div className="menu-actions">
