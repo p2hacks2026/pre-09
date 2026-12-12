@@ -3,6 +3,9 @@ import { type ReactNode, useRef, useState } from "react";
 import commentImage from "../assets/howto/comment.webp";
 import postImage from "../assets/howto/post.webp";
 import reactionImage from "../assets/howto/reaction.webp";
+import selectImage from "../assets/howto/select.webp";
+import logo from "../assets/logo.webp";
+import promptIntroImage from "../assets/prompt-intro.webp";
 import { IN_DISCORD } from "../discord";
 import { MODE_INFO, MODES, PROMPT_STYLE_LABEL } from "../modes";
 import "./HowToPlay.css";
@@ -15,7 +18,7 @@ import "./HowToPlay.css";
 const { none, random, host } = PROMPT_STYLE_LABEL;
 
 /**
- * 遊び方の手順の下に置くイラスト（チームで描いた絵）。説明の文と同じことを描いているので、読み上げない（alt は空）。
+ * 遊び方の本文の下に置くイラスト（チームで描いた絵・ロゴ）。説明の文と同じことを描いているので、読み上げない（alt は空）。
  * width・height は絵の大きさ（画面では CSS で縮める。読み込む前から場所を取っておくため）
  */
 function HowToImage({
@@ -54,11 +57,16 @@ function ButtonLabel({ children }: { children: ReactNode }) {
 }
 
 /** 「モードの説明」のページに出す、モードごとの説明（待機画面の説明より少しくわしく書く） */
-const MODE_HOWTO: Record<(typeof MODES)[number], string> = {
-  casual:
-    "友達などと気軽に遊べるモード。新しいミカタをくれたコメントに「！」を送ろう。",
+const MODE_HOWTO: Record<(typeof MODES)[number], ReactNode> = {
+  casual: (
+    <>
+      友達などと気軽に遊べるモード。
+      <br />
+      新しいミカタをくれたコメントに「！」を送ろう。
+    </>
+  ),
   icebreak: "はじめましての人どうしや、グループワークの前に向けたモード。",
-  // 制限時間がないのはアイデアハックだけ（CLAUDE.md の「フェーズの進め方」）
+  // 制限時間がないのはアイデアハックだけ（CLAUDE.md の「フェーズの進め方」）。文は仮
   ideahack: "自分では思いつかないアイデアに出会うモード。時間の制限はないよ。",
 };
 
@@ -67,9 +75,14 @@ const PAGES: Page[] = [
     name: "ミカタ！とは",
     title: "ミカタ！とは",
     content: (
-      <p>
-        同じ写真でも、見る人によって見方はちがう。ミカタ！は、みんなの見方を知って、自分の新たな「！」を見つける味方。
-      </p>
+      <>
+        <p>
+          同じ写真でも、見る人によって見方はちがう。
+          <br />
+          ミカタ！はみんなの見方を知り、自分の新たな「！」を見つける味方。
+        </p>
+        <HowToImage src={logo} width={800} height={320} />
+      </>
     ),
   },
   {
@@ -78,15 +91,18 @@ const PAGES: Page[] = [
     content: IN_DISCORD ? (
       // Discord では、同じ VC で開いた人が自動で同じ部屋に入るので、ルーム ID は使わない
       <p>
-        同じボイスチャンネルでアクティビティを開いた人は、みんな同じルームに入るよ。最初に開いた人がホストになり、モードの決定や進行ができるよ。
+        同じボイスチャンネルでアクティビティを開いた人は、みんな同じルームに入るよ。
+        <br />
+        最初に開いた人がホストになり、モードの決定や進行ができるよ。
       </p>
     ) : (
       <>
         <h4>ルームを作成</h4>
         <p>
           <ButtonLabel>ルームを作成</ButtonLabel>を押して、6 桁のルーム ID か
-          URL
-          をみんなに教えよう。ルームを作成した人がホストになり、モードの決定や進行ができるよ。
+          URL をみんなに教えよう。
+          <br />
+          ルームを作成した人がホストになり、モードの決定や進行ができるよ。
         </p>
         <h4>ルームに参加</h4>
         <p>
@@ -98,68 +114,79 @@ const PAGES: Page[] = [
     ),
   },
   {
-    name: "きほんのアソビカタ！ 1",
-    eyebrow: "きほんのアソビカタ！ 1",
+    name: "きほんのあそびカタ！ 1",
+    eyebrow: "きほんのあそびカタ！ 1",
     title: "お題",
     content: (
-      <p>
-        お題の出し方は、ホストが「{none}」「{random}」「{host}」から選ぶよ。
-      </p>
+      <>
+        <p>
+          お題の出し方は、ホストが「{none}」「{random}」「{host}」から選べる。
+        </p>
+        <HowToImage src={promptIntroImage} width={1200} height={1200} />
+      </>
     ),
   },
   {
-    name: "きほんのアソビカタ！ 2",
-    eyebrow: "きほんのアソビカタ！ 2",
+    name: "きほんのあそびカタ！ 2",
+    eyebrow: "きほんのあそびカタ！ 2",
     title: "写真を選ぶ",
     content: (
       <>
         <p>
           写真を 1
-          枚選んで、写真について思いついたことを、なんでもコメントしてみよう。
+          枚選んで、写真について思いついたことをなんでもコメントしてみよう
         </p>
-        <HowToImage src={postImage} width={480} height={505} />
+        <HowToImage src={selectImage} width={480} height={476} />
       </>
     ),
   },
   {
-    name: "きほんのアソビカタ！ 3",
-    eyebrow: "きほんのアソビカタ！ 3",
+    name: "きほんのあそびカタ！ 3",
+    eyebrow: "きほんのあそびカタ！ 3",
     title: "コメントする",
     content: (
       <>
         <p>
           ほかのだれかの写真を 1
-          枚ずつ見て、思いついたことを、なんでもコメントしてみよう。気になったところを押して虫眼鏡をかざすと、そこについてコメントすることもできるよ。
+          枚ずつ見て、思いついたことを、なんでもコメントしてみよう。
+          <br />
+          気になったところを押して虫眼鏡をかざすことで、そこについてコメントすることもできるよ
         </p>
         <HowToImage src={commentImage} width={480} height={391} />
       </>
     ),
   },
   {
-    name: "きほんのアソビカタ！ 4",
-    eyebrow: "きほんのアソビカタ！ 4",
+    name: "きほんのあそびカタ！ 4",
+    eyebrow: "きほんのあそびカタ！ 4",
     title: "結果発表",
     content: (
       <>
         <p>
-          みんなのコメントを 1
-          つずつ見よう。どう思ったか話し合ってみたり、気持ちをリアクションで表現してみてね。
+          みんなのコメントを 1 つずつ見よう。
+          <br />
+          どう思ったか話し合ってみたり、気持ちをリアクションで表現してみてね。
         </p>
         <HowToImage src={reactionImage} width={480} height={474} />
       </>
     ),
   },
   {
-    name: "きほんのアソビカタ！ 5",
-    eyebrow: "きほんのアソビカタ！ 5",
+    name: "きほんのあそびカタ！ 5",
+    eyebrow: "きほんのあそびカタ！ 5",
     title: "ふりかえり",
     content: (
-      <p>
-        みんなのミカタをふりかえろう。ふりかえりが終わったら、ホストが
-        <ButtonLabel>もう一度</ButtonLabel>か
-        <ButtonLabel>ルームに戻る</ButtonLabel>
-        を選べるよ。
-      </p>
+      <>
+        <p>
+          みんなのミカタをふりかえろう。
+          <br />
+          ふりかえりが終わったら、ホストが
+          <ButtonLabel>もう一度</ButtonLabel>か
+          <ButtonLabel>ルームに戻る</ButtonLabel>
+          が選べるよ
+        </p>
+        <HowToImage src={postImage} width={480} height={505} />
+      </>
     ),
   },
   {
@@ -169,6 +196,15 @@ const PAGES: Page[] = [
       <ul className="howto-modes">
         {MODES.map((m) => (
           <li key={m}>
+            {/* 待機画面と同じモードの絵。名前の文字で分かるので読み上げない */}
+            <img
+              className="howto-mode-image"
+              src={MODE_INFO[m].image}
+              alt=""
+              width={800}
+              height={581}
+              loading="lazy"
+            />
             <strong>{MODE_INFO[m].label}</strong>
             <p>{MODE_HOWTO[m]}</p>
           </li>

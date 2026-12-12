@@ -79,12 +79,25 @@
   line-height: 1.6;
 }
 
+/* モードの説明。モードごとに、絵・名前・説明を縦に並べる */
 .howto-modes {
-  padding-left: 1.4em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
 }
 
 .howto-modes li + li {
-  margin-top: 8px;
+  margin-top: 16px;
+}
+
+/* 待機画面と同じモードの絵（800 × 581px。まわりは透明） */
+.howto-mode-image {
+  display: block;
+  width: 100%;
+  max-width: 200px;
+  height: auto;
+  margin: 0 auto;
 }
 
 .howto-modes li p {
