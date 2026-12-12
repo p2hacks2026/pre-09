@@ -74,7 +74,7 @@ const MODE_HOWTO: Record<(typeof MODES)[number], ReactNode> = {
     <>
       ホストが選んだ 1 枚の写真に、みんなでアイデアを出し合うモード。
       <br />
-      時間の制限はないよ。
+      時間の制限はないよ
     </>
   ),
 };
