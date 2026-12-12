@@ -72,6 +72,11 @@
   gap: 8px;
 }
 
+/* 「選び直す」「切り抜き直す」。文字の左にアイコンを置く */
+.photo-action {
+  gap: 4px;
+}
+
 .photo-error {
   margin: 0;
   color: var(--error);
