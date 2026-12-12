@@ -15,6 +15,7 @@ import {
   MIN_PLAYERS,
   MODE_PROMPTS,
   ModeSchema,
+  PHASE_INTRO_MS,
   PLAYER_NAME_MAX_LENGTH,
   PlayerNameSchema,
   PROMPT_INTRO_MS,
@@ -249,7 +250,7 @@ describe("お題の演出", () => {
   });
 
   it("全体の時間は、各段階の合計", () => {
-    expect(PROMPT_INTRO_MS).toBe(5700);
+    expect(PROMPT_INTRO_MS).toBe(5200);
   });
 });
 
@@ -302,5 +303,11 @@ describe("hasEnoughPlayers", () => {
     expect(hasEnoughPlayers(1)).toBe(false);
     expect(hasEnoughPlayers(MIN_PLAYERS)).toBe(true);
     expect(hasEnoughPlayers(ROOM_CAPACITY)).toBe(true);
+  });
+});
+
+describe("PHASE_INTRO_TIMELINE", () => {
+  it("コメント・共有に進んだときの演出は、全体で 3 秒", () => {
+    expect(PHASE_INTRO_MS).toBe(3000);
   });
 });

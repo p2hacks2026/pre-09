@@ -157,13 +157,36 @@ export const PROMPT_INTRO_TIMELINE = {
   /** お題を出す */
   promptIn: 300,
   /** お題が出きってから、消し始めるまで */
-  hold: 3000,
+  hold: 2500,
   /** イラストを消し、投稿画面を出す（同時に終わる） */
   fadeOut: 500,
 } as const;
 
 /** お題の演出の全体の時間（ミリ秒） */
 export const PROMPT_INTRO_MS = Object.values(PROMPT_INTRO_TIMELINE).reduce(
+  (sum, ms) => sum + ms,
+  0,
+);
+
+/**
+ * コメント（commenting）・共有（reveal）に進んだときの演出の時間（ミリ秒）。画面はこの順に動かす。
+ * サーバーは、コメントの締め切りをこの合計（PHASE_INTRO_MS）だけ延ばす
+ */
+export const PHASE_INTRO_TIMELINE = {
+  /** 1 枚目の絵を、少し下から出す */
+  illustrationIn: 500,
+  /** 吹き出しに、言葉を出す */
+  textIn: 300,
+  /** 言葉が出きってから、2 枚目の絵に切り替えるまで */
+  beforeSwitch: 1000,
+  /** 2 枚目の絵に切り替えてから、消し始めるまで */
+  afterSwitch: 700,
+  /** 絵と言葉を一緒に少し下に消し、次の画面を出す（同時に終わる） */
+  fadeOut: 500,
+} as const;
+
+/** コメント・共有に進んだときの演出の全体の時間（ミリ秒） */
+export const PHASE_INTRO_MS = Object.values(PHASE_INTRO_TIMELINE).reduce(
   (sum, ms) => sum + ms,
   0,
 );
