@@ -348,7 +348,11 @@ export function App() {
         />
       )}
       {phase === "reveal" && (
-        <ReactionLayer items={floating.items} onDone={floating.remove} />
+        <ReactionLayer
+          items={floating.items}
+          mode={roomState?.mode}
+          onDone={floating.remove}
+        />
       )}
       {toast && (
         <p key={toast.id} className="toast" role="alert">

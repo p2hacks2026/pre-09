@@ -1,5 +1,10 @@
-import { REACTION_MAX_FLOATING, type ReactionKind } from "@repo/shared";
+import {
+  type Mode,
+  REACTION_MAX_FLOATING,
+  type ReactionKind,
+} from "@repo/shared";
 import { type CSSProperties, useCallback, useRef, useState } from "react";
+import flame from "../assets/reactions/flame.webp";
 import heart from "../assets/reactions/heart.webp";
 import question from "../assets/reactions/question.webp";
 import sparkle from "../assets/reactions/sparkle.webp";
@@ -24,9 +29,19 @@ export const REACTIONS: readonly {
   { kind: "question", label: "はてな", image: question },
 ];
 
-const IMAGES = Object.fromEntries(
-  REACTIONS.map((r) => [r.kind, r.image]),
-) as Record<ReactionKind, string>;
+/**
+ * そのモードで出すリアクション。カジュアルだけ、「びっくり」を炎の絵にする（送るときの種類は surprise のまま。
+ * 同じ部屋の人はみんな同じモードなので、受け取った画面でも炎で浮かぶ）
+ */
+export function reactionsFor(mode: Mode | undefined): typeof REACTIONS {
+  if (mode !== "casual") return REACTIONS;
+  return REACTIONS.map((r) =>
+    r.kind === "surprise" ? { ...r, label: "ほのお", image: flame } : r,
+  );
+}
+
+const imageOf = (mode: Mode | undefined, kind: ReactionKind): string =>
+  reactionsFor(mode).find((r) => r.kind === kind)?.image ?? "";
 
 /** 浮かんでいるマーク 1 つ */
 type Floating = {
@@ -91,18 +106,20 @@ export function useFloatingReactions() {
 
 type LayerProps = {
   items: Floating[];
+  /** 部屋のモード（カジュアルでは、「びっくり」を炎の絵で浮かべる） */
+  mode: Mode | undefined;
   onDone: (id: number) => void;
 };
 
 /** 画面の上に重ねて、マークを浮かべる。押したり読んだりの邪魔をしないよう、操作は下に通す */
-export function ReactionLayer({ items, onDone }: LayerProps) {
+export function ReactionLayer({ items, mode, onDone }: LayerProps) {
   return (
     <div className="reaction-layer" aria-hidden="true">
       {items.map((f) => (
         <img
           key={f.id}
           className="floating-reaction"
-          src={IMAGES[f.kind]}
+          src={imageOf(mode, f.kind)}
           alt=""
           draggable={false}
           style={{ "--x": f.x, "--drift": `${f.drift}px` } as CSSProperties}
@@ -131,12 +148,14 @@ function pop(button: HTMLElement) {
 }
 
 type BarProps = {
+  /** 部屋のモード（カジュアルでは、「びっくり」を炎の絵にする） */
+  mode: Mode;
   onReact: (kind: ReactionKind) => void;
   disabled?: boolean;
 };
 
 /** リアクションの 4 つのボタン */
-export function ReactionBar({ onReact, disabled }: BarProps) {
+export function ReactionBar({ mode, onReact, disabled }: BarProps) {
   return (
     // つながっていないあいだは、fieldset ごと押せないようにする
     <fieldset
@@ -144,7 +163,7 @@ export function ReactionBar({ onReact, disabled }: BarProps) {
       aria-label="リアクション"
       disabled={disabled}
     >
-      {REACTIONS.map(({ kind, label, image }) => (
+      {reactionsFor(mode).map(({ kind, label, image }) => (
         <button
           key={kind}
           type="button"
