@@ -8,6 +8,7 @@ import {
   HOST_AVATAR,
   hasTimeLimit,
   keepsLeaverContributions,
+  nextPhotoProgress,
   nextRevealProgress,
   photosToComment,
   pickAvatar,
@@ -139,57 +140,67 @@ describe("endsAfterLeave", () => {
   });
 });
 
-describe("nextRevealProgress", () => {
+describe("nextRevealProgress・nextPhotoProgress", () => {
   const start: RevealProgress = {
     photoIndex: 0,
     openedComments: 0,
     reasonRevealed: false,
+    awaitingReady: false,
   };
 
-  /** 最初から「次へ」を押し続けたときの位置を、result に進むまで並べる */
-  function pressUntilResult(comments: number[]): RevealProgress[] {
+  /** ホストの「次へ」と、みんなの「準備OK」で進めたときの位置を、result に進むまで並べる */
+  function playUntilResult(comments: number[]): RevealProgress[] {
     const steps: RevealProgress[] = [];
     let current: RevealProgress | null = start;
     while (current) {
       steps.push(current);
-      current = nextRevealProgress(
-        current,
-        comments[current.photoIndex] ?? 0,
-        comments.length,
-      );
+      current = current.awaitingReady
+        ? nextPhotoProgress(current, comments.length)
+        : nextRevealProgress(current, comments[current.photoIndex] ?? 0);
     }
     return steps;
   }
 
-  it("写真ごとに、本人のコメントをひっくり返す → みんなのコメントを 1 件ずつ開く → 次の写真、の順に進む", () => {
-    expect(pressUntilResult([2, 1])).toEqual([
-      { photoIndex: 0, openedComments: 0, reasonRevealed: false },
-      { photoIndex: 0, openedComments: 0, reasonRevealed: true },
-      { photoIndex: 0, openedComments: 1, reasonRevealed: true },
-      { photoIndex: 0, openedComments: 2, reasonRevealed: true },
-      { photoIndex: 1, openedComments: 0, reasonRevealed: false },
-      { photoIndex: 1, openedComments: 0, reasonRevealed: true },
-      { photoIndex: 1, openedComments: 1, reasonRevealed: true },
+  /** [何枚目, 開いたコメントの数, 本人のコメントをひっくり返したか, 「準備OK」を待っているか] */
+  const summary = (steps: RevealProgress[]) =>
+    steps.map((s) => [
+      s.photoIndex,
+      s.openedComments,
+      s.reasonRevealed,
+      s.awaitingReady,
+    ]);
+
+  it("写真ごとに、本人のコメント → みんなのコメントを 1 件ずつ → 「準備OK」を待つ → 次の写真、の順に進む", () => {
+    expect(summary(playUntilResult([2, 1]))).toEqual([
+      [0, 0, false, false],
+      [0, 0, true, false],
+      [0, 1, true, false],
+      [0, 2, true, false],
+      [0, 2, true, true],
+      [1, 0, false, false],
+      [1, 0, true, false],
+      [1, 1, true, false],
+      [1, 1, true, true],
     ]);
   });
 
-  it("コメントのない写真は、本人のコメントをひっくり返したら次の写真に進む", () => {
-    expect(pressUntilResult([0, 0])).toEqual([
-      { photoIndex: 0, openedComments: 0, reasonRevealed: false },
-      { photoIndex: 0, openedComments: 0, reasonRevealed: true },
-      { photoIndex: 1, openedComments: 0, reasonRevealed: false },
-      { photoIndex: 1, openedComments: 0, reasonRevealed: true },
+  it("コメントのない写真は、本人のコメントをひっくり返したら、そのまま「準備OK」を待つ", () => {
+    expect(summary(playUntilResult([0, 0]))).toEqual([
+      [0, 0, false, false],
+      [0, 0, true, true],
+      [1, 0, false, false],
+      [1, 0, true, true],
     ]);
   });
 
-  it("最後の写真のコメントを全部開いたあとは、null（result に進む）", () => {
-    expect(
-      nextRevealProgress(
-        { photoIndex: 1, openedComments: 3, reasonRevealed: true },
-        3,
-        2,
-      ),
-    ).toBe(null);
+  it("もう「準備OK」を待っているなら null（次は nextPhotoProgress で進む）", () => {
+    const waiting = {
+      photoIndex: 0,
+      openedComments: 3,
+      reasonRevealed: true,
+      awaitingReady: true,
+    };
+    expect(nextRevealProgress(waiting, 3)).toBe(null);
   });
 });
 

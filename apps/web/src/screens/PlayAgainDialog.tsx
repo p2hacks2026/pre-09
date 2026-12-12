@@ -46,7 +46,7 @@ export function PlayAgainDialog({
   const [text, setText] = useState<string | null>(null);
   const currentText = promptStyle === "host" ? (prompt ?? "") : "";
   return (
-    <Modal open={open} onClose={onClose} title="もう一度">
+    <Modal open={open} onClose={onClose} title="もう一度遊ぶ">
       {/* 閉じたら中身を消す（選んだものと入れたお題は上で持っているので残る） */}
       {open && (
         <PlayAgainForm
@@ -83,7 +83,7 @@ function PlayAgainForm({
   text,
   onTextChange,
 }: FormProps) {
-  // 押したら、次のゲームに進む（この画面が消える）まで押せなくする（2 回送らないように）
+  // 押したら、ポップアップが閉じるまで押せなくする（2 回送らないように）
   const [sent, setSent] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const writing = style === "host";

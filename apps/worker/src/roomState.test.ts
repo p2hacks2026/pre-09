@@ -83,6 +83,8 @@ const base: RoomData = {
     },
   ],
   commentingDoneIds: new Set(["p1"]),
+  readyIds: new Set(),
+  awaitingNextGame: false,
   discord: null,
   reveal: null,
 };
@@ -108,7 +110,12 @@ describe("roomStateFor: どのフェーズでも", () => {
         phase,
         reveal:
           phase === "reveal"
-            ? { photoIndex: 0, openedComments: 0, reasonRevealed: false }
+            ? {
+                photoIndex: 0,
+                openedComments: 0,
+                reasonRevealed: false,
+                awaitingReady: false,
+              }
             : null,
       });
       expect(json).not.toContain("secret-token");
@@ -121,7 +128,12 @@ describe("roomStateFor: どのフェーズでも", () => {
       phase,
       reveal:
         phase === "reveal"
-          ? { photoIndex: 1, openedComments: 1, reasonRevealed: false }
+          ? {
+              photoIndex: 1,
+              openedComments: 1,
+              reasonRevealed: false,
+              awaitingReady: false,
+            }
           : null,
     });
     expect(RoomStateSchema.safeParse(state).success).toBe(true);
@@ -190,7 +202,12 @@ describe("roomStateFor: お題", () => {
           phase,
           reveal:
             phase === "reveal"
-              ? { photoIndex: 0, openedComments: 0, reasonRevealed: false }
+              ? {
+                  photoIndex: 0,
+                  openedComments: 0,
+                  reasonRevealed: false,
+                  awaitingReady: false,
+                }
               : null,
         });
         expect(state.prompt).toBe("お題-決まった");
@@ -286,7 +303,12 @@ describe("roomStateFor: reveal", () => {
   // 2 枚目（post-c）を開いているところ。1 枚目（post-b）は開き終わっている
   const cursorAt = (openedComments: number, reasonRevealed: boolean) => ({
     phase: "reveal" as const,
-    reveal: { photoIndex: 1, openedComments, reasonRevealed },
+    reveal: {
+      photoIndex: 1,
+      openedComments,
+      reasonRevealed,
+      awaitingReady: false,
+    },
   });
 
   it("開き終わった写真は、投稿者・撮った理由・コメントを全部送る", () => {
@@ -353,7 +375,23 @@ describe("roomStateFor: reveal", () => {
       openedComments: 0,
       totalComments: 1,
       reasonRevealed: false,
+      awaitingReady: false,
     });
+  });
+
+  it("いまの写真の「準備OK」を押した人を、done で全員に送る", () => {
+    const state = stateFor("p1", {
+      phase: "reveal",
+      reveal: {
+        photoIndex: 1,
+        openedComments: 1,
+        reasonRevealed: true,
+        awaitingReady: true,
+      },
+      readyIds: new Set(["p2"]),
+    });
+    expect(state.reveal?.awaitingReady).toBe(true);
+    expect(state.players.map((p) => p.done)).toEqual([false, true, false]);
   });
 
   it("書いた本人にも、開かれる前のコメントを myComments で送らない（reveal では使わない）", () => {
@@ -362,6 +400,16 @@ describe("roomStateFor: reveal", () => {
 });
 
 describe("roomStateFor: result", () => {
+  it("「もう一度」のあとの「準備OK」を押した人を、done で全員に送る", () => {
+    const state = stateFor("p2", {
+      phase: "result",
+      awaitingNextGame: true,
+      readyIds: new Set(["p1"]),
+    });
+    expect(state.awaitingNextGame).toBe(true);
+    expect(state.players.map((p) => p.done)).toEqual([true, false, false]);
+  });
+
   it("全員の写真の、投稿者・撮った理由・コメントを全部送る", () => {
     const json = jsonFor("p2", { phase: "result" });
     for (const reason of reasons) expect(json).toContain(reason.text);
@@ -384,7 +432,12 @@ describe("roomStateFor: ひっくり返し・結果のあいだに抜けた人�
         phase,
         reveal:
           phase === "reveal"
-            ? { photoIndex: 0, openedComments: 0, reasonRevealed: false }
+            ? {
+                photoIndex: 0,
+                openedComments: 0,
+                reasonRevealed: false,
+                awaitingReady: false,
+              }
             : null,
       });
       expect(state.players.map((p) => p.id)).toEqual(["p1", "p3"]);
@@ -430,7 +483,12 @@ describe("roomStateFor: 観戦している人（Discord でゲームの途中に
   it("reveal: 参加者と同じく、開いたところまでを送る", () => {
     const patch = {
       phase: "reveal" as const,
-      reveal: { photoIndex: 1, openedComments: 1, reasonRevealed: false },
+      reveal: {
+        photoIndex: 1,
+        openedComments: 1,
+        reasonRevealed: false,
+        awaitingReady: false,
+      },
     };
     const photos = stateFor(watcher, patch).photos;
     expect(photos.map((p) => p.id)).toEqual(["post-b", "post-c", "post-a"]);
@@ -477,7 +535,12 @@ describe("「！」（カジュアルだけ）", () => {
     stateFor(viewer, { comments: exclaimed, ...patch }).photos.find(
       (p) => p.id === "post-b",
     );
-  const reveal = { photoIndex: 1, openedComments: 0, reasonRevealed: false };
+  const reveal = {
+    photoIndex: 1,
+    openedComments: 0,
+    reasonRevealed: false,
+    awaitingReady: false,
+  };
 
   it("reveal では、開いた順のまま（数で並べ替えず）、数と、自分がつけたかを送る", () => {
     const comments = photoB("p1", { phase: "reveal", reveal })?.comments;
@@ -530,14 +593,19 @@ describe("「！」（カジュアルだけ）", () => {
   );
 
   describe("canExclaim", () => {
-    // 1 枚目（post-b）の 1 件目（c1）だけを開いたところ
+    // 1 枚目（post-b）のコメント（c1・c2）を全部開いて、「みんなのコメントへ」を押したところ
     const room: RoomData = {
       ...base,
       phase: "reveal",
-      reveal: { photoIndex: 0, openedComments: 1, reasonRevealed: true },
+      reveal: {
+        photoIndex: 0,
+        openedComments: 2,
+        reasonRevealed: true,
+        awaitingReady: true,
+      },
     };
 
-    it("開かれたほかの人のコメントにつけられる（撮った人も）", () => {
+    it("ほかの人のコメントにつけられる（撮った人も）", () => {
       expect(canExclaim("p2", "c1", room)).toBe(true);
       expect(canExclaim("p3", "c1", room)).toBe(true);
     });
@@ -546,9 +614,21 @@ describe("「！」（カジュアルだけ）", () => {
       expect(canExclaim("p1", "c1", room)).toBe(false);
     });
 
-    it("まだ開いていないコメントと、ないコメントにはつけられない", () => {
-      // いまの写真の 2 件目・次の写真
-      expect(canExclaim("p1", "c2", room)).toBe(false);
+    it("コメントを 1 件ずつ開いているあいだは、開いたコメントにもつけられない", () => {
+      const opening = {
+        ...room,
+        reveal: {
+          photoIndex: 0,
+          openedComments: 2,
+          reasonRevealed: true,
+          awaitingReady: false,
+        },
+      };
+      expect(canExclaim("p2", "c1", opening)).toBe(false);
+      expect(canExclaim("p1", "c2", opening)).toBe(false);
+    });
+
+    it("次の写真のコメントと、ないコメントにはつけられない", () => {
       expect(canExclaim("p2", "c3", room)).toBe(false);
       expect(canExclaim("p2", "nothing", room)).toBe(false);
     });
