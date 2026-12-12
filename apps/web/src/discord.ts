@@ -243,7 +243,7 @@ const PHASE_PRESENCE: Record<RoomState["phase"], string> = {
   lobby: "待機中",
   posting: "写真を選んでいます",
   commenting: "コメントを書いています",
-  reveal: "結果発表中",
+  reveal: "共有中",
   result: "ふりかえり中",
 };
 

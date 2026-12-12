@@ -1,8 +1,11 @@
 /* 遊び方（layout/HowToPlay.tsx）。ポップアップの中で、ページを横に並べて 1 ページずつ見せる（カルーセル）。
    下に、前後のボタンと、何ページ目かの点を置く。
-   ページで中身の長さが違っても、ボタンと点が動かないよう、高さを決めておく（画面が低ければ、画面に収まる高さにする） */
+   ページで中身の長さが違っても、ボタンと点が動かないよう、高さを決めておく（画面が低ければ、画面に収まる高さの 4/5 にする） */
 .howto {
-  height: min(600px, calc(100dvh - 32px - var(--sait) - var(--saib) - 90px));
+  height: min(
+    480px,
+    calc((100dvh - 32px - var(--sait) - var(--saib) - 90px) * 0.8)
+  );
   display: flex;
   flex-direction: column;
   font-size: 14px;
@@ -25,18 +28,22 @@
   display: none;
 }
 
-/* 1 ページ。中身が長ければ、ページの中で縦にスクロールする */
+/* 1 ページ。文と絵を縦に並べ、絵はページに収まるまで縮める。
+   文だけで入りきらないときは、ページの中で縦にスクロールする */
 .howto-page {
   flex: 0 0 100%;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   scroll-snap-align: start;
   scroll-snap-stop: always;
   padding: 8px 4px 12px;
 }
 
-/* 中身を、読みやすい幅でまん中に置く */
+/* 中身を、読みやすい幅でまん中に置く（幅を決めておかないと、縦に並べたときに中身の幅まで縮む） */
 .howto-page > * {
+  width: 100%;
   max-width: 560px;
   margin-inline: auto;
 }
@@ -59,25 +66,72 @@
   margin-bottom: 8px;
 }
 
-.howto-modes {
-  padding-left: 1.4em;
+/* 「はじめカタ！」の「ルームを作成」「ルームに参加」の小見出し */
+.howto h4 {
+  margin-top: 12px;
+  margin-bottom: 4px;
+  font-size: 15px;
 }
 
-.howto-modes li + li {
-  margin-top: 8px;
+/* 本文の中の、画面のボタンの名前。ボタンと同じオレンジの札にする（オレンジの上の文字は白） */
+.howto-button-label {
+  display: inline-block;
+  margin: 0 2px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.9em;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+/* モードの説明。モードごとに、左に絵、右に名前と説明を並べる（縦に並べると、低いポップアップに入りきらないため） */
+.howto-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.howto-modes li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: 12px;
+  align-items: start;
 }
 
 .howto-modes li p {
   margin: 0;
 }
 
-/* 手順の下のイラスト。幅 280px までに縮め、まん中に置く */
+/* 待機画面と同じモードの絵（800 × 581px。まわりは透明）。名前と説明の 2 行に渡って置く */
+.howto-mode-image {
+  grid-row: 1 / 3;
+  align-self: center;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* 手順の下のイラスト。幅 280px までにし、ページの残りの高さに収まるまで縮めて、まん中に置く（縦横比は変えない） */
 .howto-image {
+  flex: 0 1 auto;
+  min-height: 0;
   display: block;
   width: 100%;
   max-width: 280px;
   height: auto;
   margin: 12px auto 4px;
+  object-fit: contain;
+}
+
+/* 文の下に残った高さのまん中に置く（上下の margin を auto にして、空きを等分する） */
+.howto-image.centered {
+  margin-block: auto;
 }
 
 /* 前後のボタンと点 */
