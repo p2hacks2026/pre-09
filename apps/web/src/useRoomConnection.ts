@@ -21,7 +21,12 @@ export type ConnectionHandlers = {
   onReaction: (kind: ReactionKind) => void;
   /** 送ったメッセージを、サーバーが受け付けなかったとき */
   onError: (message: string) => void;
+  /** 部屋の状態だけでは分からない出来事のお知らせが届いたとき（部屋の状態より先に届く） */
+  onNotice: (notice: RoomNotice) => void;
 };
+
+/** サーバーから届くお知らせの種類 */
+export type RoomNotice = Extract<ServerMessage, { type: "notice" }>["notice"];
 
 /** つなぎ直すまでの待ち時間の上限 */
 const MAX_RETRY_DELAY_MS = 10_000;
@@ -111,6 +116,9 @@ export function useRoomConnection(
             break;
           case "error":
             handlersRef.current.onError(message.error);
+            break;
+          case "notice":
+            handlersRef.current.onNotice(message.notice);
             break;
         }
       };

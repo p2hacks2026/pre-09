@@ -53,10 +53,19 @@ import {
   saveSession,
 } from "./session";
 import { useSettings } from "./settings";
-import { type ConnectionEnd, useRoomConnection } from "./useRoomConnection";
+import {
+  type ConnectionEnd,
+  type RoomNotice,
+  useRoomConnection,
+} from "./useRoomConnection";
 import "./App.css";
 
 /** 部屋に戻れなくなったときに、トップ画面に出すお知らせ */
+/** ゲームを中断して待機画面に戻ったときに出す、サーバーが知らせてきた理由 */
+const ABORT_NOTICES: Record<RoomNotice, string> = {
+  posterLeft: "写真を出した人が退出したので、ゲームを中断しました",
+};
+
 const END_NOTICES: Record<ConnectionEnd, string> = {
   invalid: "部屋に戻れませんでした。もう一度ルーム ID を入れてください。",
   replaced: "別の画面でこの部屋に入ったので、この画面はつながりを切りました。",
@@ -112,6 +121,8 @@ export function App() {
   const [roomEnd, setRoomEnd] = useState<RoomEndKind | null>(null);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const notify = (text: string) => setToast({ id: Date.now(), text });
+  // サーバーが先に知らせてきた、ゲームを中断した理由。待機画面に戻ったときに出す
+  const [abortNotice, setAbortNotice] = useState<RoomNotice | null>(null);
   const floating = useFloatingReactions();
 
   /** keepSession: 保存した参加者の情報を消さない（別のタブが同じ参加者でつないだときは、そのタブが使っているため） */
@@ -159,6 +170,7 @@ export function App() {
     },
     onReaction: floating.add,
     onError: notify,
+    onNotice: setAbortNotice,
   });
   const roomState = dev ? { ...DEV_STATE, phase: devPhase } : connection.state;
   // Discord のプロフィールに、進み具合と人数を出す（Rich Presence）
@@ -178,6 +190,8 @@ export function App() {
   const isHost =
     roomState?.players.some((p) => p.id === room?.playerId && p.isHost) ??
     false;
+  // サーバーが理由を先に知らせてきたとき（アイデアハックで、写真を投稿した人が抜けたとき）は、その理由を出す。
+  // そのときは、新しくホストになった人にも出す
   const [lastPhase, setLastPhase] = useState(phase);
   if (lastPhase !== phase) {
     setLastPhase(phase);
@@ -185,11 +199,12 @@ export function App() {
       phase === "lobby" &&
       (lastPhase === "posting" ||
         lastPhase === "commenting" ||
-        lastPhase === "reveal") &&
-      !isHost
+        lastPhase === "reveal")
     ) {
-      notify("ホストがゲームを中断しました");
+      if (abortNotice) notify(ABORT_NOTICES[abortNotice]);
+      else if (!isHost) notify("ホストがゲームを中断しました");
     }
+    if (abortNotice) setAbortNotice(null);
   }
 
   // お知らせは、しばらくしたら消す
