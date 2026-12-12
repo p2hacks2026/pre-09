@@ -125,15 +125,15 @@ export function RoomPhoto({
             }}
           />
           {onPick && (
-            // PC（マウス）: 押したらすぐ、カーソルの指すところに虫眼鏡を置き、押したまま動かすと虫眼鏡もついてくる（ドラッグ）。
-            // 離したところに置いたままにする。スマホ（タッチ）・ペン: タップしたところに置く（指で動かすと画面のスクロールと
-            // ぶつかるので、ドラッグにはしない）。キーボードで押したとき（detail が 0）は、真ん中に置く
+            // 押したらすぐ、カーソル・指の指すところに虫眼鏡を置き、押したまま動かすと虫眼鏡もついてくる（ドラッグ）。
+            // 離したところに置いたままにする。マウスでも指でも同じ（写真の上では、CSS でスクロールを止めている）。
+            // キーボードで押したとき（detail が 0）は、真ん中に置く
             <button
               type="button"
               className="room-photo-pick"
               aria-label={pickLabel}
               onPointerDown={(e) => {
-                if (e.pointerType !== "mouse" || e.button !== 0) return;
+                if (e.button !== 0) return;
                 // 押したまま写真の外に出ても、ついてくるようにする
                 e.currentTarget.setPointerCapture(e.pointerId);
                 const p = pointIn(e.currentTarget, e.clientX, e.clientY);
@@ -145,16 +145,8 @@ export function RoomPhoto({
                 if (p) onPick(p);
               }}
               onClick={(e) => {
-                if (e.detail === 0) {
-                  onPick({ x: 0.5, y: 0.5 });
-                  return;
-                }
-                // マウスは、押したときとドラッグで置いている（離したあとの click では置き直さない）
-                if ((e.nativeEvent as PointerEvent).pointerType === "mouse") {
-                  return;
-                }
-                const p = pointIn(e.currentTarget, e.clientX, e.clientY);
-                if (p) onPick(p);
+                // マウス・指は、押したときとドラッグで置いている（離したあとの click では置き直さない）
+                if (e.detail === 0) onPick({ x: 0.5, y: 0.5 });
               }}
             />
           )}
