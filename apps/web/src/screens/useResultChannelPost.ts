@@ -1,13 +1,42 @@
-import { PHOTO_MAX_BYTES, type Photo, type RoomState } from "@repo/shared";
+import {
+  PHOTO_MAX_BYTES,
+  type Photo,
+  RESULT_SUMMARY_MAX_BYTES,
+  type RoomState,
+} from "@repo/shared";
 import { useEffect, useRef } from "react";
 import { fetchPhoto, postResultImages } from "../api";
+import { personOf, toCardPhoto } from "../card/cardPhoto";
+import { renderAllCardsImage } from "../card/viewpointCard";
 import { composeMagnifierPhoto } from "../photo/drawImage";
 import { loadRoomPhoto } from "../photo/RoomPhoto";
 import type { Room } from "../room";
 
 /**
+ * 全部の写真の視点カードを 1 枚に並べた「まとめ画像」（結果画面の「まとめて保存」と同じもの）。
+ * 作れなかったとき・大きすぎたときは null（写真ごとの画像だけを送る）
+ */
+async function summaryImage(
+  room: Room,
+  roomState: RoomState,
+): Promise<Blob | null> {
+  try {
+    const cards = await Promise.all(
+      roomState.photos.map((p) => toCardPhoto(room, roomState, p)),
+    );
+    const image = await renderAllCardsImage(cards, roomState.prompt);
+    if (image.size <= RESULT_SUMMARY_MAX_BYTES) return image;
+    console.error("まとめ画像が大きすぎるので、送りません", image.size);
+  } catch (e) {
+    console.error("まとめ画像を作れませんでした", e);
+  }
+  return null;
+}
+
+/**
  * Discord の部屋で結果（result）に進んだら、ホストの画面で、写真ごとに虫眼鏡を重ねた画像を作り、サーバーに送る。
  * サーバーは、その画像とコメントの文を、1 つのメッセージにまとめて VC のチャットに送る（ルートの CLAUDE.md の「Discord Activity」）。
+ * そのあとに送る、まとめ画像も一緒に作って送る（Discord の中では画像を端末に保存できないため）。
  * 虫眼鏡は、目のボタンで隠したものも全部描く（隠すのは自分の画面だけのため）。
  * 送れなくてもゲームは止めない。同じゲームで 2 回送らないよう、サーバーでも確かめる
  * （ホストが閉じて、ほかの人がホストになったときは、その人の画面から送る）
@@ -32,29 +61,17 @@ export function useResultChannelPost(
   const key = photos?.map((p) => p.id).join(",") ?? "";
 
   useEffect(() => {
-    if (!enabled || !photos || sentFor.current === key) return;
+    if (!enabled || !roomState || !photos || sentFor.current === key) return;
     sentFor.current = key;
     void (async () => {
       try {
-        // 抜けた人のコメントの虫眼鏡も描く
-        const players = [
-          ...(roomState?.players ?? []),
-          ...(roomState?.leftPlayers ?? []),
-        ];
         // 写真に虫眼鏡を重ねた画像。作れなかったとき・大きすぎたときは、もとの写真を送る
         const imageOf = async (photo: Photo): Promise<Blob> => {
-          const marks = photo.comments.flatMap((c) => {
-            const author = players.find((p) => p.id === c.authorId);
-            return c.point
-              ? [
-                  {
-                    point: c.point,
-                    avatar: author?.avatar ?? 0,
-                    avatarUrl: author?.avatarUrl ?? null,
-                  },
-                ]
-              : [];
-          });
+          const marks = photo.comments.flatMap((c) =>
+            c.point
+              ? [{ ...personOf(roomState, c.authorId), point: c.point }]
+              : [],
+          );
           try {
             const url = await loadRoomPhoto(room, photo.id);
             const image = await composeMagnifierPhoto(url, marks);
@@ -70,10 +87,14 @@ export function useResultChannelPost(
             image: await imageOf(photo),
           })),
         );
-        await postResultImages(room, images);
+        await postResultImages(
+          room,
+          images,
+          await summaryImage(room, roomState),
+        );
       } catch (e) {
         console.error("VC のチャットに送る画像を送れませんでした", e);
       }
     })();
-  }, [enabled, photos, key, room, roomState?.players, roomState?.leftPlayers]);
+  }, [enabled, photos, key, room, roomState]);
 }

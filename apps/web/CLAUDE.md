@@ -156,4 +156,4 @@
 - **虫眼鏡は、画面と同じ形・同じ割合の大きさで描く。** 形（幅・縦横比・レンズの中心・柄の先）は `src/photo/magnifierArt.ts` にまとめ、`src/photo/Magnifier.css` にも同じ値を書いている。どちらかを変えたら、もう一方も直す。
 - **カードの色・文字の大きさ・余白は、ふりかえりの画面のカードに合わせる。** 色は `src/styles.css` の `:root` の変数から読む。文字の大きさなどを画面で変えたら、`viewpointCard.ts` の定数も直す。
 - **描く画像は、同じオリジンのものだけにする**（アプリの中の絵・部屋の写真の object URL・`/discord-cdn` の Discord のアイコン）。外のサイトの画像を描くと、canvas から画像を書き出せなくなるため。Discord の外では、Discord のアイコンの代わりにイラストを描く。
-- **Discord の VC のチャットに送る画像も、同じ仕組みで作る**（`composeMagnifierPhoto`。写真のもとの大きさに、虫眼鏡だけを重ねる）。ふりかえりに進んだら、ホストの画面が作ってサーバーに送る（`src/screens/useResultChannelPost.ts`）。作れなかった写真は、もとの写真を送る。
+- **Discord の VC のチャットに送る画像も、同じ仕組みで作る**（`composeMagnifierPhoto`。写真のもとの大きさに、虫眼鏡だけを重ねる）。ふりかえりに進んだら、ホストの画面が作ってサーバーに送る（`src/screens/useResultChannelPost.ts`）。作れなかった写真は、もとの写真を送る。そのあとに送るまとめ画像は、「まとめて保存」と同じ `renderAllCardsImage` で作る。カードに載せる中身は、どちらも `src/card/cardPhoto.ts` の `toCardPhoto` で作る。
