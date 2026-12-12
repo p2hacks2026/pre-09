@@ -40,13 +40,13 @@ export const MAGNIFIER_SCALES: Record<MagnifierSize, number> = {
 /**
  * アバターが虫眼鏡を持っている絵の形（Magnifier.css の .magnifier-character）。
  * width は基準の大きさのときの幅（px）。anchorX・anchorY は、置いた場所に合わせる柄の先
- * （羽が柄を持っているところ。絵の幅・高さに対する割合）
+ * （羽に隠れた柄の下のほう。絵の幅・高さに対する割合）
  */
 export const CHARACTER_MAGNIFIER = {
   width: 72,
   aspect: 1680 / 1202,
-  anchorX: 0.665,
-  anchorY: 0.75,
+  anchorX: 0.645,
+  anchorY: 0.83,
 } as const;
 
 /**
