@@ -186,51 +186,57 @@ export function Result({ room, roomState, connected, send }: Props) {
                     ),
                 )}
               </RoomPhoto>
+              {/* PC では、撮った人と本人のコメント（result-owner）を写真の下に、
+                  みんなのコメント（result-side）を右の列に置く（Result.css） */}
               <div className="result-detail">
-                <p className="result-author">
-                  <Avatar index={author.avatar} url={author.avatarUrl} />
-                  {photo.authorId === room.playerId
-                    ? "あなたの写真"
-                    : `${author.name}さんの写真`}
-                </p>
-                <p className="reason-box">
-                  <span className="reason-box-label">本人のコメント</span>
-                  {photo.reason}
-                </p>
-                {photo.comments.length === 0 ? (
-                  <p className="hint result-no-comments">
-                    コメントはありませんでした。
+                <div className="result-owner">
+                  <p className="result-author">
+                    <Avatar index={author.avatar} url={author.avatarUrl} />
+                    {photo.authorId === room.playerId
+                      ? "あなたの写真"
+                      : `${author.name}さんの写真`}
                   </p>
-                ) : (
-                  <ul className="comments">
-                    {photo.comments.map((c) => (
-                      <li key={c.id}>
-                        <CommentCard
-                          {...playerOf(c.authorId)}
-                          text={c.text}
-                          pointed={c.point !== null}
-                          magnifierVisible={!hidden.has(c.id)}
-                          onToggleMagnifier={() => toggle(c.id)}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {saveFailed === i && (
-                  <p className="error" role="alert">
-                    {SAVE_ERROR}
+                  <p className="reason-box">
+                    <span className="reason-box-label">本人のコメント</span>
+                    {photo.reason}
                   </p>
-                )}
-                <button
-                  type="button"
-                  className="btn ghost small result-save result-save-card"
-                  disabled={saving !== null}
-                  aria-label={`${i + 1} 枚目の写真の視点カードを画像にして保存`}
-                  onClick={() => void save(i)}
-                >
-                  <Download size={16} aria-hidden="true" />
-                  {saving === i ? "作成中…" : "保存"}
-                </button>
+                </div>
+                <div className="result-side">
+                  {photo.comments.length === 0 ? (
+                    <p className="hint result-no-comments">
+                      コメントはありませんでした。
+                    </p>
+                  ) : (
+                    <ul className="comments">
+                      {photo.comments.map((c) => (
+                        <li key={c.id}>
+                          <CommentCard
+                            {...playerOf(c.authorId)}
+                            text={c.text}
+                            pointed={c.point !== null}
+                            magnifierVisible={!hidden.has(c.id)}
+                            onToggleMagnifier={() => toggle(c.id)}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {saveFailed === i && (
+                    <p className="error" role="alert">
+                      {SAVE_ERROR}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    className="btn ghost small result-save result-save-card"
+                    disabled={saving !== null}
+                    aria-label={`${i + 1} 枚目の写真の視点カードを画像にして保存`}
+                    onClick={() => void save(i)}
+                  >
+                    <Download size={16} aria-hidden="true" />
+                    {saving === i ? "作成中…" : "保存"}
+                  </button>
+                </div>
               </div>
             </section>
           );

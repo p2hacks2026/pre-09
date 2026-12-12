@@ -43,7 +43,9 @@
   height: 34dvh;
 }
 
-.result-detail {
+.result-detail,
+.result-owner,
+.result-side {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -87,11 +89,32 @@
     margin-inline: auto;
   }
 
-  /* 写真を左、本人のコメントとみんなのコメントを右に、同じ幅で並べる */
+  /* 左の列に写真と、その下に撮った人・本人のコメント。右の列に、みんなのコメントを上から詰めて並べる。
+     2 つの列は同じ幅。.result-detail の中の 2 つを、カードの格子に直接置く */
   .result-item {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
     align-items: start;
+  }
+
+  .result-detail {
+    display: contents;
+  }
+
+  .result-item > .room-photo {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .result-owner {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .result-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 
   /* 4:3 の写真が、すき間なくぴったり収まる枠 */
