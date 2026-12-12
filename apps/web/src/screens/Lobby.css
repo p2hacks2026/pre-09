@@ -68,7 +68,7 @@
 }
 
 /* 「ルーム ID」の見出しは、下の大きな数字に合わせて真ん中に置く（ほかの枠の見出しは左寄せ） */
-.lobby-room .card-title {
+.card-title.room-title {
   margin-bottom: 0;
   text-align: center;
 }
