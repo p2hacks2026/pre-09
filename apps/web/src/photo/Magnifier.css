@@ -1,7 +1,8 @@
 /* 写真の上の虫眼鏡 */
 
-/* 写真の上の虫眼鏡（photo/Magnifier.tsx）。柄の先を、置いた場所（押したところ）に合わせる。
-   絵の形（幅・縦横比・柄の先）は、画像に描くときにも使うので、photo/magnifierArt.ts にも同じ値を書いている */
+/* 写真の上の虫眼鏡（photo/Magnifier.tsx）。レンズの真ん中を、置いた場所に合わせる
+   （置くときに指・カーソルでつかむのは柄の先。RoomPhoto.tsx でずらしている）。
+   絵の形（幅・縦横比・レンズの真ん中）は、画像に描くときにも使うので、photo/magnifierArt.ts にも同じ値を書いている */
 .magnifier {
   /* 大きさ。中を 1 とした倍率で、下の .magnifier-small・.magnifier-large で変える */
   --magnifier-scale: 1;
@@ -15,8 +16,8 @@
   /* 絵（src/assets/magnifier.webp）の縦横比 */
   width: calc(34 * var(--magnifier-px) * var(--magnifier-scale));
   aspect-ratio: 1172 / 1779;
-  /* 柄の先（絵の幅の 17.7%、高さのいちばん下）を、置いた場所に合わせる */
-  transform: translate(-17.7%, -100%);
+  /* レンズの真ん中（絵の幅の 50%、高さの 32.3%）を、置いた場所に合わせる */
+  transform: translate(-50%, -32.3%);
   pointer-events: none;
   /* どんな写真の上でも見えるよう、白いふちを付ける */
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #fff)
@@ -37,11 +38,11 @@
 
 /* アバターが虫眼鏡を持っている絵（src/assets/avatars_magnifier/01〜06.webp。6 枚とも同じ形）。
    元の絵（2048px）の透明なまわりを切り落とした 1680×1202 の範囲で、
-   柄の先（羽に隠れた柄の下のほう。絵の幅の 62%、高さの 92%）を、置いた場所に合わせる */
+   レンズの真ん中（絵の幅の 77.5%、高さの 31.3%）を、置いた場所に合わせる */
 .magnifier.magnifier-character {
   width: calc(72 * var(--magnifier-px) * var(--magnifier-scale));
   aspect-ratio: 1680 / 1202;
-  transform: translate(-62%, -92%);
+  transform: translate(-77.5%, -31.3%);
 }
 
 .magnifier-icon {

@@ -3,6 +3,7 @@ import { ImageOff } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { fetchPhoto } from "../api";
 import type { Room } from "../room";
+import { MAGNIFIER_BASE_SIZE } from "./magnifierArt";
 import "./RoomPhoto.css";
 
 // 部屋の写真を、サーバーからトークンを付けて受け取って出す（<img src> に API の URL を入れると、トークンを送れないため）。
@@ -44,8 +45,13 @@ type Props = {
   className?: string;
   /** 写真の上に重ねるもの（虫眼鏡など）。写真の絵と同じ大きさの箱の中に置くので、割合（%）で位置を決められる */
   children?: ReactNode;
-  /** 渡すと、写真を押せるようにし、押した場所（写真の幅・高さに対する割合）を受け取る */
+  /** 渡すと、写真を押せるようにし、虫眼鏡を置く場所（レンズの真ん中。写真の幅・高さに対する割合）を受け取る */
   onPick?: (point: Pick<CommentPoint, "x" | "y">) => void;
+  /**
+   * 押した場所（指・カーソルがつかむ柄の先）から、置く場所（レンズの真ん中）までのずれ
+   * （虫眼鏡の基準の大きさのときの px。magnifierArt.ts の tipToLens）。置く場所は写真の中に収める
+   */
+  pickOffset?: { x: number; y: number };
   /** 写真を押せるときの、読み上げ用の説明 */
   pickLabel?: string;
 };
@@ -54,19 +60,27 @@ type Props = {
 const toRatio = (v: number) =>
   Math.round(Math.min(1, Math.max(0, v)) * 1e4) / 1e4;
 
-/** 画面の上の位置を、写真の幅・高さに対する割合にする。写真の外は、端に寄せる */
+/**
+ * 押した場所（柄の先）から、虫眼鏡を置く場所（レンズの真ん中）を、写真の幅・高さに対する割合で出す。
+ * レンズの真ん中が写真の外に出るところは、端に寄せる（柄の先は写真の外に出てよいので、レンズは写真の端まで届く）。
+ * offset は柄の先からレンズの真ん中までのずれ。虫眼鏡は写真の大きさに合わせて大きさを変えるので、写真の大きさで換算する
+ */
 function pointIn(
   el: HTMLElement,
   clientX: number,
   clientY: number,
+  offset: { x: number; y: number },
 ): Pick<CommentPoint, "x" | "y"> | null {
   const r = el.getBoundingClientRect();
   if (r.width === 0 || r.height === 0) return null;
+  const unit = (r.width + r.height) / MAGNIFIER_BASE_SIZE;
   return {
-    x: toRatio((clientX - r.left) / r.width),
-    y: toRatio((clientY - r.top) / r.height),
+    x: toRatio((clientX - r.left + offset.x * unit) / r.width),
+    y: toRatio((clientY - r.top + offset.y * unit) / r.height),
   };
 }
+
+const NO_OFFSET = { x: 0, y: 0 };
 
 type Loaded = { postId: PostId; url: string } | { postId: PostId; error: true };
 
@@ -81,6 +95,7 @@ export function RoomPhoto({
   className,
   children,
   onPick,
+  pickOffset = NO_OFFSET,
   pickLabel,
 }: Props) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -136,12 +151,22 @@ export function RoomPhoto({
                 if (e.button !== 0) return;
                 // 押したまま写真の外に出ても、ついてくるようにする
                 e.currentTarget.setPointerCapture(e.pointerId);
-                const p = pointIn(e.currentTarget, e.clientX, e.clientY);
+                const p = pointIn(
+                  e.currentTarget,
+                  e.clientX,
+                  e.clientY,
+                  pickOffset,
+                );
                 if (p) onPick(p);
               }}
               onPointerMove={(e) => {
                 if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-                const p = pointIn(e.currentTarget, e.clientX, e.clientY);
+                const p = pointIn(
+                  e.currentTarget,
+                  e.clientX,
+                  e.clientY,
+                  pickOffset,
+                );
                 if (p) onPick(p);
               }}
               onClick={(e) => {
