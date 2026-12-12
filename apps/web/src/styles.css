@@ -467,6 +467,9 @@ button:focus-visible {
   color: var(--muted);
   cursor: pointer;
   white-space: nowrap;
+  /* 続けて押したときに、文字が選ばれて青くならないようにする（Safari は接頭辞つきだけ効く版がある） */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* 押せないとき（待機画面のお題の出し方を、ホスト以外が見るとき）。選んでいるほうの色はそのまま出す */
