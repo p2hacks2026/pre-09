@@ -179,7 +179,7 @@ export function Lobby({
           )
         ) : (
           <section className="card lobby-room" aria-labelledby="room-title">
-            <h2 id="room-title" className="card-title">
+            <h2 id="room-title" className="card-title room-title">
               ルーム ID
             </h2>
             <div className="room-code-row">
