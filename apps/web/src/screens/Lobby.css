@@ -180,13 +180,15 @@
   container-type: size;
 }
 
-/* モードの絵。3 枚を同じ場所に重ね、いまのモードだけを見せる（大きさが同じなので、切り替えても枠は動かない）。
+/* モードの絵。3 枚を同じ大きさで置き、いまのモードだけをまん中に見せる（大きさが同じなので、切り替えても枠は動かない）。
+   切り替えると、ふりかえりのカードのように横に動く。はみ出したぶんは切る（左右の矢印にかからず、スクロールバーも出ないように）。
    高さは、中身の高さに合わせて変える。スマホでは絵を大きく見せたいので、メンバーの 1 行目までが見えればよいことにし、
    2 行目から下はスクロールで見てもらう（--mode-image-rest は、そこまでの、絵のほかの部分の高さ）。
    上限は、左右の矢印のあいだの幅（100cqw - 126px）に絵が収まる高さ */
 .mode-images {
   --mode-image-rest: 470px;
   display: grid;
+  overflow: hidden;
   width: 100%;
   height: clamp(
     112px,
@@ -206,11 +208,28 @@
   height: 100%;
   min-height: 0;
   object-fit: contain;
-  visibility: hidden;
+  /* まん中から離れるほど薄くする。左右の端から反対の端へ移る絵は、透明なまま動くので見えない */
+  opacity: 0;
+  transition:
+    translate 0.4s ease-out,
+    opacity 0.4s ease-out;
+}
+
+.mode-image.prev {
+  translate: -100% 0;
+}
+
+.mode-image.next {
+  translate: 100% 0;
 }
 
 .mode-image.current {
-  visibility: visible;
+  opacity: 1;
+}
+
+/* モードの名前と説明の文。切り替えたときに、ふわっと出す（fade-in は src/styles.css） */
+.mode-text {
+  animation: fade-in 0.4s ease-out;
 }
 
 @media (min-width: 900px) and (orientation: landscape) {
@@ -264,8 +283,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mode-dot {
+  .mode-dot,
+  .mode-image {
     transition: none;
+  }
+
+  .mode-text {
+    animation: none;
   }
 }
 
@@ -410,6 +434,51 @@
 
   .member {
     height: 52px;
+  }
+
+  /* 下の @container で、参加者の枠の幅を見るため */
+  .lobby-members {
+    container: lobby-members / inline-size;
+  }
+
+  /* PC で、10 文字の名前・「ホスト」・「あなた」・編集ボタンが全部入る幅があるときは、行の中身を大きくする。
+     行の高さ（52px）は変えないので、枠の高さは変わらない。幅が足りないときは、名前が切れないよう小さいまま */
+  @container lobby-members (min-width: 400px) {
+    .member {
+      gap: 8px;
+      font-size: 17px;
+    }
+
+    .member.empty {
+      font-size: 15px;
+    }
+
+    .member .avatar {
+      width: 36px;
+      height: 36px;
+    }
+
+    .member .badge {
+      padding: 1px 8px;
+      font-size: 13px;
+    }
+
+    .member .badge svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* アイコンの右端を枠の余白の位置にそろえるぶん（ボタンとアイコンの差の半分）も、合わせて変える */
+    .member .member-action {
+      width: 40px;
+      height: 40px;
+      margin-right: -10px;
+    }
+
+    .member .member-action svg {
+      width: 20px;
+      height: 20px;
+    }
   }
 }
 
