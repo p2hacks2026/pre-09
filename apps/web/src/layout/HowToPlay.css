@@ -37,3 +37,12 @@
 .howto-modes li p {
   margin: 0;
 }
+
+/* 手順の下のイラスト。幅 240px までに縮め、まん中に置く */
+.howto-image {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+  margin: 8px auto 4px;
+}

@@ -1,3 +1,6 @@
+import commentImage from "../assets/howto/comment.webp";
+import postImage from "../assets/howto/post.webp";
+import reactionImage from "../assets/howto/reaction.webp";
 import { IN_DISCORD } from "../discord";
 import { MODE_INFO, MODES, PROMPT_STYLE_LABEL } from "../modes";
 import "./HowToPlay.css";
@@ -11,6 +14,31 @@ const { none, random, host } = PROMPT_STYLE_LABEL;
 /** 後ろに文をつなぐため、文の終わりの記号がなければ「。」を足す */
 function withPeriod(text: string): string {
   return /[。！？!?]$/.test(text) ? text : `${text}。`;
+}
+
+/**
+ * 遊び方の手順の下に置くイラスト（チームで描いた絵）。説明の文と同じことを描いているので、読み上げない（alt は空）。
+ * width・height は絵の大きさ（画面では CSS で縮める。読み込む前から場所を取っておくため）
+ */
+function HowToImage({
+  src,
+  width,
+  height,
+}: {
+  src: string;
+  width: number;
+  height: number;
+}) {
+  return (
+    <img
+      className="howto-image"
+      src={src}
+      alt=""
+      width={width}
+      height={height}
+      loading="lazy"
+    />
+  );
 }
 
 export function HowToPlay() {
@@ -43,6 +71,7 @@ export function HowToPlay() {
           <li>
             <strong>写真を選んで、本人のコメントを書く</strong>
             <p>写真を 1 枚選んで、写真について、なんでも書いてみよう。</p>
+            <HowToImage src={postImage} width={480} height={505} />
           </li>
           <li>
             <strong>ほかの人の写真にコメントする</strong>
@@ -50,6 +79,7 @@ export function HowToPlay() {
               ほかの人の写真を 1
               枚ずつ見て、どう見えたかを書こう。気になったところを押して、そこにコメントすることもできるよ。誰が撮ったかは、まだ秘密。
             </p>
+            <HowToImage src={commentImage} width={480} height={391} />
           </li>
           <li>
             <strong>1 枚ずつ見せ合う</strong>
@@ -64,6 +94,7 @@ export function HowToPlay() {
             <p>
               いいな、なるほど、と思ったら、リアクションを送ろう。押したマークが、みんなの画面にふわっと浮かぶよ。
             </p>
+            <HowToImage src={reactionImage} width={480} height={474} />
           </li>
         </ol>
       </section>
