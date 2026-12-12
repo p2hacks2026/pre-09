@@ -21,6 +21,9 @@
   /* どんな写真の上でも見えるよう、白いふちを付ける */
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #fff)
     drop-shadow(0 1px 3px rgb(0 0 0 / 0.35));
+  /* 虫眼鏡ごとに描く層を分ける。iPhone の Safari では、ドラッグで動かしたときに、影（drop-shadow）の
+     はみ出したところが描き直されず、写真の上に跡が残るため */
+  will-change: transform;
 }
 
 /* 虫眼鏡の大きさ（小・中・大）。コメントを書いた人が選ぶ（packages/shared の MagnifierSizeSchema） */
