@@ -1,0 +1,39 @@
+/* 名前の入力欄（form/NameField.tsx）。後ろに同じ文字を並べた層を重ね、上限を超えた分に赤い背景を付ける
+   （LimitedTextarea と同じ作り）。層の文字は透明にし、余白・枠は入力欄とそろえる。文字数は入力欄の右端の中に出す */
+.name-field {
+  position: relative;
+  background: var(--surface);
+  border-radius: var(--radius-inner);
+}
+
+.name-field input[type="text"] {
+  position: relative;
+  display: block;
+  background: transparent;
+  padding-right: 64px;
+}
+
+.name-field-backdrop {
+  position: absolute;
+  inset: 0;
+  padding: 10px 64px 10px 12px;
+  border: 1px solid transparent;
+  white-space: pre;
+  overflow: hidden;
+  color: transparent;
+  pointer-events: none;
+}
+
+.name-field-backdrop mark {
+  color: transparent;
+  background: color-mix(in srgb, var(--error) 28%, transparent);
+}
+
+.name-field .char-count {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  margin: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+}

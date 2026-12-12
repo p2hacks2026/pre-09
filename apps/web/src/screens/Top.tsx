@@ -9,7 +9,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { ApiError, createRoom, joinRoom } from "../api";
 import character from "../assets/character.webp";
 import logo from "../assets/logo.webp";
-import { NameField } from "../form/NameField";
+import { isNameOverLimit, NameField } from "../form/NameField";
 import { HelpMenu } from "../layout/HelpMenu";
 import { LegalNotice } from "../layout/LegalDocs";
 import { Modal } from "../layout/Modal";
@@ -164,7 +164,11 @@ function CreatePanel({ name, onNameChange, onEnter }: PanelProps) {
         </p>
       )}
       <LegalNotice action="作成" />
-      <button type="submit" className="btn modal-submit" disabled={busy}>
+      <button
+        type="submit"
+        className="btn modal-submit"
+        disabled={busy || isNameOverLimit(name)}
+      >
         作成
       </button>
     </form>
@@ -267,7 +271,9 @@ function JoinPanel({ name, onNameChange, onEnter }: PanelProps) {
       <button
         type="submit"
         className="btn modal-submit"
-        disabled={busy || typed.length < 6 || !!formatError}
+        disabled={
+          busy || typed.length < 6 || !!formatError || isNameOverLimit(name)
+        }
       >
         参加
       </button>
