@@ -6,7 +6,7 @@ import {
   SquareArrowRightEnter,
   SquarePlus,
 } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, createRoom, joinRoom } from "../api";
 import character from "../assets/character.webp";
 import logo from "../assets/logo.webp";
@@ -227,41 +227,10 @@ function CreatePanel({ name, onNameChange, onEnter }: PanelProps) {
 }
 
 /**
- * ルーム ID の入力欄の、画面の横の位置 clientX にいちばん近い、数字のあいだの位置。
- * 数字は同じ幅（tabular-nums）で真ん中にそろえているので、同じ字の幅を測って割り出す
+ * 指で操作する端末（スマホ・タブレット）か。ルーム ID の欄で、カーソルを数字のあいだに置かせないのに使う
+ * （iPhone の Safari では、タップした数字のあいだにカーソルを置けないため、いつも末尾にそろえる）
  */
-function caretAtPoint(el: HTMLInputElement, clientX: number): number {
-  const text = el.value;
-  if (!text) return 0;
-  const style = getComputedStyle(el);
-  const probe = document.createElement("span");
-  probe.textContent = text;
-  Object.assign(probe.style, {
-    position: "absolute",
-    visibility: "hidden",
-    whiteSpace: "pre",
-    fontFamily: style.fontFamily,
-    fontSize: style.fontSize,
-    fontWeight: style.fontWeight,
-    fontVariantNumeric: style.fontVariantNumeric,
-    letterSpacing: style.letterSpacing,
-  });
-  document.body.append(probe);
-  const textWidth = probe.getBoundingClientRect().width;
-  probe.remove();
-  const rect = el.getBoundingClientRect();
-  const left =
-    rect.left +
-    parseFloat(style.borderLeftWidth) +
-    parseFloat(style.paddingLeft);
-  const right =
-    rect.right -
-    parseFloat(style.borderRightWidth) -
-    parseFloat(style.paddingRight);
-  const start = left + (right - left - textWidth) / 2;
-  const index = Math.round(((clientX - start) / textWidth) * text.length);
-  return Math.min(Math.max(index, 0), text.length);
-}
+const TOUCH_SCREEN = window.matchMedia("(pointer: coarse)").matches;
 
 /** 「ルームに参加」のポップアップの中身: ルーム ID と名前を入れて参加する */
 function JoinPanel({
@@ -276,13 +245,33 @@ function JoinPanel({
   // 日本語入力の変換中に書き換えると入力が壊れるので、変換中は入力をそのまま持ち、変換が終わってから数字だけにする
   const [input, setInput] = useState(initialRoomId);
   const [composing, setComposing] = useState(false);
+  // 変換中か（イベントの中から、いまの値を読むため）
+  const composingRef = useRef(false);
+  composingRef.current = composing;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const roomIdRef = useRef<HTMLInputElement>(null);
-  // 入力欄に指が触れたときの位置と時刻（タップか、長押し・スクロールかを見分ける）
-  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(
-    null,
-  );
+  // 入力欄に指が触れたときの位置（タップか、指を動かしたかを見分ける）
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  // 長押しなどで、数字のあいだにカーソルを置いたり範囲を選んだりしても、末尾に戻す（スマホだけ）。
+  // 入力欄の中のカーソルの動き（selectionchange）は、いまのブラウザでは入力欄に届き、React の onSelect では受け取れない
+  // ことがあるので、入力欄と document の両方で見る
+  useEffect(() => {
+    const el = roomIdRef.current;
+    if (!TOUCH_SCREEN || !el) return;
+    const toEnd = () => {
+      if (document.activeElement !== el || composingRef.current) return;
+      const end = el.value.length;
+      if (el.selectionStart !== end || el.selectionEnd !== end)
+        el.setSelectionRange(end, end);
+    };
+    el.addEventListener("selectionchange", toEnd);
+    document.addEventListener("selectionchange", toEnd);
+    return () => {
+      el.removeEventListener("selectionchange", toEnd);
+      document.removeEventListener("selectionchange", toEnd);
+    };
+  }, []);
   const nameRef = useRef<HTMLInputElement>(null);
   /**
    * 入力欄の中身を、数字だけにして入れる（途中に打った数字は上書きする）。
@@ -364,25 +353,23 @@ function JoinPanel({
             const t = e.touches[0];
             touchStartRef.current =
               e.touches.length === 1 && t
-                ? { x: t.clientX, y: t.clientY, time: Date.now() }
+                ? { x: t.clientX, y: t.clientY }
                 : null;
           }}
           onTouchEnd={(e) => {
-            // iPhone の Safari は、タップしたカーソルを単語のはじめか終わりにしか置かず、数字だけのルーム ID では
-            // 途中に置けない。間違えた数字を打ち直せるよう、タップしたところにいちばん近い数字のあいだに置く。
-            // Safari に置かせてから置き直すと、一瞬末尾に出るので、Safari の動き（カーソルを置く・クリック）を止めて、
-            // フォーカスもカーソルもこちらで置く。長押し（範囲の選択・虫眼鏡）と、指を動かしたときはそのまま
+            // スマホでは、カーソルをいつも末尾に置く。Safari に置かせてから末尾に移すと、一瞬先頭に出ることがあるので、
+            // タップしたときは Safari の動き（カーソルを置く・クリック）を止めて、フォーカスもカーソルもこちらで置く。
+            // 指を動かしたとき（スクロール）はそのまま
             const start = touchStartRef.current;
             touchStartRef.current = null;
             const t = e.changedTouches[0];
             if (!start || !t || composing) return;
-            const moved = Math.hypot(t.clientX - start.x, t.clientY - start.y);
-            if (moved > 10 || Date.now() - start.time > 400) return;
+            if (Math.hypot(t.clientX - start.x, t.clientY - start.y) > 10)
+              return;
             const el = e.currentTarget;
             e.preventDefault();
             el.focus();
-            const caret = caretAtPoint(el, t.clientX);
-            el.setSelectionRange(caret, caret);
+            el.setSelectionRange(el.value.length, el.value.length);
           }}
         />
       </div>
