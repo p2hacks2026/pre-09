@@ -59,6 +59,26 @@
   margin-bottom: 8px;
 }
 
+/* 「はじめカタ！」の「ルームを作成」「ルームに参加」の小見出し */
+.howto h4 {
+  margin-top: 12px;
+  margin-bottom: 4px;
+  font-size: 15px;
+}
+
+/* 本文の中の、画面のボタンの名前。ボタンと同じオレンジの札にする（オレンジの上の文字は白） */
+.howto-button-label {
+  display: inline-block;
+  margin: 0 2px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.9em;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
 .howto-modes {
   padding-left: 1.4em;
 }
