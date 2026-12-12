@@ -203,7 +203,10 @@ export function Result({ room, roomState, connected, send }: Props) {
           {photos.map((photo, i) => {
             const author = playerOf(photo.authorId);
             return (
-              <section key={photo.id} className="card result-item">
+              <section
+                key={photo.id} // いま見ているカード。PC では、端に少し見えている前後のカードを半透明にする
+                className={`card result-item${i === current ? " current" : ""}`}
+              >
                 <RoomPhoto
                   room={room}
                   postId={photo.id}

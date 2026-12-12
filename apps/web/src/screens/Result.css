@@ -209,9 +209,16 @@
     grid-row: 1 / span 2;
   }
 
+  /* 端に少し見えている前後のカードは半透明にする。切り替わるときは、ゆっくり変える（点滅させない） */
   .result-track > .result-item {
     flex: 0 0 var(--result-card-w);
     scroll-snap-align: center;
+    opacity: 0.4;
+    transition: opacity 0.3s ease-out;
+  }
+
+  .result-track > .result-item.current {
+    opacity: 1;
   }
 
   /* 4:3 の写真が、すき間なくぴったり収まる枠 */
@@ -223,7 +230,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .result-dot {
+  .result-dot,
+  .result-track > .result-item {
     transition: none;
   }
 }
