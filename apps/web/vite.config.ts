@@ -19,7 +19,8 @@ export default defineConfig({
         // フォント（太さと文字の範囲ごとに分かれていて、全部で数 MB ある）と、HEIC の写真を変換する部品（3MB ほど）は、
         // 全部を先に保存すると最初に重くなるので、使ったときに保存する（下の runtimeCaching）
         globPatterns: ["**/*.{html,js,css,webp,png,svg,ico,webmanifest}"],
-        globIgnores: ["**/heicWorker-*.js"],
+        // OGP の画像（ogp.png）は、画面では使わないので保存しない
+        globIgnores: ["**/heicWorker-*.js", "ogp.png"],
         // 画面の URL（/ など）を開いたら、保存した index.html を返す。
         // /api・/discord-cdn と、ファイル（ライセンスの全文など、拡張子のあるもの）は、そのままサーバーに送る
         navigateFallback: "index.html",

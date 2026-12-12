@@ -332,6 +332,7 @@ biome.json           リント・フォーマット（Biome）の設定
 - `apps/web/public/` のファイルは、ビルドでそのまま `dist` に写され、同じパスで配信される。
   - `third-party-licenses.txt`: ブラウザに配信しているライブラリとフォントのライセンスの全文（`/third-party-licenses.txt` で見られる）。下の「作業のルール」のとおり、ライブラリを足したら更新する
   - `favicon.ico`・`apple-touch-icon.png`: ファビコンと、iPhone のホーム画面に追加したときのアイコン（作り方は `apps/web/CLAUDE.md` の「ファビコン・アプリのアイコン」）
+  - `ogp.png`: リンクを貼ったときに出る画像（`apps/web/CLAUDE.md` の「OGP」）
   - `manifest.webmanifest`・`pwa-192.png`・`pwa-512.png`・`pwa-maskable-512.png`: PWA のマニフェストと、そこに書いたアイコン（`apps/web/CLAUDE.md` の「PWA」）
 
 ### 作業のルール

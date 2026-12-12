@@ -4,12 +4,29 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ミカタ！</title>
+    <meta name="description" content="1 枚の写真に、みんなのミカタ（見方）をぶつけ合うツール" />
+    <!-- OGP（リンクを貼ったときに出る題名・説明・画像）。決まりごとは apps/web/CLAUDE.md の「OGP」 -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:title" content="ミカタ！" />
+    <meta property="og:description" content="1 枚の写真に、みんなのミカタ（見方）をぶつけ合うツール" />
+    <meta property="og:image" content="https://mikata.hiraganas.workers.dev/ogp.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="「ミカタ！」のロゴと、カメラを持った鳥のイラスト" />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- ファビコン（アバター 01 から作ったもの。作り方は apps/web/CLAUDE.md の「ファビコン」） -->
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- PWA（ホーム画面に追加して使う）。作り方は apps/web/CLAUDE.md の「PWA」 -->
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#f4f6ea" />
+    <!-- Discord に貼ったときの埋め込みの色（オレンジ）。ブラウザではアドレスバーなどの色になるので、
+         すぐに画面の背景の色に戻す（Discord はスクリプトを動かさず、書いてある値を読む） -->
+    <meta name="theme-color" content="#f88f1f" />
+    <script>
+      document.querySelector('meta[name="theme-color"]').content = "#f4f6ea";
+    </script>
   </head>
   <body>
     <div id="root"></div>
