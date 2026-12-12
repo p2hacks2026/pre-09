@@ -37,12 +37,11 @@
   --photo-bg: #ebe7df;
   /* 枠の中に置く角丸のもの（写真・入力欄・コメントのカードなど）の角丸 */
   --radius-inner: 6px;
-  /*
-   * 枠（.card など）の角丸。中に角丸のものを置くときは「外側の角丸 = 内側の角丸 + 間の余白」にすると、
-   * 角の線が平行にそろって見える。.card の内側の余白は 12px なので、--radius-inner に 12px を足す。
-   * 余白の違う枠（ポップアップ・ヘルプの吹き出し）は、その枠の CSS で同じように足す
-   */
-  --radius: calc(var(--radius-inner) + 12px);
+  /* 枠（.card・ポップアップ・参加者の一覧など）の角丸。丸くなりすぎないよう、余白の広い枠でも、これより大きくしない */
+  --radius: 16px;
+  /* ボタンの角丸。端を丸くしきらない。低いボタン（.btn.small）は、丸く見えすぎないよう小さくする */
+  --radius-button: 14px;
+  --radius-button-small: 10px;
   /*
    * 字の上と下の空きを詰める量（行の高さが 1.55 の文に使う）。
    * Zen Maru Gothic は字の上に 0.27em ほどの空きがあり、行の高さ 1.55 で上下に 0.075em ずつ足されるので、
@@ -51,6 +50,11 @@
    */
   --trim-top: -0.3em;
   --trim-bottom: -0.2em;
+  /*
+   * ボタンの下の余白に足す量。字が行の真ん中より 0.04em ほど下に描かれるので、下の余白をその 2 倍だけ広げて中身を上げ、
+   * 文字とアイコンをボタンの真ん中に置く。.btn の padding を書き換えるときは、下の余白にこれを足す
+   */
+  --btn-lift: 0.08em;
   /* 画面の幅の上限と、左右の余白。PC の幅では下の @media で広げる */
   --app-max: 1280px;
   --side: 12px;
@@ -190,6 +194,12 @@ h1 {
   font-weight: 700;
 }
 
+/* ボタンの文字の横のアイコンを、文字の高さに合わせて少し下げる。
+   Zen Maru Gothic の字は行の真ん中より 0.04em ほど下に描かれ、そのままだとアイコンが上にずれて見えるため */
+.btn > svg {
+  translate: 0 0.04em;
+}
+
 /* 文の先頭にアイコンを置くとき。アイコンは 1 行目の高さにそろえる */
 .with-icon {
   display: flex;
@@ -263,9 +273,9 @@ button:focus-visible {
   align-items: center;
   justify-content: center;
   min-height: 48px;
-  padding: 10px 20px;
+  padding: 10px 20px calc(10px + var(--btn-lift));
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-button);
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 700;
@@ -317,7 +327,6 @@ button:focus-visible {
   /* 色の付いたボタン */
 
   .btn:not(.ghost):not(:disabled):hover,
-  .help-button:hover,
   .toggle:not(:disabled):hover {
     filter: brightness(0.9);
   }
@@ -337,7 +346,8 @@ button:focus-visible {
 
 .btn.small {
   min-height: 36px;
-  padding: 6px 14px;
+  padding: 5px 14px calc(5px + var(--btn-lift));
+  border-radius: var(--radius-button-small);
   font-size: 14px;
 }
 

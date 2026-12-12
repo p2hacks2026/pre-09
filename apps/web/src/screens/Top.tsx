@@ -1,5 +1,11 @@
 import { PlayerNameSchema, type RoomId, RoomIdSchema } from "@repo/shared";
-import { RefreshCw, SquareArrowRightEnter, SquarePlus } from "lucide-react";
+import {
+  CircleQuestionMark,
+  RefreshCw,
+  Settings,
+  SquareArrowRightEnter,
+  SquarePlus,
+} from "lucide-react";
 import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { ApiError, createRoom, joinRoom } from "../api";
 import character from "../assets/character.webp";
@@ -7,6 +13,7 @@ import logo from "../assets/logo.webp";
 import { isNameOverLimit, NameField } from "../form/NameField";
 import { BuildInfo } from "../layout/BuildInfo";
 import { HelpMenu } from "../layout/HelpMenu";
+import { HowToPlay } from "../layout/HowToPlay";
 import { LegalNotice } from "../layout/LegalDocs";
 import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
@@ -35,6 +42,7 @@ const messageOf = (e: unknown) =>
 
 /**
  * 最初の画面。キャラクターとロゴの下に「ルームを作成」「ルームに参加」を並べ、押すとポップアップで入力してもらう。
+ * その下に「遊び方」「設定」を左右に分けて置く。
  * スマホでは縦に、PC では左にロゴとボタン、右にキャラクターを並べる
  */
 export function Top({ onEnter, notice, invitedRoomId, onInviteClose }: Props) {
@@ -43,6 +51,7 @@ export function Top({ onEnter, notice, invitedRoomId, onInviteClose }: Props) {
   );
   // 新しいバージョンがあるか（PWA）。遊んでいる途中に入れ替えないよう、トップ画面にいるときだけ知らせる
   const { needRefresh } = usePwa();
+  const [howToOpen, setHowToOpen] = useState(false);
   // 作成と参加を切り替えても、入れた名前は残す
   // 前に使った名前を、はじめから入れておく（部屋から抜けて入り直すとき、入れ直さなくてよいように）
   const [name, setName] = useState(loadLastName);
@@ -106,11 +115,38 @@ export function Top({ onEnter, notice, invitedRoomId, onInviteClose }: Props) {
               />
               ルームに参加
             </button>
+            <div className="top-sub-menu">
+              <button
+                type="button"
+                className="btn ghost top-sub-button"
+                aria-haspopup="dialog"
+                onClick={() => setHowToOpen(true)}
+              >
+                <CircleQuestionMark
+                  className="top-button-icon"
+                  aria-hidden="true"
+                />
+                遊び方
+              </button>
+              {/* TODO: 設定の中身はまだない（あとで作る）。いまは押しても何も起きない */}
+              <button type="button" className="btn ghost top-sub-button">
+                <Settings className="top-button-icon" aria-hidden="true" />
+                設定
+              </button>
+            </div>
           </div>
         </div>
       </div>
       <BuildInfo />
       <HelpMenu />
+      <Modal
+        open={howToOpen}
+        onClose={() => setHowToOpen(false)}
+        title="遊び方"
+      >
+        {/* 開くたびに 1 ページ目から見せるため、閉じているあいだは出さない */}
+        {howToOpen && <HowToPlay />}
+      </Modal>
       <Modal open={panel === "create"} onClose={close} title="ルームを作成">
         {/* 閉じたら中身を消し、次に開いたときにエラーなどが残らないようにする */}
         {panel === "create" && (

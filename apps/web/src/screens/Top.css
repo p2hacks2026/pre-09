@@ -7,7 +7,7 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  /* 下は、右下の「？」ボタンとボタンが重ならず、ボタンが下に寄りすぎないように、画面の高さに合わせて空ける */
+  /* 下は、右下のメニューのボタンとボタンが重ならず、ボタンが下に寄りすぎないように、画面の高さに合わせて空ける */
   padding: 16px 0 max(80px, 14dvh);
 }
 
@@ -18,7 +18,7 @@
   display: block;
   flex: 1 1 0px;
   width: auto;
-  min-height: 100px;
+  min-height: 72px;
   max-height: min(32dvh, 400px);
 }
 
@@ -44,7 +44,7 @@
   height: auto;
 }
 
-/* ボタン 2 つを縦に並べる */
+/* ボタンを縦に並べる。一番下の段（.top-sub-menu）だけ左右に分ける */
 .top-menu {
   display: flex;
   flex-direction: column;
@@ -83,8 +83,7 @@
   width: 100%;
   min-height: 52px;
   gap: 0.5em;
-  padding: 0 1em;
-  border-radius: 14px;
+  padding: 0 1em var(--btn-lift);
   font-size: 18px;
   white-space: nowrap;
 }
@@ -93,6 +92,30 @@
   flex: none;
   width: 1.2em;
   height: 1.2em;
+}
+
+/* 「遊び方」「設定」。左右に半分ずつ */
+.top-sub-menu {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* 主なボタン（作成・参加）より目立たないよう、白い背景にして、少し小さくする */
+.btn.ghost.top-sub-button {
+  min-height: 44px;
+  gap: 0.4em;
+  padding: 0 0.5em var(--btn-lift);
+  background: var(--field-bg);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+/* マウスを乗せたら、背景の色を少し暗くする（PC だけ） */
+@media (hover: hover) and (pointer: fine) {
+  .btn.ghost.top-sub-button:hover {
+    background-color: color-mix(in srgb, var(--field-bg), black 6%);
+  }
 }
 
 /* PC・横向きのタブレットでは、左にロゴとボタン、右にキャラクターを並べる。
@@ -122,17 +145,19 @@
   .top-main {
     flex: none;
     width: 46.5cqi;
-    gap: 10dvh;
+    gap: 8dvh;
   }
 
+  /* 縦の短い画面でスクロールが出ないよう、高さが画面の 40% を超えない幅までにする */
+
   .brand-title {
-    width: 100%;
+    width: min(100%, 100dvh);
   }
 
   .top-menu {
     width: 60%;
     max-width: none;
-    gap: 4dvh;
+    gap: 3dvh;
     /* ボタンの文字の大きさを、ボタンの幅に合わせて決める（cqi） */
     container-type: inline-size;
   }
@@ -140,7 +165,7 @@
   .top-button {
     min-height: max(52px, 10dvh);
     gap: 0.7em;
-    padding: 0 0.9em;
+    padding: 0 0.9em var(--btn-lift);
     border-radius: 0.45em;
     /* 左右の余白 1.8 ＋ アイコン 1 ＋ すき間 0.7 ＋「ルームを作成」6 ＝ 文字 9.5 個分が、ボタンの幅からはみ出さない大きさにする */
     font-size: clamp(18px, min(8.5cqi, 4dvh), 44px);
@@ -149,6 +174,15 @@
   .top-button-icon {
     width: 1em;
     height: 1em;
+  }
+
+  .top-sub-menu {
+    gap: 4cqi;
+  }
+
+  .btn.ghost.top-sub-button {
+    min-height: max(44px, 7.5dvh);
+    font-size: clamp(15px, min(6.5cqi, 2.9dvh), 32px);
   }
 }
 

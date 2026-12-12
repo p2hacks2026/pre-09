@@ -60,7 +60,7 @@ const PAGE_PADDING = 16;
 const CARD_WIDTH = 360;
 /** カードの内側の余白と角丸（.card と同じ） */
 const CARD_PADDING = 12;
-const CARD_RADIUS = 18;
+const CARD_RADIUS = 16;
 /** カードの中に置くもの（写真・本人のコメント・コメントのカード）の角丸 */
 const INNER_RADIUS = 6;
 const INNER_WIDTH = CARD_WIDTH - CARD_PADDING * 2;

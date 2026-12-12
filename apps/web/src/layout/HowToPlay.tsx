@@ -7,7 +7,7 @@ import { IN_DISCORD } from "../discord";
 import { MODE_INFO, MODES, PROMPT_STYLE_LABEL } from "../modes";
 import "./HowToPlay.css";
 
-// 遊び方の本文。ヘルプ（HelpMenu・HeaderHelpButton）の「遊び方」から、ポップアップで出す。
+// 遊び方の本文。トップ画面の「遊び方」（screens/Top.tsx）と、Discord のヘルプ（HeaderHelpButton）の「遊び方」から、ポップアップで出す。
 // 1 ページずつ横にスクロールして見る（カルーセル）。左右のボタンと、下の点でも動かせる。
 // 流れはアプリの動きに合わせる。進み方やフェーズを変えたら、ここも直す。
 // 制限時間や人数のような仮の値は書かない（変わったときに文がずれるため）

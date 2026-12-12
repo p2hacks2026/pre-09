@@ -21,6 +21,18 @@
   align-items: start;
 }
 
+/* 待機画面の枠は、ほかの画面の枠（12px）より内側の余白を広くする */
+.lobby > .card {
+  padding: 16px;
+}
+
+/* 縦の短い画面では、スクロールが増えないよう、上下は広げない */
+@media (max-width: 899.98px) and (max-height: 789px), (max-height: 689px) {
+  .lobby > .card {
+    padding-block: 12px;
+  }
+}
+
 /* PC・横向きのタブレットでは左右 6:4 に分ける */
 @media (min-width: 900px) and (orientation: landscape) {
   .lobby {
@@ -234,7 +246,7 @@
 
 /* 「オススメ！」の吹き出し。しっぽの先をオレンジの上の端に付け、ボタンの真ん中に置く。
    label の上の端から、透明な border（2px）の分だけ下げる（styles.css の .segmented label）。
-   ボタン（「なし」は幅 50px ほど）より広いときは左右に少しはみ出すが、カードの内側の余白（12px）に収まる */
+   ボタン（「なし」は幅 50px ほど）より広いときは左右に少しはみ出すが、カードの内側の余白（16px）に収まる */
 .recommend-bubble {
   position: absolute;
   bottom: calc(100% - 2px);
@@ -267,11 +279,11 @@
   white-space: nowrap;
 }
 
-/* 「お題」は、切り替えの真ん中ではなく左上に置き、点線との間を、ほかの見出しと同じく左の余白（12px）とそろえる。
-   上の padding（10px + 17px）のうち 15px ぶんと、字の上の空きを戻す */
+/* 「お題」は、切り替えの真ん中ではなく左上に置き、点線との間を、ほかの見出しと同じく左の余白（16px）とそろえる。
+   上の padding（10px + 17px）のうち 11px ぶんと、字の上の空きを戻す */
 .lobby-prompt-title {
   align-self: flex-start;
-  margin-top: calc(var(--trim-top) - 15px);
+  margin-top: calc(var(--trim-top) - 11px);
   font-size: 14px;
   font-weight: 700;
 }

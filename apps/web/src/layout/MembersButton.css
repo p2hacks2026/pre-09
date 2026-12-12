@@ -1,4 +1,4 @@
-/* ヘッダーの右上の「参加者」のボタンと、参加者の一覧（スマホは下のシート、PC は吹き出し） */
+/* ヘッダーの右上の「メンバー」のボタンと、参加者の一覧（スマホは下のシート、PC は吹き出し） */
 
 /* スマホではアイコンだけにする（文字は PC の幅だけ出す。下の @media） */
 .members-button-label {
@@ -14,7 +14,8 @@
 }
 
 /* 幕と一覧は、開くときも閉じるときもふわっと出し入れする（点滅させない）。
-   一覧は少し小さいところから出す（下にずらすと、画面からはみ出してスクロールバーが出るため）。
+   一覧は、スマホでは大きさを変えずに少し下から、PC ではしっぽの先から広がるように出す（下の @media）。
+   position: fixed なので、下にずらして画面からはみ出しても、スクロールバーは出ない。
    閉じるときは、薄くなり終わってから visibility を hidden にして、押せない・フォーカスできないようにする */
 .members-overlay,
 .members-panel {
@@ -27,7 +28,7 @@
 }
 
 .members-panel {
-  transform: scale(0.96);
+  transform: translateY(40px);
 }
 
 .members-overlay.open,
@@ -55,13 +56,11 @@
   max-height: 70dvh;
   padding: 16px calc(16px + var(--sair)) calc(16px + var(--saib))
     calc(16px + var(--sail));
-  /* 外側の角丸 = 中の角丸 + 内側の余白（16px）。下は画面の端なので角丸にしない */
-  border-radius: calc(var(--radius-inner) + 16px)
-    calc(var(--radius-inner) + 16px) 0 0;
+  /* 下は画面の端なので角丸にしない */
+  border-radius: var(--radius) var(--radius) 0 0;
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 -8px 24px rgb(0 0 0 / 0.15);
-  transform-origin: bottom center;
 }
 
 /* 開いたときに一覧へフォーカスを移すので、枠線は出さない */
@@ -140,10 +139,14 @@
     width: 300px;
     max-height: calc(100dvh - var(--members-top, 64px) - 26px - var(--saib));
     padding: 12px 16px;
-    border-radius: calc(var(--radius-inner) + 16px);
+    border-radius: var(--radius);
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.2);
     /* しっぽの先（ボタンの真ん中）から広がるように出す */
     transform-origin: calc(100% - var(--members-tail, 22px)) 0;
+  }
+
+  .members-panel:not(.open) {
+    transform: scale(0.96);
   }
 
   /* 吹き出しのしっぽ。ボタンの真ん中を指す（スクロールするのは中の .members-panel-body なので、しっぽは切れない） */
@@ -160,5 +163,12 @@
   /* PC では「×」を出さない（幕・Esc キー・ボタンで閉じる） */
   .members-panel .members-panel-close {
     display: none;
+  }
+}
+
+/* 動きを減らす設定のときは、動かさずに、ふわっと出すだけにする */
+@media (prefers-reduced-motion: reduce) {
+  .members-panel:not(.open) {
+    transform: none;
   }
 }
