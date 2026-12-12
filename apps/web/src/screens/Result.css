@@ -1,5 +1,25 @@
 /* 結果画面 */
 
+/* 見出しと説明の文。PC では幅を写真のカードに合わせ、まん中に置く（下の @media） */
+.result-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 写真ごとのカードを並べるところ。スマホでは縦に並べる */
+.result-track {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 前後の写真へのボタンと、何枚目かの点は、PC だけ出す */
+.result-nav,
+.result-dots {
+  display: none;
+}
+
 /* 見出しと「まとめて保存」。ボタンは右に寄せ、見出しの縦の真ん中にそろえる */
 .result-head {
   display: flex;
@@ -36,7 +56,9 @@
   height: 34dvh;
 }
 
-.result-detail {
+.result-detail,
+.result-owner,
+.result-side {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -72,10 +94,131 @@
 }
 
 @media (min-width: 760px) {
+  /* カードの幅。前後のカードが左右に少し見えるよう、画面の幅より 160px 狭くし、880px までにする。
+     cqw は .screen-body の中身の幅（styles.css） */
+  .result-content,
+  .result-carousel,
+  .result-dots {
+    --result-card-w: min(880px, 100cqw - 160px);
+  }
+
+  /* 見出しと説明の文も、カードの左右の端にそろえる */
+  .result-content {
+    width: 100%;
+    max-width: var(--result-card-w);
+    margin-inline: auto;
+  }
+
+  .result-carousel {
+    position: relative;
+  }
+
+  /* カードを横に並べ、1 枚ずつまん中で止まるようにする。最初と最後のカードもまん中に来るよう、左右に余白を取る。
+     スクロールバーは出さない（左右のボタンと、横のスクロールで動かす） */
+  .result-track {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 16px;
+    padding-inline: calc((100cqw - var(--result-card-w)) / 2);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .result-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 前後の写真へのボタン。左右に見えている前後のカードの、まん中に置く。高さは写真のまん中にそろえる
+     （カードの上の余白 12px + 写真の高さの半分。写真の列の幅は (カードの幅 - 左右の余白 24px - 列の間 10px) / 2 で、4:3） */
+  .result-nav {
+    position: absolute;
+    top: calc(12px + (var(--result-card-w) - 34px) * 0.1875);
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+    transform: translateY(-50%);
+    cursor: pointer;
+  }
+
+  .result-nav.prev {
+    left: calc((100cqw - var(--result-card-w)) / 4 - 4px - 22px);
+  }
+
+  .result-nav.next {
+    right: calc((100cqw - var(--result-card-w)) / 4 - 4px - 22px);
+  }
+
+  /* 端まで来たら出さない */
+  .result-nav:disabled {
+    visibility: hidden;
+  }
+
+  /* 何枚目か（待機画面のモードの点と同じ見た目） */
+  .result-dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .result-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--line);
+    transition: background-color 0.3s ease-out;
+  }
+
+  .result-dot.current {
+    background: var(--ink);
+    transition-duration: 0.08s;
+  }
+
+  /* 左の列に写真と、その下に撮った人・本人のコメント。右の列に、みんなのコメントを上から詰めて並べる。
+     2 つの列は同じ幅。.result-detail の中の 2 つを、カードの格子に直接置く */
   .result-item {
     display: grid;
-    grid-template-columns: 320px 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
     align-items: start;
+  }
+
+  .result-detail {
+    display: contents;
+  }
+
+  .result-item > .room-photo {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .result-owner {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .result-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  /* 端に少し見えている前後のカードは半透明にする。切り替わるときは、ゆっくり変える（点滅させない） */
+  .result-track > .result-item {
+    flex: 0 0 var(--result-card-w);
+    scroll-snap-align: center;
+    opacity: 0.4;
+    transition: opacity 0.3s ease-out;
+  }
+
+  .result-track > .result-item.current {
+    opacity: 1;
   }
 
   /* 4:3 の写真が、すき間なくぴったり収まる枠 */
@@ -84,18 +227,18 @@
     height: auto;
     aspect-ratio: 4 / 3;
   }
+}
 
-  /* コメントは 2 列に並べる（1 枚の写真のコメントは最大 5 件なので、3 行まで） */
-
-  .result-item .comments {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (prefers-reduced-motion: reduce) {
+  .result-dot,
+  .result-track > .result-item {
+    transition: none;
   }
+}
 
-  /* コメントが奇数のときは、最後の行の右が空くので、「保存」をそこに上げる
-     （ボタンの高さ 36px と、.result-detail の間 8px だけ上にずらし、最後の行の下の端にそろえる） */
-
-  .result-save-card.raise {
-    margin-top: -44px;
+/* マウスを乗せたら、色を少し暗くする（PC だけ） */
+@media (hover: hover) and (pointer: fine) {
+  .result-nav:hover {
+    filter: brightness(0.9);
   }
 }

@@ -1,6 +1,6 @@
 import type { ClientMessage, Photo, PlayerId, RoomState } from "@repo/shared";
-import { Download } from "lucide-react";
-import { useState } from "react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { useRef, useState } from "react";
 import { Avatar } from "../avatar/Avatar";
 import {
   type CardPhoto,
@@ -63,6 +63,38 @@ export function Result({ room, roomState, connected, send }: Props) {
 
   // 「もう一度」のポップアップ。次のゲームのお題の出し方を選んでもらう（#150・#178）
   const [againOpen, setAgainOpen] = useState(false);
+
+  // PC の横に並べたカード。いまどのカードを見ているかは、スクロールの位置から決める
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [current, setCurrent] = useState(0);
+  const cardsOf = (track: HTMLDivElement) =>
+    Array.from(track.children) as HTMLElement[];
+  const onTrackScroll = () => {
+    const track = trackRef.current;
+    if (!track) return;
+    // まん中にいちばん近いカード（スマホでは横にスクロールしないので、いつも 0）
+    const center = track.scrollLeft + track.clientWidth / 2;
+    let nearest = 0;
+    cardsOf(track).forEach((card, i) => {
+      const d = Math.abs(card.offsetLeft + card.offsetWidth / 2 - center);
+      const best = cardsOf(track)[nearest];
+      if (best && d < Math.abs(best.offsetLeft + best.offsetWidth / 2 - center))
+        nearest = i;
+    });
+    setCurrent(nearest);
+  };
+  const goTo = (i: number) => {
+    const track = trackRef.current;
+    const card = track && cardsOf(track)[i];
+    if (!track || !card) return;
+    const reduce = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    track.scrollTo({
+      left: card.offsetLeft - (track.clientWidth - card.offsetWidth) / 2,
+      behavior: reduce ? "auto" : "smooth",
+    });
+  };
 
   // 作っている画像と、作れなかった画像
   const [saving, setSaving] = useState<SaveTarget | null>(null);
@@ -134,110 +166,156 @@ export function Result({ room, roomState, connected, send }: Props) {
         )
       }
     >
-      <div className="result-head">
-        <h1>出てきた視点</h1>
-        {photos.length > 1 && (
-          <button
-            type="button"
-            className="btn ghost small result-save"
-            disabled={saving !== null}
-            aria-label="全部の写真の視点カードを 1 枚の画像にして保存"
-            onClick={() => void save("all")}
-          >
-            <Download size={16} aria-hidden="true" />
-            {saving === "all" ? "作成中…" : "まとめて保存"}
-          </button>
+      {/* PC では、写真の枠と同じ幅の 2 列（写真・コメント）に収め、見出しもその幅にそろえる */}
+      <div className="result-content">
+        <div className="result-head">
+          <h1>出てきた視点</h1>
+          {photos.length > 1 && (
+            <button
+              type="button"
+              className="btn ghost small result-save"
+              disabled={saving !== null}
+              aria-label="全部の写真の視点カードを 1 枚の画像にして保存"
+              onClick={() => void save("all")}
+            >
+              <Download size={16} aria-hidden="true" />
+              {saving === "all" ? "作成中…" : "まとめて保存"}
+            </button>
+          )}
+        </div>
+        <p className="lead">みんなのミカタをふりかえってみよう！</p>
+        {saveFailed === "all" && (
+          <p className="error" role="alert">
+            {SAVE_ERROR}
+          </p>
+        )}
+        {roomState?.watching && (
+          <p className="hint">観戦中です。次のゲームから参加できます。</p>
+        )}
+        {photos.length === 0 && (
+          <p className="placeholder">写真が出されませんでした。</p>
         )}
       </div>
-      <p className="lead">みんなのミカタをふりかえってみよう！</p>
-      {saveFailed === "all" && (
-        <p className="error" role="alert">
-          {SAVE_ERROR}
-        </p>
-      )}
-      {roomState?.watching && (
-        <p className="hint">観戦中です。次のゲームから参加できます。</p>
-      )}
-      {photos.length === 0 && (
-        <p className="placeholder">写真が出されませんでした。</p>
-      )}
-      {photos.map((photo, i) => {
-        const author = playerOf(photo.authorId);
-        return (
-          <section key={photo.id} className="card result-item">
-            <RoomPhoto
-              room={room}
-              postId={photo.id}
-              alt={`${i + 1} 枚目の写真`}
-              className="result"
-            >
-              {photo.comments.map(
-                (c) =>
-                  c.point &&
-                  !hidden.has(c.id) && (
-                    <Magnifier
-                      key={c.id}
-                      point={c.point}
-                      avatar={playerOf(c.authorId).avatar}
-                      avatarUrl={playerOf(c.authorId).avatarUrl}
-                    />
-                  ),
-              )}
-            </RoomPhoto>
-            <div className="result-detail">
-              <p className="result-author">
-                <Avatar index={author.avatar} url={author.avatarUrl} />
-                {photo.authorId === room.playerId
-                  ? "あなたの写真"
-                  : `${author.name}さんの写真`}
-              </p>
-              <p className="reason-box">
-                <span className="reason-box-label">本人のコメント</span>
-                {photo.reason}
-              </p>
-              {photo.comments.length === 0 ? (
-                <p className="hint result-no-comments">
-                  コメントはありませんでした。
-                </p>
-              ) : (
-                <ul className="comments">
-                  {photo.comments.map((c) => (
-                    <li key={c.id}>
-                      <CommentCard
-                        {...playerOf(c.authorId)}
-                        text={c.text}
-                        pointed={c.point !== null}
-                        magnifierVisible={!hidden.has(c.id)}
-                        onToggleMagnifier={() => toggle(c.id)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {saveFailed === i && (
-                <p className="error" role="alert">
-                  {SAVE_ERROR}
-                </p>
-              )}
-              <button
-                type="button"
-                className={
-                  // コメントを 2 列に並べるとき、数が奇数なら最後の行の右が空くので、そこに上げる
-                  photo.comments.length % 2 === 1 && saveFailed !== i
-                    ? "btn ghost small result-save result-save-card raise"
-                    : "btn ghost small result-save result-save-card"
-                }
-                disabled={saving !== null}
-                aria-label={`${i + 1} 枚目の写真の視点カードを画像にして保存`}
-                onClick={() => void save(i)}
+      {/* 写真ごとのカード。PC では横に並べ、1 枚ずつ止まるように横にスクロールする（前後のカードが左右の端に少し見える）。
+          スマホでは縦に並べる */}
+      <div className="result-carousel">
+        <div className="result-track" ref={trackRef} onScroll={onTrackScroll}>
+          {photos.map((photo, i) => {
+            const author = playerOf(photo.authorId);
+            return (
+              <section
+                key={photo.id} // いま見ているカード。PC では、端に少し見えている前後のカードを半透明にする
+                className={`card result-item${i === current ? " current" : ""}`}
               >
-                <Download size={16} aria-hidden="true" />
-                {saving === i ? "作成中…" : "保存"}
-              </button>
-            </div>
-          </section>
-        );
-      })}
+                <RoomPhoto
+                  room={room}
+                  postId={photo.id}
+                  alt={`${i + 1} 枚目の写真`}
+                  className="result"
+                >
+                  {photo.comments.map(
+                    (c) =>
+                      c.point &&
+                      !hidden.has(c.id) && (
+                        <Magnifier
+                          key={c.id}
+                          point={c.point}
+                          avatar={playerOf(c.authorId).avatar}
+                          avatarUrl={playerOf(c.authorId).avatarUrl}
+                        />
+                      ),
+                  )}
+                </RoomPhoto>
+                {/* PC では、撮った人と本人のコメント（result-owner）を写真の下に、
+                  みんなのコメント（result-side）を右の列に置く（Result.css） */}
+                <div className="result-detail">
+                  <div className="result-owner">
+                    <p className="result-author">
+                      <Avatar index={author.avatar} url={author.avatarUrl} />
+                      {photo.authorId === room.playerId
+                        ? "あなたの写真"
+                        : `${author.name}さんの写真`}
+                    </p>
+                    <p className="reason-box">
+                      <span className="reason-box-label">本人のコメント</span>
+                      {photo.reason}
+                    </p>
+                  </div>
+                  <div className="result-side">
+                    {photo.comments.length === 0 ? (
+                      <p className="hint result-no-comments">
+                        コメントはありませんでした。
+                      </p>
+                    ) : (
+                      <ul className="comments">
+                        {photo.comments.map((c) => (
+                          <li key={c.id}>
+                            <CommentCard
+                              {...playerOf(c.authorId)}
+                              text={c.text}
+                              pointed={c.point !== null}
+                              magnifierVisible={!hidden.has(c.id)}
+                              onToggleMagnifier={() => toggle(c.id)}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {saveFailed === i && (
+                      <p className="error" role="alert">
+                        {SAVE_ERROR}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="btn ghost small result-save result-save-card"
+                      disabled={saving !== null}
+                      aria-label={`${i + 1} 枚目の写真の視点カードを画像にして保存`}
+                      onClick={() => void save(i)}
+                    >
+                      <Download size={16} aria-hidden="true" />
+                      {saving === i ? "作成中…" : "保存"}
+                    </button>
+                  </div>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+        {photos.length > 1 && (
+          <>
+            <button
+              type="button"
+              className="result-nav prev"
+              aria-label="前の写真"
+              disabled={current === 0}
+              onClick={() => goTo(current - 1)}
+            >
+              <ChevronLeft size={24} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="result-nav next"
+              aria-label="次の写真"
+              disabled={current === photos.length - 1}
+              onClick={() => goTo(current + 1)}
+            >
+              <ChevronRight size={24} aria-hidden="true" />
+            </button>
+          </>
+        )}
+      </div>
+      {/* いま何枚目を見ているか（PC だけ） */}
+      {photos.length > 1 && (
+        <div className="result-dots" aria-hidden="true">
+          {photos.map((photo, i) => (
+            <span
+              key={photo.id}
+              className={`result-dot${i === current ? " current" : ""}`}
+            />
+          ))}
+        </div>
+      )}
       {isHost && (
         <PlayAgainDialog
           open={againOpen}
