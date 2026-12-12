@@ -76,6 +76,18 @@
   font-size: 16px;
 }
 
+/* 見出しの下のルーム ID */
+.members-panel-room {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.members-panel-room b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
 .members-panel-body {
   flex: 1;
   min-height: 0;
