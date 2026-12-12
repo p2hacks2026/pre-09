@@ -141,7 +141,7 @@ describe("roomStateFor: どのフェーズでも", () => {
   });
 
   it("参加者を参加した順のまま、名前・ホストか・アバター・つながっているかを付けて返す", () => {
-    expect(stateFor("p2", {}).players).toEqual([
+    expect(stateFor("p2", { phase: "posting" }).players).toMatchObject([
       {
         id: "p1",
         name: "あおい",
@@ -149,7 +149,6 @@ describe("roomStateFor: どのフェーズでも", () => {
         avatar: 0,
         avatarUrl: null,
         connected: true,
-        done: false,
       },
       {
         id: "p2",
@@ -158,7 +157,6 @@ describe("roomStateFor: どのフェーズでも", () => {
         avatar: 1,
         avatarUrl: null,
         connected: false,
-        done: false,
       },
       {
         id: "p3",
@@ -167,9 +165,17 @@ describe("roomStateFor: どのフェーズでも", () => {
         avatar: 2,
         avatarUrl: null,
         connected: true,
-        done: false,
       },
     ]);
+  });
+
+  it("待機とふりかえりでは、接続が切れている人も「切断中」にしない", () => {
+    const connected = (phase: Phase) =>
+      stateFor("p1", { phase }).players.map((p) => p.connected);
+    expect(connected("lobby")).toEqual([true, true, true]);
+    expect(connected("result")).toEqual([true, true, true]);
+    expect(connected("posting")).toEqual([true, false, true]);
+    expect(connected("commenting")).toEqual([true, false, true]);
   });
 });
 

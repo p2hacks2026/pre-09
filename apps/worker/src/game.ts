@@ -80,6 +80,14 @@ export function keepsLeaverContributions(phase: Phase): boolean {
 }
 
 /**
+ * 接続が切れたままの人を、退出したことにするフェーズか。待機とふりかえりだけ（その人の番を待つものがなく、
+ * いない人が残っていると、人数や「もう一度」が分かりにくいため）。ほかのフェーズでは「切断中」にして、戻ってくるのを待つ
+ */
+export function leavesOnDisconnect(phase: Phase): boolean {
+  return phase === "lobby" || phase === "result";
+}
+
+/**
  * ゲームの途中の退出のあとで、部屋をすぐに片付けるか。つながっている参加者が 1 人もいなくなったら片付ける
  * （切断中の人が残っていても）。待機中の退出は、いままでどおり、全員の接続が切れてから時間がたったら片付ける
  */

@@ -13,7 +13,7 @@ import {
   type RoomId,
   type RoomState,
 } from "@repo/shared";
-import { commentsOnPhoto, postingPlayerIds } from "./game";
+import { commentsOnPhoto, leavesOnDisconnect, postingPlayerIds } from "./game";
 
 /** SQLite に保存している参加者。トークンを含むので、このままクライアントに送らない */
 export type PlayerRow = {
@@ -118,7 +118,8 @@ export function roomStateFor(viewerId: PlayerId, room: RoomData): RoomState {
       isHost: p.isHost,
       avatar: p.avatar,
       avatarUrl: p.avatarUrl,
-      connected: room.connectedIds.has(p.id),
+      // 待機とふりかえりでは「切断中」を出さない（切れたままなら、少し待ってから退出したことにする）
+      connected: leavesOnDisconnect(room.phase) || room.connectedIds.has(p.id),
       done: isDone(room, p.id),
     })),
     leftPlayers: room.leftPlayers.map((p) => ({

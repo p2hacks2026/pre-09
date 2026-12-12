@@ -23,8 +23,17 @@ export const COMMENTING_TIME_LIMIT_PER_PHOTO_MS = 2 * 60 * 1000;
 /** result になってから、部屋を片付けるまでの時間 */
 export const RESULT_CLEANUP_DELAY_MS = 60 * 60 * 1000;
 
-/** 部屋の全員の接続が切れてから、部屋を片付けるまでの時間 */
+/** ゲームの途中で、部屋の全員の接続が切れてから、部屋を片付けるまでの時間 */
 export const EMPTY_ROOM_CLEANUP_DELAY_MS = 30 * 60 * 1000;
+
+/** 待機中に、部屋の全員の接続が切れてから、部屋を片付けるまでの時間 */
+export const EMPTY_LOBBY_CLEANUP_DELAY_MS = 15 * 60 * 1000;
+
+/**
+ * 待機とふりかえりで、接続が切れた人を退出したことにするまでの時間（CLAUDE.md の「退出」）。
+ * 電波が一瞬切れたときや、デプロイで全員の接続が切れたときに、つなぎ直せば続けられるようにする
+ */
+export const DISCONNECT_LEAVE_DELAY_MS = 15 * 1000;
 
 // Discord Activity（apps/worker/CLAUDE.md の「Discord Activity」）
 

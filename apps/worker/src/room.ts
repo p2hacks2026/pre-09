@@ -25,7 +25,12 @@ import {
   type SessionToken,
   showsPromptIntro,
 } from "@repo/shared";
-import { cleanupTime, earliest, roomPhotoPrefix } from "./cleanup";
+import {
+  cleanupTime,
+  disconnectLeaveTime,
+  earliest,
+  roomPhotoPrefix,
+} from "./cleanup";
 import {
   discordConfig,
   fetchBotInGuild,
@@ -42,6 +47,7 @@ import {
   hasTimeLimit,
   isSinglePhotoMode,
   keepsLeaverContributions,
+  leavesOnDisconnect,
   nextPhotoProgress,
   nextRevealProgress,
   photosToComment,
@@ -402,6 +408,8 @@ export class Room extends DurableObject<Env> {
       // Discord の部屋で、Discord のユーザー ID（開き直したときに同じ参加者に戻す）とアイコンの URL
       addColumnIfMissing(sql, "players", "discord_user_id", "TEXT");
       addColumnIfMissing(sql, "players", "avatar_url", "TEXT");
+      // 接続が切れた時刻（UNIX 時間のミリ秒。つながっていれば NULL）。待機とふりかえりで、退出したことにする時刻を決める
+      addColumnIfMissing(sql, "players", "away_since", "INTEGER");
       // 観戦している人（Discord でゲームの途中に開いた人と、部屋がいっぱいで入れなかった人）。seq は開いた順。
       // 次のゲームが始まるとき（「ルームに戻る」「もう一度」）に、つながっている人から参加者に移す
       sql.exec(
@@ -495,7 +503,6 @@ export class Room extends DurableObject<Env> {
         "lobby" satisfies Phase,
         Date.now(),
       );
-      await this.syncAlarm();
     } else if (room.phase !== "lobby") {
       // ゲームが始まったら、新しい人は入れない（再接続はトークンでできる）
       return { ok: false, reason: "started" };
@@ -510,14 +517,17 @@ export class Room extends DurableObject<Env> {
       asHost,
     );
     this.ctx.storage.sql.exec(
-      "INSERT INTO players (id, token, name, is_host, avatar) VALUES (?, ?, ?, ?, ?)",
+      "INSERT INTO players (id, token, name, is_host, avatar, away_since) VALUES (?, ?, ?, ?, ?, ?)",
       playerId,
       token,
       name,
       asHost ? 1 : 0,
       avatar,
+      // WebSocket でつながるまでは、接続が切れていることにする（つながらないままなら、退出したことにする）
+      Date.now(),
     );
     this.broadcastState();
+    await this.syncAlarm();
     return { ok: true, value: { roomId, playerId, token } };
   }
 
@@ -579,8 +589,8 @@ export class Room extends DurableObject<Env> {
     const players = this.readPlayers();
     if (room?.phase === "lobby" && players.length < ROOM_CAPACITY) {
       this.ctx.storage.sql.exec(
-        `INSERT INTO players (id, token, name, is_host, avatar, discord_user_id, avatar_url)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO players (id, token, name, is_host, avatar, discord_user_id, avatar_url, away_since)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         token,
         input.name,
@@ -588,6 +598,7 @@ export class Room extends DurableObject<Env> {
         pickDiscordAvatar(players.map((p) => p.avatar)),
         input.discordUserId,
         input.avatarUrl,
+        Date.now(),
       );
       this.broadcastState();
     } else {
@@ -600,7 +611,7 @@ export class Room extends DurableObject<Env> {
         input.avatarUrl,
       );
     }
-    if (created) await this.syncAlarm();
+    await this.syncAlarm();
     return { roomId, playerId: id, token };
   }
 
@@ -628,8 +639,14 @@ export class Room extends DurableObject<Env> {
     return "ok";
   }
 
+  /** このトークンの参加者が、まだ部屋にいるか（開き直したときに、「再接続しますか？」と聞くかを決めるため） */
+  async hasPlayer(token: SessionToken): Promise<boolean> {
+    return !this.deleted && this.findPlayerByToken(token) !== null;
+  }
+
   /**
-   * 参加者を部屋から外し、そのあとの後始末をする。「退出」と、ゲームの途中のホストの「部屋からキック」で使う
+   * 参加者を部屋から外し、そのあとの後始末をする。「退出」と、ゲームの途中のホストの「部屋からキック」と、
+   * 待機・ふりかえりで接続が切れたままの人を退出したことにするとき（leaveDisconnected）に使う
    * （どちらも、抜けた人の写真・コメントの扱いと、そのあとの進め方は同じ）。code・reason は、外した人の接続を閉じるときに送る
    */
   private async removeFromRoom(
@@ -905,7 +922,7 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * 参加者を消す。参加者を消すのは、「退出」（ゲームの途中でもできる）と、待機画面でのホストの「部屋からキック」だけ。
+   * 参加者を消す。参加者を消すのは、「退出」・ホストの「部屋からキック」と、待機・ふりかえりで接続が切れたままのときだけ。
    * 消した人の接続は閉じる（code で、つなぎ直しても戻れないことを伝える）
    */
   private deletePlayer(player: PlayerRow, code: number, reason: string) {
@@ -1370,16 +1387,21 @@ export class Room extends DurableObject<Env> {
 
   /**
    * 「準備OK」を待っていて、つながっている参加者が全員押していたら、次に進む（proceed）。進まなければ null。
-   * reveal と result には制限時間がなく、切断中の人を待つと進めなくなるので、投稿・コメントと違って切断中の人は待たない。
+   * reveal には制限時間がなく、切断中の人を待つと進めなくなるので、投稿・コメントと違って切断中の人は待たない。
+   * result では、切れた人は少し待てば戻るか退出したことになる（leaveDisconnected）ので、それまで待つ
+   * （もういない人を連れて、次のゲームを始めないように）。
    * そのため、押したときだけでなく、だれかが切断・退出したときにも呼ぶ。closing は閉じかけの接続
    */
   private proceedIfReady(closing?: WebSocket): string[] | null {
     const room = this.readRoom();
     if (!room || !isAwaitingReady(room)) return null;
-    const connectedIds = this.connectedSockets(closing)
-      .filter((c) => !c.watching)
-      .map((c) => c.playerId);
-    if (!everyoneDone(connectedIds, this.readReadyIds())) return null;
+    const waitingFor =
+      room.phase === "result"
+        ? this.readPlayers().map((p) => p.id)
+        : this.connectedSockets(closing)
+            .filter((c) => !c.watching)
+            .map((c) => c.playerId);
+    if (!everyoneDone(waitingFor, this.readReadyIds())) return null;
     return this.proceed(room, closing);
   }
 
@@ -1581,19 +1603,23 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * Alarm が動いた。Alarm は 1 つしかないので、フェーズの締め切り（制限時間）と部屋の後片付けの、
-   * 近いほうの時刻に合わせてある。どちらの時刻が来たかは SQLite を見て決める
+   * Alarm が動いた。Alarm は 1 つしかないので、フェーズの締め切り（制限時間）・部屋の後片付け・
+   * 接続が切れたままの人を退出したことにする時刻の、いちばん近い時刻に合わせてある。どの時刻が来たかは SQLite を見て決める
    */
   async alarm() {
     if (this.deleted) return;
+    // デプロイなどで、接続が切れたことが知らされないまま動くことがあるので、いまの接続に合わせ直しておく
+    await this.updateConnections();
     const room = this.readRoom();
     if (!room) return;
     const now = Date.now();
-    const cleanupAt = cleanupTime(room.resultAt, room.emptySince);
+    const cleanupAt = cleanupTime(room.phase, room.resultAt, room.emptySince);
     if (cleanupAt !== null && cleanupAt <= now) {
       await this.cleanup(room);
       return;
     }
+    await this.leaveDisconnected(now);
+    if (this.deleted) return;
     if (room.deadline !== null && room.deadline <= now) {
       // 終わっていない人がいても進む（写真なし・コメントなしとして扱う）
       if (room.phase === "posting") this.enterCommenting(room);
@@ -1601,8 +1627,45 @@ export class Room extends DurableObject<Env> {
       await this.commit();
       return;
     }
-    // どちらの時刻より早く動いたら、合わせ直す
+    // どの時刻より早く動いたら、合わせ直す
     await this.syncAlarm();
+  }
+
+  /**
+   * 待機とふりかえりで、接続が切れてから時間がたった人を、「退出」したことにする（disconnectLeaveTime）。
+   * 1 人ずつ外し、そのたびに部屋の状態を読み直す（ホストが移ったり、部屋を片付けたり、次のゲームが始まったりするため）
+   */
+  private async leaveDisconnected(now: number) {
+    while (!this.deleted) {
+      const room = this.readRoom();
+      if (!room) return;
+      const away = this.longestAway();
+      const at = disconnectLeaveTime(
+        room.phase,
+        away?.since ?? null,
+        room.emptySince,
+      );
+      if (at === null || at > now) return;
+      const player = this.readPlayers().find((p) => p.id === away?.id);
+      if (!player) return;
+      await this.removeFromRoom(
+        player,
+        room,
+        CloseCode.InvalidSession,
+        "接続が切れたので退出しました",
+      );
+    }
+  }
+
+  /** 接続が切れている参加者のうち、いちばん早く切れた人。全員つながっていれば null */
+  private longestAway(): { id: PlayerId; since: number } | null {
+    const row = this.ctx.storage.sql
+      .exec<{ id: string; away_since: number }>(
+        `SELECT id, away_since FROM players
+         WHERE away_since IS NOT NULL ORDER BY away_since, seq LIMIT 1`,
+      )
+      .toArray()[0];
+    return row ? { id: row.id, since: row.away_since } : null;
   }
 
   /**
@@ -1714,6 +1777,16 @@ export class Room extends DurableObject<Env> {
       phase === "result" ? Date.now() : null,
     );
     this.ctx.storage.sql.exec("DELETE FROM ready");
+    // ゲームの途中で切断した人が、待機・ふりかえりに移ったとたんに抜けないよう、移ったときから数え直す
+    if (leavesOnDisconnect(phase)) this.restartAwayTimers();
+  }
+
+  /** 接続が切れている人の、切れた時刻をいまにする（退出したことにするまでの時間を、はじめから数え直す） */
+  private restartAwayTimers() {
+    this.ctx.storage.sql.exec(
+      "UPDATE players SET away_since = ? WHERE away_since IS NOT NULL",
+      Date.now(),
+    );
   }
 
   /** result で、みんなの「準備OK」を待つのをやめて、ホストが「もう一度」を選ぶ前に戻す */
@@ -1754,27 +1827,54 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * Alarm を、いまのフェーズの締め切りと部屋の後片付けの、近いほうの時刻に合わせる。
-   * Alarm は 1 つしかないので、時刻は SQLite（deadline・result_at・empty_since）を正とする
+   * Alarm を、いまのフェーズの締め切り・部屋の後片付け・接続が切れたままの人を退出したことにする時刻の、
+   * いちばん近い時刻に合わせる。
+   * Alarm は 1 つしかないので、時刻は SQLite（deadline・result_at・empty_since・players の away_since）を正とする
    */
   private async syncAlarm() {
     const room = this.readRoom();
     const at = room
-      ? earliest(room.deadline, cleanupTime(room.resultAt, room.emptySince))
+      ? earliest(
+          room.deadline,
+          cleanupTime(room.phase, room.resultAt, room.emptySince),
+          disconnectLeaveTime(
+            room.phase,
+            this.longestAway()?.since ?? null,
+            room.emptySince,
+          ),
+        )
       : null;
     if (at === null) await this.ctx.storage.deleteAlarm();
     else await this.ctx.storage.setAlarm(at);
   }
 
   /**
-   * つながっている人が変わったあとに呼ぶ。全員の接続が切れたら、その時刻を残して後片付けの Alarm を合わせる。
-   * だれかがつながっていれば、時刻を消す。closing は閉じかけの接続で、つながっている人に数えない
+   * つながっている人が変わったあとに呼ぶ。参加者ごとの接続が切れた時刻と、全員の接続が切れた時刻を残して、Alarm を合わせる。
+   * つながったら、時刻を消す。closing は閉じかけの接続で、つながっている人に数えない
    */
   private async updateConnections(closing?: WebSocket) {
     const room = this.readRoom();
     if (!room) return;
-    const anyoneConnected = this.connectedSockets(closing).length > 0;
+    const sockets = this.connectedSockets(closing);
+    const connectedIds = new Set(sockets.map((s) => s.playerId));
+    for (const p of this.readPlayers()) {
+      if (connectedIds.has(p.id)) {
+        this.ctx.storage.sql.exec(
+          "UPDATE players SET away_since = NULL WHERE id = ?",
+          p.id,
+        );
+      } else {
+        this.ctx.storage.sql.exec(
+          "UPDATE players SET away_since = ? WHERE id = ? AND away_since IS NULL",
+          Date.now(),
+          p.id,
+        );
+      }
+    }
+    const anyoneConnected = sockets.length > 0;
     if (anyoneConnected && room.emptySince !== null) {
+      // 誰もつながっていなかった部屋に人が来た。ほかの人も戻ってくるところかもしれないので、いまから数え直す
+      this.restartAwayTimers();
       this.ctx.storage.sql.exec(
         "UPDATE room SET empty_since = NULL WHERE id = 1",
       );
@@ -1783,8 +1883,6 @@ export class Room extends DurableObject<Env> {
         "UPDATE room SET empty_since = ? WHERE id = 1",
         Date.now(),
       );
-    } else {
-      return;
     }
     await this.syncAlarm();
   }
@@ -2024,7 +2122,8 @@ export class Room extends DurableObject<Env> {
     // 切れた人だけが「準備OK」を押していなかったら、待たずに進む（制限時間や後片付けの時刻も合わせる）
     const photoKeys = this.proceedIfReady(ws);
     if (photoKeys) await this.syncAlarm();
-    // 切れた人を「切断中」にして、ほかの人に知らせる
+    // 切れた人を「切断中」にして、ほかの人に知らせる。待機とふりかえりでは「切断中」を出さず、
+    // 切れたままなら退出したことにする（時刻は updateConnections で残し、Alarm で leaveDisconnected を呼ぶ）
     this.broadcastState(ws);
     await this.updateConnections(ws);
     for (const key of [...droppedKeys, ...(photoKeys ?? [])]) {
