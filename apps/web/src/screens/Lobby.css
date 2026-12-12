@@ -50,37 +50,7 @@
   }
 }
 
-.lobby-room {
-  text-align: center;
-}
-
-/* 一番上と一番下の文は、字の上と下の空きを詰めて、上下の余白をそろえる */
-.lobby-room .room-code-label {
-  margin-top: var(--trim-top);
-}
-
-.lobby-room .room-code-note {
-  margin-bottom: var(--trim-bottom);
-}
-
-/* 口で伝えるので、離れていても読めるくらい大きく出す */
-.room-code {
-  font-size: 40px;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-  /* letter-spacing は最後の文字の後ろにも空きを足すので、そのままだと左に寄る。同じ幅を左にも足して真ん中にそろえる */
-  padding-left: 0.12em;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-
-.mode-switch {
-  display: grid;
-  grid-template-columns: 44px 1fr 44px;
-  align-items: center;
-  gap: 8px;
-}
-
+/* アイコンだけの丸いボタン（モードの切り替え） */
 .icon-button {
   width: 44px;
   height: 44px;
@@ -95,6 +65,88 @@
 .icon-button:disabled {
   opacity: 0.3;
   cursor: not-allowed;
+}
+
+/* 「ルーム ID」の見出しは、下の大きな数字に合わせて真ん中に置く（ほかの枠の見出しは左寄せ） */
+.lobby-room .card-title {
+  margin-bottom: 0;
+  text-align: center;
+}
+
+/* ルーム ID と、その右の「コピー」（ルーム ID）・「共有」（参加用の URL）のボタン */
+.room-code-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ルーム ID が枠の真ん中に来るよう、右のボタン（44px × 2）から下の margin-right の 6px を引いたのと同じ幅の空きを左に置く。
+   幅の狭いスマホでは、この空きが縮む */
+.room-code-row::before {
+  content: "";
+  flex: 0 1 82px;
+}
+
+/* アイコンの下に文字を置く。枠は付けず、マウスを乗せたときだけ色を敷く（src/styles.css） */
+.room-code-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  /* 数字と上下の真ん中をそろえると少し上に見えるので、下げる（枠の高さは変えない） */
+  translate: 0 4px;
+}
+
+/* 文字はボタンの端より 6px ほど内側にあるので、そのぶん右に出して、文字の右端を枠の余白の位置までそろえられるようにする */
+.room-code-button:last-child {
+  margin-right: -6px;
+}
+
+/* 左右に分けて並べる幅では、「共有」だけ右端に置く（下のモードの「次へ」のボタンと同じ位置） */
+@media (min-width: 900px) and (orientation: landscape) {
+  .room-code-row::before {
+    flex-basis: 44px;
+  }
+
+  .room-code-button:last-child {
+    position: absolute;
+    right: 0;
+    margin-right: 0;
+  }
+}
+
+/* 人に見せても読めるくらい大きく出す。幅の狭いスマホでは、右のボタンが入るように小さくする */
+.room-code {
+  font-size: clamp(28px, 10vw, 40px);
+  white-space: nowrap;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  /* letter-spacing は最後の文字の後ろにも空きを足すので、同じ幅を左にも足して真ん中にそろえる */
+  padding-left: 0.12em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  /* このフォントの数字は、行の真ん中より 0.065em 下に描かれるので、そのぶん上げて、行の真ん中にそろえる */
+  translate: 0 -0.065em;
+}
+
+.mode-switch {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 8px;
 }
 
 .mode-name {
@@ -158,7 +210,7 @@
   border-top: 1px dashed var(--line);
 }
 
-/* 「お題」と切り替えを 1 行に並べる。狭いときは折り返す。
+/* 「お題」（左上）と切り替え（右）を並べる。狭いときは折り返す。
    切り替えの上に「オススメ！」の吹き出し（高さ 26px）を出すので、その場所を上にあけておく。
    吹き出しの上の端は、切り替えの上の端から 23px 上（オレンジが枠の線と label の透明な border で 3px 下にあるため）。
    点線の下の 10px（.lobby-prompt の padding-top）とこの 17px で、吹き出しと点線のあいだを 4px あける。
@@ -171,6 +223,11 @@
   flex-wrap: wrap;
   gap: 26px 8px;
   padding-top: 17px;
+}
+
+/* 折り返して「お題」の下の行に来たときも、右に寄せる */
+.lobby-prompt-head .segmented {
+  margin-left: auto;
 }
 
 .lobby-prompt-head .segmented-item {
@@ -213,7 +270,11 @@
   white-space: nowrap;
 }
 
+/* 「お題」は、切り替えの真ん中ではなく左上に置き、点線との間を、ほかの見出しと同じく左の余白（12px）とそろえる。
+   上の padding（10px + 17px）のうち 15px ぶんと、字の上の空きを戻す */
 .lobby-prompt-title {
+  align-self: flex-start;
+  margin-top: calc(var(--trim-top) - 15px);
   font-size: 14px;
   font-weight: 700;
 }

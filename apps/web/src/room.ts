@@ -2,6 +2,7 @@ import {
   DiscordRoomIdSchema,
   type JoinResponse,
   type RoomId,
+  RoomIdSchema,
 } from "@repo/shared";
 
 /**
@@ -12,7 +13,7 @@ export type Room = JoinResponse;
 
 /**
  * Discord の部屋か。Discord の部屋は、同じアクティビティのインスタンスの人が自動で入るので、
- * ルーム ID（口で伝えるもの）がなく、画面にも出さない
+ * 人に教えるルーム ID がなく、画面にも出さない
  */
 export function isDiscordRoom(room: Room): boolean {
   return DiscordRoomIdSchema.safeParse(room.roomId).success;
@@ -26,7 +27,23 @@ export function normalizeRoomIdInput(value: string): string {
     .slice(0, 6);
 }
 
-/** 口で伝えやすいように、3 桁ずつ区切って見せる（例: "482 915"） */
+/** 読みやすいように、3 桁ずつ区切って見せる（例: "482 915"） */
 export function formatRoomId(roomId: RoomId): string {
   return `${roomId.slice(0, 3)} ${roomId.slice(3)}`;
+}
+
+const ROOM_PATH_PREFIX = "/room/";
+
+/** 開くと部屋に参加できる URL（例: "https://mikata.hiraganas.workers.dev/room/482915"） */
+export function roomUrl(roomId: RoomId, origin: string): string {
+  return `${origin}${ROOM_PATH_PREFIX}${roomId}`;
+}
+
+/** パスがルームの URL なら、そのルーム ID。後ろの「/」はあってもなくてもよい */
+export function roomIdFromPath(pathname: string): RoomId | null {
+  if (!pathname.startsWith(ROOM_PATH_PREFIX)) return null;
+  const roomId = RoomIdSchema.safeParse(
+    pathname.slice(ROOM_PATH_PREFIX.length).replace(/\/+$/, ""),
+  );
+  return roomId.success ? roomId.data : null;
 }

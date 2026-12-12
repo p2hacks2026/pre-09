@@ -19,7 +19,7 @@ const STEPS: readonly Phase[] = PHASES.filter((p) => p !== "lobby");
 
 /**
  * 部屋に入っているあいだ、上に出すヘッダー。ルーム ID と、ゲーム中はいまのフェーズを出す。
- * Discord の部屋には、口で伝えるルーム ID がないので出さない
+ * Discord の部屋には、人に教えるルーム ID がないので出さない
  */
 export function Header({ room, phase, leading, trailing }: Props) {
   const current = STEPS.indexOf(phase);
