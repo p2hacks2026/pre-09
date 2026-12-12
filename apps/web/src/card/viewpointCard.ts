@@ -622,15 +622,3 @@ export function saveImage(blob: Blob, filename: string) {
   // すぐに捨てると保存が始まらないことがあるので、少し待ってから捨てる
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
-
-/** 保存するファイルの名前（例: mikata-20261211-1.jpg）。番号がなければ全部まとめた画像 */
-export function cardFilename(date: Date, index?: number): string {
-  const ymd = [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("");
-  return index === undefined
-    ? `mikata-${ymd}.jpg`
-    : `mikata-${ymd}-${index}.jpg`;
-}

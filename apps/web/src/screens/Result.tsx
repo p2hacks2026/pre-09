@@ -7,9 +7,9 @@ import {
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { useRef, useState } from "react";
 import { Avatar } from "../avatar/Avatar";
+import { cardFilename } from "../card/cardFilename";
 import { exclaimersOf, personOf, toCardPhoto } from "../card/cardPhoto";
 import {
-  cardFilename,
   renderAllCardsImage,
   renderCardImage,
   saveImage,
