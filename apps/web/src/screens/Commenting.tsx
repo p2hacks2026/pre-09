@@ -229,6 +229,9 @@ function CommentingForm({
             {/* 写真全体／一部分の切り替えと、虫眼鏡の大きさ（一部分のときだけ）。
                 スマホでは入力欄の見出しの上に、PC では見出しと同じ行の右端に置く（Commenting.css） */}
             <div className="comment-controls">
+              {/* 選ばれているほうを押しても、もう一方に切り替える（2 つしかないので、押したら切り替わるほうが分かりやすい）。
+                  ラジオボタンは、選ばれているものを押しても onChange が呼ばれないので、onClick で見る。
+                  選ばれていないほうを押したときは onChange が切り替え、onClick は何もしない（そのときの part は押す前の値） */}
               <fieldset className="segmented" aria-label="コメントする場所">
                 <label>
                   <input
@@ -236,6 +239,9 @@ function CommentingForm({
                     name="comment-target"
                     checked={!part}
                     onChange={() => update({ part: false })}
+                    onClick={() => {
+                      if (!part) update({ part: true });
+                    }}
                   />
                   <ImageIcon size={14} aria-hidden="true" />
                   写真全体
@@ -246,6 +252,9 @@ function CommentingForm({
                     name="comment-target"
                     checked={part}
                     onChange={() => update({ part: true })}
+                    onClick={() => {
+                      if (part) update({ part: false });
+                    }}
                   />
                   <Search size={14} aria-hidden="true" />
                   一部分
