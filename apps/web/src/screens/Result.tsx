@@ -9,6 +9,7 @@ import {
   renderCardImage,
   saveImage,
 } from "../card/viewpointCard";
+import { exclaimTint, mostExclaimed } from "../exclaim";
 import { Screen } from "../layout/Screen";
 import { Magnifier } from "../photo/Magnifier";
 import { loadRoomPhoto, RoomPhoto } from "../photo/RoomPhoto";
@@ -34,6 +35,7 @@ type Props = {
 
 /**
  * 結果（result）。写真ごとに、撮った人・撮った理由・みんなのコメントを並べる。一覧なのでスクロールしてよい。
+ * カジュアルでは、みんなのコメントを「！」の多い順に並べ（サーバーが並べて送る）、一番多いものをオレンジの枠にする。
  * 下のボタンで、ホストが「ルームに戻る」（待機に戻る）か「もう一度」（同じ参加者・モードで投稿から）を選ぶ。
  * ほかの人はホストが選ぶのを待つ。
  * 写真ごとのカードの右下の「保存」で、そのカードを視点カードの画像にして保存する。
@@ -56,6 +58,9 @@ export function Result({ room, roomState, connected, send }: Props) {
       avatarUrl: p?.avatarUrl ?? null,
     };
   };
+  // 1 件のコメントに「！」をつけられる人の数（書いた本人を除く。抜けた人がつけた分も残るので、抜けた人も数える）
+  const exclaimers =
+    (roomState?.players.length ?? 0) + (roomState?.leftPlayers.length ?? 0) - 1;
   const isHost =
     roomState?.players.some((p) => p.id === room.playerId && p.isHost) ?? false;
   // Discord の部屋では、ホストの画面で写真に虫眼鏡を重ねた画像を作り、VC のチャットに送る
@@ -100,17 +105,23 @@ export function Result({ room, roomState, connected, send }: Props) {
   const [saving, setSaving] = useState<SaveTarget | null>(null);
   const [saveFailed, setSaveFailed] = useState<SaveTarget | null>(null);
 
-  const cardPhoto = async (photo: Photo): Promise<CardPhoto> => ({
-    photoUrl: await loadRoomPhoto(room, photo.id),
-    author: playerOf(photo.authorId),
-    reason: photo.reason ?? "",
-    comments: photo.comments.map((c) => ({
-      ...playerOf(c.authorId),
-      text: c.text,
-      point: c.point,
-      showMagnifier: !hidden.has(c.id),
-    })),
-  });
+  const cardPhoto = async (photo: Photo): Promise<CardPhoto> => {
+    const top = mostExclaimed(photo.comments);
+    return {
+      photoUrl: await loadRoomPhoto(room, photo.id),
+      author: playerOf(photo.authorId),
+      reason: photo.reason ?? "",
+      comments: photo.comments.map((c) => ({
+        ...playerOf(c.authorId),
+        text: c.text,
+        point: c.point,
+        showMagnifier: !hidden.has(c.id),
+        exclamations: c.exclamations,
+        tint: exclaimTint(c.exclamations ?? 0, exclaimers),
+        top: top.has(c.id),
+      })),
+    };
+  };
 
   const save = async (target: SaveTarget) => {
     if (saving !== null) return;
@@ -202,6 +213,7 @@ export function Result({ room, roomState, connected, send }: Props) {
         <div className="result-track" ref={trackRef} onScroll={onTrackScroll}>
           {photos.map((photo, i) => {
             const author = playerOf(photo.authorId);
+            const top = mostExclaimed(photo.comments);
             return (
               <section
                 key={photo.id} // いま見ているカード。PC では、端に少し見えている前後のカードを半透明にする
@@ -256,6 +268,12 @@ export function Result({ room, roomState, connected, send }: Props) {
                               pointed={c.point !== null}
                               magnifierVisible={!hidden.has(c.id)}
                               onToggleMagnifier={() => toggle(c.id)}
+                              exclamations={c.exclamations}
+                              tint={exclaimTint(
+                                c.exclamations ?? 0,
+                                exclaimers,
+                              )}
+                              mostExclaimed={top.has(c.id)}
                             />
                           </li>
                         ))}

@@ -55,7 +55,8 @@ export function DiscordSettings({
         />
       </div>
       <p className="hint">
-        オンにすると、結果に進んだときに、全部の写真とコメントをまとめて VC
+        オンにすると、ふりかえりに進んだときに、全部の写真とコメントをまとめて
+        VC
         のチャットに送ります。チャンネルが見える人は、ゲームのあとも見られます。
       </p>
       {postToChannel && (

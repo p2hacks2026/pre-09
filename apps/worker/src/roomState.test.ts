@@ -1,6 +1,6 @@
 import { type Phase, RoomStateSchema } from "@repo/shared";
 import { describe, expect, it } from "vitest";
-import { type RoomData, roomStateFor } from "./roomState";
+import { canExclaim, type RoomData, roomStateFor } from "./roomState";
 
 // 3 人の部屋。それぞれが写真を 1 枚ずつ投稿し、ほかの人の写真にコメントしている。
 // 撮った理由とコメントの本文は、ほかのどの文字列とも重ならないようにし、JSON に入っていないかを文字列で確かめる
@@ -55,6 +55,7 @@ const base: RoomData = {
       authorId: "p1",
       text: "コメント-あおい→はると",
       point: { x: 0.25, y: 0.75, size: "large" },
+      exclaimedBy: [],
     },
     {
       id: "c2",
@@ -62,6 +63,7 @@ const base: RoomData = {
       authorId: "p3",
       text: "コメント-ゆい→はると",
       point: null,
+      exclaimedBy: [],
     },
     {
       id: "c3",
@@ -69,6 +71,7 @@ const base: RoomData = {
       authorId: "p1",
       text: "コメント-あおい→ゆい",
       point: null,
+      exclaimedBy: [],
     },
     {
       id: "c4",
@@ -76,6 +79,7 @@ const base: RoomData = {
       authorId: "p2",
       text: "コメント-はると→あおい",
       point: null,
+      exclaimedBy: [],
     },
   ],
   commentingDoneIds: new Set(["p1"]),
@@ -297,12 +301,16 @@ describe("roomStateFor: reveal", () => {
           authorId: "p1",
           text: "コメント-あおい→はると",
           point: { x: 0.25, y: 0.75, size: "large" },
+          exclaimed: false,
+          exclamations: null,
         },
         {
           id: "c2",
           authorId: "p3",
           text: "コメント-ゆい→はると",
           point: null,
+          exclaimed: false,
+          exclamations: null,
         },
       ],
     });
@@ -456,5 +464,101 @@ describe("roomStateFor: Discord の部屋", () => {
       p.id === "p1" ? { ...p, avatarUrl: url } : p,
     );
     expect(stateFor("p2", { players }).players[0]?.avatarUrl).toBe(url);
+  });
+});
+
+describe("「！」（カジュアルだけ）", () => {
+  // post-b には c1（p1 が書いた）・c2（p3 が書いた）の順に開く。c2 のほうに「！」が多い
+  const exclaimed = base.comments.map((c) => ({
+    ...c,
+    exclaimedBy: c.id === "c2" ? ["p1", "p2"] : c.id === "c1" ? ["p3"] : [],
+  }));
+  const photoB = (viewer: string, patch: Partial<RoomData>) =>
+    stateFor(viewer, { comments: exclaimed, ...patch }).photos.find(
+      (p) => p.id === "post-b",
+    );
+  const reveal = { photoIndex: 1, openedComments: 0, reasonRevealed: false };
+
+  it("reveal では、開いた順のまま、自分がつけたかだけを送り、数は送らない", () => {
+    const comments = photoB("p1", { phase: "reveal", reveal })?.comments;
+    expect(comments?.map((c) => [c.id, c.exclaimed, c.exclamations])).toEqual([
+      ["c1", false, null],
+      ["c2", true, null],
+    ]);
+  });
+
+  it("result では、写真ごとに「！」の多い順に並べ、数を送る", () => {
+    const comments = photoB("p3", { phase: "result" })?.comments;
+    expect(comments?.map((c) => [c.id, c.exclaimed, c.exclamations])).toEqual([
+      ["c2", false, 2],
+      ["c1", true, 1],
+    ]);
+  });
+
+  it("result で同じ数なら、開いた順のまま", () => {
+    const comments = photoB("p1", {
+      phase: "result",
+      comments: base.comments.map((c) => ({ ...c, exclaimedBy: ["p2"] })),
+    })?.comments;
+    expect(comments?.map((c) => c.id)).toEqual(["c1", "c2"]);
+  });
+
+  it("誰がつけたかは送らない", () => {
+    expect(
+      jsonFor("p1", { phase: "result", comments: exclaimed }),
+    ).not.toContain("exclaimedBy");
+  });
+
+  it.each(["icebreak", "ideahack"] as const)(
+    "%s: result でも数を送らない",
+    (mode) => {
+      const comments = photoB("p1", {
+        phase: "result",
+        mode,
+        comments: base.comments,
+      })?.comments;
+      expect(comments?.map((c) => [c.id, c.exclamations])).toEqual([
+        ["c1", null],
+        ["c2", null],
+      ]);
+    },
+  );
+
+  describe("canExclaim", () => {
+    // 1 枚目（post-b）の 1 件目（c1）だけを開いたところ
+    const room: RoomData = {
+      ...base,
+      phase: "reveal",
+      reveal: { photoIndex: 0, openedComments: 1, reasonRevealed: true },
+    };
+
+    it("開かれたほかの人のコメントにつけられる（撮った人も）", () => {
+      expect(canExclaim("p2", "c1", room)).toBe(true);
+      expect(canExclaim("p3", "c1", room)).toBe(true);
+    });
+
+    it("自分のコメントにはつけられない", () => {
+      expect(canExclaim("p1", "c1", room)).toBe(false);
+    });
+
+    it("まだ開いていないコメントと、ないコメントにはつけられない", () => {
+      // いまの写真の 2 件目・次の写真
+      expect(canExclaim("p1", "c2", room)).toBe(false);
+      expect(canExclaim("p2", "c3", room)).toBe(false);
+      expect(canExclaim("p2", "nothing", room)).toBe(false);
+    });
+
+    it("前の写真のコメントには、次の写真に進んだあとでもつけられる", () => {
+      expect(canExclaim("p1", "c2", { ...room, reveal })).toBe(true);
+    });
+
+    it("カジュアル以外のモードと、reveal 以外ではつけられない", () => {
+      expect(canExclaim("p2", "c1", { ...room, mode: "icebreak" })).toBe(false);
+      expect(canExclaim("p2", "c1", { ...room, mode: "ideahack" })).toBe(false);
+      expect(canExclaim("p2", "c1", { ...room, phase: "result" })).toBe(false);
+      expect(canExclaim("p2", "c1", { ...room, phase: "commenting" })).toBe(
+        false,
+      );
+    });
   });
 });

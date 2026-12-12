@@ -1,16 +1,17 @@
-import type {
-  CommentId,
-  CommentPoint,
-  LeftPlayer,
-  Mode,
-  Phase,
-  Photo,
-  PlayerId,
-  PostId,
-  PromptStyle,
-  RevealCursor,
-  RoomId,
-  RoomState,
+import {
+  type CommentId,
+  type CommentPoint,
+  hasExclamations,
+  type LeftPlayer,
+  type Mode,
+  type Phase,
+  type Photo,
+  type PlayerId,
+  type PostId,
+  type PromptStyle,
+  type RevealCursor,
+  type RoomId,
+  type RoomState,
 } from "@repo/shared";
 
 /** SQLite に保存している参加者。トークンを含むので、このままクライアントに送らない */
@@ -43,6 +44,8 @@ export type CommentRow = {
   text: string;
   /** 写真の一部分へのコメントなら、虫眼鏡を置いた場所 */
   point: CommentPoint | null;
+  /** 「！」をつけた人。誰がつけたかは送らない */
+  exclaimedBy: readonly PlayerId[];
 };
 
 /** reveal でいまどこまで開いたか（totalComments は roomStateFor が数える） */
@@ -82,6 +85,7 @@ export type RoomData = {
  * - トークンは誰にも送らない
  * - 撮った理由と投稿者は、reveal でひっくり返すまで、投稿した本人以外に送らない
  * - コメントは、reveal で開かれるまで、書いた本人以外に送らない
+ * - 「！」の数は、result になるまで誰にも送らない（reveal では、自分がつけたかだけを送る）。誰がつけたかは送らない
  * - 自分の写真は、自分の commenting には出さない
  * - ホストが書いたお題は、lobby ではホストにだけ送る（ほかの人には posting で初めて見せる）
  * viewerId が参加者でなければ、観戦している人（Discord でゲームの途中に開いた人）として作る。
@@ -155,8 +159,46 @@ function isDone(room: RoomData, playerId: PlayerId): boolean {
   }
 }
 
-function commentsOf(room: RoomData, postId: PostId | undefined) {
+function commentsOf(
+  room: Pick<RoomData, "comments">,
+  postId: PostId | undefined,
+) {
   return room.comments.filter((c) => c.postId === postId);
+}
+
+/**
+ * 結果で見せる順に並べる。「！」の多い順で、同じ数なら元の順（開いた順）のまま。
+ * 「！」のないモードでは、どれも 0 なので元の順のまま
+ */
+export function sortByExclamations(
+  comments: readonly CommentRow[],
+): CommentRow[] {
+  return [...comments].sort(
+    (a, b) => b.exclaimedBy.length - a.exclaimedBy.length,
+  );
+}
+
+/**
+ * playerId の人が、このコメントに「！」をつけたり取り消したりできるか。
+ * カジュアルの reveal で、もう開かれた、ほかの人のコメントだけ
+ */
+export function canExclaim(
+  playerId: PlayerId,
+  commentId: CommentId,
+  room: Pick<RoomData, "phase" | "mode" | "posts" | "comments" | "reveal">,
+): boolean {
+  if (room.phase !== "reveal" || !room.reveal || !hasExclamations(room.mode)) {
+    return false;
+  }
+  const comment = room.comments.find((c) => c.id === commentId);
+  if (!comment || comment.authorId === playerId) return false;
+  const { photoIndex, openedComments } = room.reveal;
+  const postIndex = room.posts.findIndex((p) => p.id === comment.postId);
+  if (postIndex < 0 || postIndex > photoIndex) return false;
+  return (
+    postIndex < photoIndex ||
+    commentsOf(room, comment.postId).indexOf(comment) < openedComments
+  );
 }
 
 /** 何も明かしていない写真。自分の写真なら、投稿者と撮った理由だけは入れる */
@@ -179,18 +221,21 @@ function revealedPhoto(
   reasonRevealed: boolean,
 ): Photo {
   const photo = hiddenPhoto(viewerId, post);
+  const comments = commentsOf(room, post.id).slice(0, openedComments);
+  const inResult = room.phase === "result";
   return {
     ...photo,
     authorId: reasonRevealed ? post.authorId : photo.authorId,
     reason: reasonRevealed ? post.reason : photo.reason,
-    comments: commentsOf(room, post.id)
-      .slice(0, openedComments)
-      .map((c) => ({
-        id: c.id,
-        authorId: c.authorId,
-        text: c.text,
-        point: c.point,
-      })),
+    comments: (inResult ? sortByExclamations(comments) : comments).map((c) => ({
+      id: c.id,
+      authorId: c.authorId,
+      text: c.text,
+      point: c.point,
+      exclaimed: c.exclaimedBy.includes(viewerId),
+      exclamations:
+        inResult && hasExclamations(room.mode) ? c.exclaimedBy.length : null,
+    })),
   };
 }
 
