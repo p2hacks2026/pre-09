@@ -8,13 +8,19 @@ import {
   ROOM_CAPACITY,
   type RoomState,
 } from "@repo/shared";
-import { ChevronLeft, ChevronRight, CircleUserRound } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  CircleUserRound,
+  Copy,
+  Share,
+} from "lucide-react";
 import { Avatar } from "../avatar/Avatar";
 import { hostFirst, PlayerBadges } from "../avatar/PlayerBadges";
 import { isOverLimit } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
 import { MODE_INFO, MODES, shiftMode } from "../modes";
-import { formatRoomId, isDiscordRoom, type Room } from "../room";
+import { formatRoomId, isDiscordRoom, type Room, roomUrl } from "../room";
 import "./Lobby.css";
 import { DiscordSettings } from "./lobby/DiscordSettings";
 import { HostMenuButton } from "./lobby/HostMenuButton";
@@ -28,6 +34,8 @@ type Props = {
   roomState: RoomState | null;
   /** いまサーバーとつながっているか */
   connected: boolean;
+  /** 画面の下に、短いお知らせを出す（コピーしたときなど） */
+  onNotify: (text: string) => void;
   onStart: () => void;
   /** 自分の名前を変える */
   onRename: (name: PlayerName) => void;
@@ -58,6 +66,7 @@ export function Lobby({
   room,
   roomState,
   connected,
+  onNotify,
   onStart,
   onRename,
   onTransferHost,
@@ -91,6 +100,33 @@ export function Lobby({
         : customPrompt.text.trim() === ""
           ? "お題を入れてください"
           : null;
+
+  /** name: お知らせに出す、コピーしたものの名前 */
+  const copy = async (text: string, name: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      onNotify(`${name}をコピーしました`);
+    } catch {
+      // ブラウザが許可しなかったときと、https でない画面で開いたとき（navigator.clipboard がない）
+      onNotify(`${name}をコピーできませんでした`);
+    }
+  };
+
+  /** 参加用の URL を、OS の共有メニューで送る。共有メニューがないブラウザ（PC の Firefox など）では、代わりにコピーする */
+  const shareRoomUrl = async () => {
+    const url = roomUrl(room.roomId, window.location.origin);
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "ミカタ！", url });
+        return;
+      } catch (e) {
+        // AbortError: 共有せずに閉じた。InvalidStateError: 共有メニューがもう開いている。どちらも何もしない
+        const name = e instanceof DOMException ? e.name : "";
+        if (name === "AbortError" || name === "InvalidStateError") return;
+      }
+    }
+    await copy(url, "参加用の URL ");
+  };
 
   return (
     <Screen
@@ -142,15 +178,33 @@ export function Lobby({
             />
           )
         ) : (
-          <section className="card lobby-room">
-            <div className="hint room-code-label">ルーム ID</div>
-            {/* 口で伝えるためのもの。コピーボタンや共有ボタンは作らない（CLAUDE.md の判断の基準） */}
-            <div className="room-code">{formatRoomId(room.roomId)}</div>
-            <p className="hint room-code-note">
-              {isHost
-                ? "このルーム ID を、一緒に遊ぶ人に口で伝えてください。"
-                : "まだ来ていない人には、このルーム ID を口で伝えてください。"}
-            </p>
+          <section className="card lobby-room" aria-labelledby="room-title">
+            <h2 id="room-title" className="card-title">
+              ルーム ID
+            </h2>
+            <div className="room-code-row">
+              <div className="room-code">{formatRoomId(room.roomId)}</div>
+              <button
+                type="button"
+                className="room-code-button"
+                aria-label="ルーム ID をコピー"
+                title="ルーム ID をコピー"
+                onClick={() => copy(room.roomId, "ルーム ID ")}
+              >
+                <Copy size={20} aria-hidden="true" />
+                コピー
+              </button>
+              <button
+                type="button"
+                className="room-code-button"
+                aria-label="参加用の URL を共有"
+                title="参加用の URL を共有"
+                onClick={shareRoomUrl}
+              >
+                <Share size={20} aria-hidden="true" />
+                共有
+              </button>
+            </div>
           </section>
         )}
 

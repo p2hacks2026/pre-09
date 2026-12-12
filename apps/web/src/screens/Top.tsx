@@ -1,10 +1,5 @@
-import { PlayerNameSchema, RoomIdSchema } from "@repo/shared";
-import {
-  RefreshCw,
-  Speech,
-  SquareArrowRightEnter,
-  SquarePlus,
-} from "lucide-react";
+import { PlayerNameSchema, type RoomId, RoomIdSchema } from "@repo/shared";
+import { RefreshCw, SquareArrowRightEnter, SquarePlus } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { ApiError, createRoom, joinRoom } from "../api";
 import character from "../assets/character.webp";
@@ -22,6 +17,10 @@ type Props = {
   onEnter: (room: Room) => void;
   /** 部屋に戻れなかったときなどのお知らせ */
   notice?: string;
+  /** ルームの URL で開いたときのルーム ID。はじめから、これを入れた「ルームに参加」のポップアップを出す */
+  invitedRoomId: RoomId | null;
+  /** 開いているポップアップを閉じたとき（ルームの URL で開いたことを忘れる） */
+  onInviteClose: () => void;
 };
 
 /** 開いているポップアップ */
@@ -36,13 +35,18 @@ const messageOf = (e: unknown) =>
  * 最初の画面。キャラクターとロゴの下に「ルームを作成」「ルームに参加」を並べ、押すとポップアップで入力してもらう。
  * スマホでは縦に、PC では左にキャラクター、右にロゴとボタンを並べる
  */
-export function Top({ onEnter, notice }: Props) {
-  const [panel, setPanel] = useState<Panel | null>(null);
+export function Top({ onEnter, notice, invitedRoomId, onInviteClose }: Props) {
+  const [panel, setPanel] = useState<Panel | null>(
+    invitedRoomId ? "join" : null,
+  );
   // 新しいバージョンがあるか（PWA）。遊んでいる途中に入れ替えないよう、トップ画面にいるときだけ知らせる
   const { needRefresh } = usePwa();
   // 作成と参加を切り替えても、入れた名前は残す
   const [name, setName] = useState("");
-  const close = () => setPanel(null);
+  const close = () => {
+    setPanel(null);
+    onInviteClose();
+  };
 
   return (
     <Screen>
@@ -111,7 +115,12 @@ export function Top({ onEnter, notice }: Props) {
       </Modal>
       <Modal open={panel === "join"} onClose={close} title="ルームに参加">
         {panel === "join" && (
-          <JoinPanel name={name} onNameChange={setName} onEnter={onEnter} />
+          <JoinPanel
+            initialRoomId={invitedRoomId ?? ""}
+            name={name}
+            onNameChange={setName}
+            onEnter={onEnter}
+          />
         )}
       </Modal>
     </Screen>
@@ -176,9 +185,17 @@ function CreatePanel({ name, onNameChange, onEnter }: PanelProps) {
 }
 
 /** 「ルームに参加」のポップアップの中身: ルーム ID と名前を入れて参加する */
-function JoinPanel({ name, onNameChange, onEnter }: PanelProps) {
+function JoinPanel({
+  initialRoomId,
+  name,
+  onNameChange,
+  onEnter,
+}: PanelProps & {
+  /** はじめから入れておくルーム ID（ルームの URL で開いたとき） */
+  initialRoomId: string;
+}) {
   // 日本語入力の変換中に書き換えると入力が壊れるので、変換中は入力をそのまま持ち、変換が終わってから数字だけにする
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(initialRoomId);
   const [composing, setComposing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -244,15 +261,7 @@ function JoinPanel({ name, onNameChange, onEnter }: PanelProps) {
             setComposing(false);
             setInput(normalizeRoomIdInput(e.currentTarget.value));
           }}
-          aria-describedby="room-id-hint"
         />
-        <p id="room-id-hint" className="hint with-icon">
-          <Speech size={14} aria-hidden="true" />
-          <span>
-            ルーム ID は、ルームを作った人から<b>口で</b>
-            教えてもらってください。
-          </span>
-        </p>
       </div>
       <NameField
         inputRef={nameRef}
