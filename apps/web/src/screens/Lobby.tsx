@@ -79,6 +79,13 @@ const IS_WINDOWS =
   /^Win/.test(navigator.platform) || /Windows/.test(navigator.userAgent);
 
 /**
+ * モードの絵を置く場所。いまのモードはまん中、「次のモード」で出るものは右、「前のモード」で出るものは左。
+ * 端のモードの次は反対の端のモードなので、押したボタンの向きと、絵の動く向きがいつもそろう
+ */
+const modeImagePosition = (m: Mode, current: Mode) =>
+  m === current ? "current" : m === shiftMode(current, 1) ? "next" : "prev";
+
+/**
  * 待機（lobby）。PC・横向きのタブレットでは左右 6:4 に分け、左にルーム ID とモード、右に参加者を出す。
  * 縦向きのタブレットとスマホでは、ルーム ID → モード → 参加者の順に縦に並べる。
  * Discord の部屋では、ルーム ID の代わりに「VC のチャットに送る」の切り替えを出す（送れない場所では出さない）
@@ -284,12 +291,17 @@ export function Lobby({
               <ChevronLeft size={22} aria-hidden="true" />
             </button>
             <div className="mode-current">
-              {/* 名前を描いた絵（名前の文字は下に出すので、読み上げない）。切り替えたときに読み込みを待たないよう、3 枚とも重ねて置き、いまのモードだけを見せる */}
-              <div className="mode-images" aria-hidden="true">
+              {/* 名前を描いた絵（名前の文字は下に出すので、読み上げない）。切り替えたときに読み込みを待たないよう、3 枚とも置いておき、いまのモードだけを見せる。
+                  切り替えると横に動く（Lobby.css）。部屋の状態が届いて、はじめのモードが決まったときは動かさないよう、key を変えて作り直す */}
+              <div
+                key={roomState ? "ready" : "loading"}
+                className="mode-images"
+                aria-hidden="true"
+              >
                 {MODES.map((m) => (
                   <img
                     key={m}
-                    className={`mode-image${m === mode ? " current" : ""}`}
+                    className={`mode-image ${modeImagePosition(m, mode)}`}
                     src={MODE_INFO[m].image}
                     width={800}
                     height={581}
@@ -299,7 +311,10 @@ export function Lobby({
                 ))}
               </div>
               <div className="mode-name" aria-live="polite">
-                {info.label}
+                {/* key を変えて、切り替えるたびにふわっと出し直す */}
+                <span key={mode} className="mode-text">
+                  {info.label}
+                </span>
               </div>
               {/* いまのモードが何番目かを点で出す（いまのモードは黒い点）。名前は読み上げるので、点は読み上げない */}
               <div className="mode-dots" aria-hidden="true">
@@ -322,7 +337,11 @@ export function Lobby({
             </button>
           </div>
           {/* 説明の長さが変わっても、枠の高さは変えない */}
-          <p className="mode-description">{info.description}</p>
+          <p className="mode-description">
+            <span key={mode} className="mode-text">
+              {info.description}
+            </span>
+          </p>
           <PromptStyleField
             style={promptStyle}
             recommended={DEFAULT_PROMPT_STYLE[mode]}
