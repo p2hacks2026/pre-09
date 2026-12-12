@@ -1192,8 +1192,9 @@ export class Room extends DurableObject<Env> {
       }
       nextPrompt = decided.prompt;
       this.ctx.storage.sql.exec(
-        "UPDATE room SET custom_prompt = ? WHERE id = 1",
+        "UPDATE room SET custom_prompt = ?, prompt_style = ? WHERE id = 1",
         decided.customPrompt,
+        decided.promptStyle,
       );
     }
     const keys = this.ctx.storage.sql

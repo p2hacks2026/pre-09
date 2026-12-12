@@ -323,6 +323,7 @@ describe("playAgainPrompt", () => {
     expect(playAgainPrompt(room, undefined)).toEqual({
       prompt: "駅前の不便",
       customPrompt: "駅前の不便",
+      promptStyle: "host",
     });
   });
 
@@ -330,6 +331,7 @@ describe("playAgainPrompt", () => {
     expect(playAgainPrompt(room, "  雨の日の楽しみ ")).toEqual({
       prompt: "雨の日の楽しみ",
       customPrompt: "雨の日の楽しみ",
+      promptStyle: "host",
     });
   });
 
@@ -339,13 +341,29 @@ describe("playAgainPrompt", () => {
     });
   });
 
-  it("ホストが決める以外では、お題を変えられない", () => {
+  it("ランダムでは、お題を決められない", () => {
     expect(
       playAgainPrompt({ ...room, promptStyle: "random" }, "雨の日の楽しみ"),
     ).toHaveProperty("error");
+  });
+
+  it("なしで新しいお題があれば、そのお題で始め、出し方をホストが決めるに変える", () => {
     expect(
-      playAgainPrompt({ ...room, promptStyle: "none" }, "雨の日の楽しみ"),
-    ).toHaveProperty("error");
+      playAgainPrompt(
+        { ...room, promptStyle: "none", prompt: null },
+        " 雨の日の楽しみ",
+      ),
+    ).toEqual({
+      prompt: "雨の日の楽しみ",
+      customPrompt: "雨の日の楽しみ",
+      promptStyle: "host",
+    });
+  });
+
+  it("なしでも、新しいお題が空なら始められない", () => {
+    expect(
+      playAgainPrompt({ ...room, promptStyle: "none", prompt: null }, "  "),
+    ).toEqual({ error: "お題を入れてください" });
   });
 
   it("ランダムなら、前と違うお題を選び直す", () => {
@@ -373,6 +391,6 @@ describe("playAgainPrompt", () => {
         { mode: "casual", promptStyle: "none", customPrompt: "", prompt: null },
         undefined,
       ),
-    ).toEqual({ prompt: null, customPrompt: "" });
+    ).toEqual({ prompt: null, customPrompt: "", promptStyle: "none" });
   });
 });

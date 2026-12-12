@@ -10,20 +10,24 @@ type Props = {
   onClose: () => void;
   /** いまのゲームのお題（結果ではもう全員に見えている） */
   prompt: string | null;
+  /** お題の出し方が「なし」か。「お題なしで続ける」「お題を決める」の文にする */
+  noPrompt: boolean;
   connected: boolean;
-  /** 始める。newPrompt は「お題を変える」を選んだときだけ（前後の空白は除いてある） */
+  /** 始める。newPrompt は「お題を変える」「お題を決める」を選んだときだけ（前後の空白は除いてある） */
   onStart: (newPrompt?: string) => void;
 };
 
 /**
- * 「ホストが決める」で、ホストが結果画面の「もう一度」を押したときのポップアップ（#150）。
- * 「同じお題で続ける」か「お題を変える」を選ぶ。お題を変えるときは、下の入力欄に新しいお題を入れる。
+ * ホストが結果画面の「もう一度」を押したときのポップアップ（#150・#178）。
+ * 「ホストが決める」では「同じお題で続ける」か「お題を変える」を、「なし」では「お題なしで続ける」か「お題を決める」を選ぶ。
+ * お題を変える・決めるときは、下の入力欄にお題を入れる（「なし」から決めたら、サーバーが出し方を「ホストが決める」に変える）。
  * 空のお題では始められない（サーバーでも確かめる）。閉じたら何も送らない
  */
 export function PlayAgainDialog({
   open,
   onClose,
   prompt,
+  noPrompt,
   connected,
   onStart,
 }: Props) {
@@ -33,6 +37,7 @@ export function PlayAgainDialog({
       {open && (
         <PlayAgainForm
           prompt={prompt}
+          noPrompt={noPrompt}
           connected={connected}
           onStart={onStart}
         />
@@ -43,7 +48,7 @@ export function PlayAgainDialog({
 
 type FormProps = Omit<Props, "open" | "onClose">;
 
-function PlayAgainForm({ prompt, connected, onStart }: FormProps) {
+function PlayAgainForm({ prompt, noPrompt, connected, onStart }: FormProps) {
   const [change, setChange] = useState(false);
   const [text, setText] = useState("");
   // 押したら、次のゲームに進む（この画面が消える）まで押せなくする（2 回送らないように）
@@ -83,8 +88,8 @@ function PlayAgainForm({ prompt, connected, onStart }: FormProps) {
             onChange={() => setChange(false)}
           />
           <span className="again-choice-text">
-            同じお題で続ける
-            {prompt && (
+            {noPrompt ? "お題なしで続ける" : "同じお題で続ける"}
+            {!noPrompt && prompt && (
               <span className="again-choice-note">いまのお題: {prompt}</span>
             )}
           </span>
@@ -96,7 +101,9 @@ function PlayAgainForm({ prompt, connected, onStart }: FormProps) {
             checked={change}
             onChange={() => setChange(true)}
           />
-          <span className="again-choice-text">お題を変える</span>
+          <span className="again-choice-text">
+            {noPrompt ? "お題を決める" : "お題を変える"}
+          </span>
         </label>
       </fieldset>
       {change && (
@@ -104,7 +111,9 @@ function PlayAgainForm({ prompt, connected, onStart }: FormProps) {
           inputRef={inputRef}
           value={text}
           onChange={setText}
-          placeholder="新しいお題を入れてください"
+          placeholder={
+            noPrompt ? "お題を入れてください" : "新しいお題を入れてください"
+          }
         />
       )}
       {/* 押せない理由。空のときは補足の色、上限を超えたときはエラーの色にする */}
