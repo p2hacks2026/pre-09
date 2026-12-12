@@ -289,7 +289,7 @@ export const PlayerSchema = z.object({
   connected: z.boolean(),
   /**
    * いまのフェーズで終わったか。posting は写真と撮った理由を投稿したこと、
-   * commenting は最後の写真で「次へ」を押したこと。ほかのフェーズでは false
+   * commenting は最後の写真で「次へ」を押したこと、reveal と result は「準備OK」を押したこと。ほかのフェーズでは false
    */
   done: z.boolean(),
 });
@@ -405,16 +405,24 @@ export const PhotoSchema = z.object({
 
 export type Photo = z.infer<typeof PhotoSchema>;
 
-/** reveal でいまどこまで開いたか。ホストが「次へ」を押すたびに進む */
+/**
+ * reveal でいまどこまで開いたか。ホストがボタンを押すたびに進む。
+ * コメントを全部開いたあとは awaitingReady になり、みんなが「準備OK」を押すと次の写真に進む
+ */
 export const RevealCursorSchema = z.object({
   /** いま開いている写真（photos の何番目か） */
   photoIndex: z.number().int().nonnegative(),
   /** いまの写真で開いたコメントの数 */
   openedComments: z.number().int().nonnegative(),
-  /** いまの写真のコメントの数。ホストが「次のコメント」と「次の写真へ」のどちらを出すかに使う */
+  /** いまの写真のコメントの数。ホストが「次のコメント」と「次へ」のどちらを出すかに使う */
   totalComments: z.number().int().nonnegative(),
   /** いまの写真の撮った理由（本人のコメント）をひっくり返したか。写真ごとに、みんなのコメントより先にひっくり返す */
   reasonRevealed: z.boolean(),
+  /**
+   * いまの写真のコメントを全部開いて、みんなの「準備OK」を待っているか。
+   * このあいだは、写真の上に全員ぶんの虫眼鏡を出す。だれが押したかは players の done
+   */
+  awaitingReady: z.boolean(),
 });
 
 export type RevealCursor = z.infer<typeof RevealCursorSchema>;
@@ -523,6 +531,11 @@ export const RoomStateSchema = z.object({
   ),
   /** reveal でいまどこまで開いたか。reveal のときだけ入れる */
   reveal: RevealCursorSchema.nullable(),
+  /**
+   * result で、ホストが「もう一度」を選び、みんなの「準備OK」を待っているか。だれが押したかは players の done。
+   * 次のゲームのお題は、始まるまで誰にも送らない
+   */
+  awaitingNextGame: z.boolean(),
 });
 
 export type RoomState = z.infer<typeof RoomStateSchema>;
@@ -569,16 +582,25 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   // commenting: 書き終えたあとで、書き直すために戻る（書き終えていないことに戻す）。
   // commenting のあいだ（制限時間が来るまで。アイデアハックではホストが進めるまで）できる
   z.object({ type: z.literal("resumeCommenting") }),
-  // ホストの「次へ」。reveal では 1 つずつ開き（コメントを開く → 次のコメント → 撮った理由をひっくり返す → 次の写真 → result）、
+  // ホストの「次へ」。reveal では 1 つずつ開き（撮った理由をひっくり返す → コメントを開く → 次のコメント → 全員ぶんの虫眼鏡を出す）、
   // アイデアハックの posting と commenting では、終わっていない人がいても次に進める。
+  // reveal と result で「準備OK」を待っているあいだは、そろっていなくても次に進める（画面では、2 秒の長押しで送る）。
   // step は、押したときに画面に出ていた部屋の状態の step
   z.object({
     type: z.literal("advance"),
     step: z.number().int().nonnegative(),
   }),
+  // 「準備OK」。つながっている参加者が全員押したら次に進む。
+  // reveal では、コメントを全部開いたあとに押し、次の写真（最後の写真なら result）に進む。
+  // result では、ホストが「もう一度」を選んだあとに押し、次のゲーム（posting）に進む。
+  // step は、押したときに画面に出ていた部屋の状態の step
+  z.object({
+    type: z.literal("ready"),
+    step: z.number().int().nonnegative(),
+  }),
   // reveal: リアクションを送る
   z.object({ type: z.literal("reaction"), kind: ReactionKindSchema }),
-  // reveal: カジュアルで、開かれたほかの人のコメントに「！」をつける（on が true）か、取り消す（false）。
+  // reveal: カジュアルで、全部のコメントを開き終えた写真の、ほかの人のコメントに「！」をつける（on が true）か、取り消す（false）。
   // 1 件に 1 人 1 つ
   z.object({
     type: z.literal("exclaim"),
@@ -586,7 +608,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     on: z.boolean(),
   }),
   // result: ホストが「ルームに戻る」（lobby に戻る）か「もう一度」（同じ参加者・モードで posting から）を選ぶ。
-  // どちらでも、前のゲームの写真・撮った理由・コメントは消す
+  // どちらでも、前のゲームの写真・撮った理由・コメントは消す。
+  // 「もう一度」は、すぐには始めず、みんなの「準備OK」を待つ（ホストは押したことにする）。待つあいだも「ルームに戻る」は選べる
   z.object({ type: z.literal("returnToLobby") }),
   // 次のゲームのお題の出し方を変えるときは promptStyle を付ける（なければ、いまの出し方で続ける。#150・#178）。
   // 「ホストが決める」でお題を書いたときは prompt も付ける（promptStyle がなければ「ホストが決める」とみなす）。
