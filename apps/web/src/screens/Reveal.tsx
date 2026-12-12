@@ -28,7 +28,7 @@ type Props = {
   connected: boolean;
   send: (message: ClientMessage) => void;
   /** リアクションのボタンを押したとき */
-  onReact: (kind: ReactionKind, button: HTMLElement) => void;
+  onReact: (kind: ReactionKind) => void;
 };
 
 /** ホストのボタンの文。押すと、サーバーが全員の画面をそろえて 1 つ進める */
