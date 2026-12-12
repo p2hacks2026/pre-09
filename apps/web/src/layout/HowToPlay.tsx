@@ -162,7 +162,7 @@ const PAGES: Page[] = [
   {
     name: "きほんのあそびカタ！ 4",
     eyebrow: "きほんのあそびカタ！ 4",
-    title: "結果発表",
+    title: "共有",
     content: (
       <>
         <p>
