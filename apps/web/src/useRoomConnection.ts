@@ -11,7 +11,7 @@ import { roomExists } from "./api";
 import type { Room } from "./room";
 
 /** 部屋に戻れなくなった理由 */
-export type ConnectionEnd = "invalid" | "replaced" | "kicked";
+export type ConnectionEnd = "invalid" | "replaced" | "kicked" | "gameOver";
 
 /** サーバーから届くもののうち、部屋の状態のほかに画面で受け取るもの */
 export type ConnectionHandlers = {
@@ -120,6 +120,7 @@ export function useRoomConnection(
         if (e.code === CloseCode.InvalidSession) end("invalid");
         else if (e.code === CloseCode.Replaced) end("replaced");
         else if (e.code === CloseCode.Kicked) end("kicked");
+        else if (e.code === CloseCode.GameOver) end("gameOver");
         else void retry();
       };
     };
