@@ -61,7 +61,7 @@
 - **参加者は Discord のユーザー ID で見分ける。** 同じ人が開き直したら、同じ参加者に戻し、トークンを返し直す（画面はトークンをブラウザに保存しない）。
 - **観戦する人は、`watchers` の表に、参加者とは別に置く。** トークンでつなぎ、部屋の状態は `watching: true` で送る。写真は `reveal` と `result` だけ返し、`commenting` でも返さない。参加者にするときは、同じ ID とトークンのまま `players` に移す（つなぎ直さなくてよい）。つながっていない観戦者は、そのときに消す。
 - **Bot がサーバーに入っているかは、Bot のトークンでサーバーを読んで確かめる**（`fetchBotInGuild`。403・404 なら入っていない）。人が入ったときと、画面から `checkDiscordBot` が届いたとき（「アプリをサーバーに追加」を押したあとなど）に、待機中だけ確かめる。Discord の API に送りすぎないよう、部屋ごとに一定の間隔をあける（`src/roomConfig.ts` の `DISCORD_BOT_CHECK_INTERVAL_MS`。最後に確かめた時刻はメモリに置く）。
-- **VC のチャットへの送信は、ホストの画面から届いた画像で行う。** ふりかえりに進むと、ホストの画面が写真ごとに虫眼鏡を重ねた画像を作り、`POST /api/rooms/:roomId/result-images`（multipart。名前を投稿 ID にした JPEG を写真の数だけ）で送ってくる。Worker は JPEG か・大きさを確かめ、部屋の Durable Object の `claimResultPost` で、ホストか・`result` か・オンか・まだ送っていないか（`room.result_posted`。フェーズが変わると戻す）・ゲームに出た写真とちょうど同じかを確かめてから送る。Embed に入れる文（名前・コメントなど）は Durable Object が SQLite から読んで返し、画面から届いた文は使わない。画像は R2 に保存しない。
+- **VC のチャットへの送信は、ホストの画面から届いた画像で行う。** ふりかえりに進むと、ホストの画面が写真ごとに虫眼鏡を重ねた画像を作り、`POST /api/rooms/:roomId/result-images`（multipart。名前を投稿 ID にした JPEG を写真の数だけと、名前を `summary`（`RESULT_SUMMARY_FIELD`）にしたまとめ画像）で送ってくる。Worker は JPEG か・大きさを確かめ、部屋の Durable Object の `claimResultPost` で、ホストか・`result` か・オンか・まだ送っていないか（`room.result_posted`。フェーズが変わると戻す）・ゲームに出た写真とちょうど同じかを確かめてから送る。Embed に入れる文（名前・コメントなど）は Durable Object が SQLite から読んで返し、画面から届いた文は使わない。画像は R2 に保存しない。写真ごとの Embed のメッセージを送り終わってから、まとめ画像を次のメッセージで送る（`buildSummaryMessage`。届く順番を守るため、1 つのリクエストの中で順に送る。Embed を送れなかったら、まとめ画像も送らない）。まとめ画像がなければ、Embed だけを送る。
 - **VC のチャットへの送信は、ゲームを止めない。** 失敗したらログに出すだけで、もう一度は送らない。メンションは送らない（`allowed_mentions: { parse: [] }`）。名前やコメントの Markdown は打ち消してから入れる。
 
 ## Durable Objects の注意点

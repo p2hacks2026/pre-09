@@ -19,6 +19,21 @@
   min-width: 0;
 }
 
+/* 自分がつけられないコメントの「！」のしるしも、ほかのコメントの「！」のボタン（CommentCard.css の .comment-exclaim）と
+   同じ大きさ・同じ位置にする。コメントによって「！」の大きさが変わって見えないようにするため */
+.reveal-comments .comment-exclamations {
+  gap: 2px;
+  width: 36px;
+  margin: -6px 0;
+  padding: 2px 0;
+}
+
+.reveal-comments .comment-exclamations-mark {
+  width: 30px;
+  height: 30px;
+  font-size: 16px;
+}
+
 /*
  * 新しく開いたコメント。一番上に出し、高さを 0 から広げて、前に開いたコメントをゆっくり下へ押し下げる。
  * カードは .appear で、少し小さいところからふわっと出す

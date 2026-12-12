@@ -322,6 +322,18 @@ export type PostId = z.infer<typeof PostIdSchema>;
 export const PHOTO_MAX_BYTES = 3 * 1024 * 1024;
 
 /**
+ * POST /api/rooms/:roomId/result-images（Discord の VC のチャットに送る画像）の multipart で、
+ * 全部の写真の視点カードを 1 枚に並べた「まとめ画像」を入れる名前。ほかの画像の名前は投稿 ID（乱数）なので重ならない
+ */
+export const RESULT_SUMMARY_FIELD = "summary";
+
+/**
+ * まとめ画像の大きさの上限（バイト）。6 枚ぶんを並べても 2〜3MB ほどなので、余裕を持たせた値。
+ * Discord に Bot が添付できる大きさ（10MB）より小さくする
+ */
+export const RESULT_SUMMARY_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
  * POST /api/rooms/:roomId/photos（写真をアップロードする）のレスポンス。
  * 本文は JPEG のバイト列そのもので送り、トークンは Authorization ヘッダーで送る
  */
@@ -369,8 +381,8 @@ export const RevealedCommentSchema = z.object({
   /** 自分が「！」をつけたか（カジュアルだけ。ほかのモードでは false） */
   exclaimed: z.boolean(),
   /**
-   * ついた「！」の数。result で初めて入れる（ほかの人の「！」につられないよう、reveal のあいだは null）。
-   * 「！」のないモードでも null。誰がつけたかは送らない
+   * ついた「！」の数（全員ぶん）。reveal でも、つけたり取り消したりするたびに全員に送る。
+   * 「！」のないモードでは null。誰がつけたかは送らない
    */
   exclamations: z.number().int().nonnegative().nullable(),
 });

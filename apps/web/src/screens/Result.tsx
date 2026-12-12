@@ -1,24 +1,24 @@
 import {
   type ClientMessage,
   hasEnoughPlayers,
-  type Photo,
   type PlayerId,
   type RoomState,
 } from "@repo/shared";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { useRef, useState } from "react";
 import { Avatar } from "../avatar/Avatar";
+import { exclaimersOf, personOf, toCardPhoto } from "../card/cardPhoto";
 import {
-  type CardPhoto,
   cardFilename,
   renderAllCardsImage,
   renderCardImage,
   saveImage,
 } from "../card/viewpointCard";
+import { IN_DISCORD } from "../discord";
 import { exclaimTint, mostExclaimed } from "../exclaim";
 import { Screen } from "../layout/Screen";
 import { Magnifier } from "../photo/Magnifier";
-import { loadRoomPhoto, RoomPhoto } from "../photo/RoomPhoto";
+import { RoomPhoto } from "../photo/RoomPhoto";
 import { useHiddenMagnifiers } from "../photo/useHiddenMagnifiers";
 import type { Room } from "../room";
 import { CommentCard } from "./CommentCard";
@@ -46,30 +46,18 @@ type Props = {
  * ほかの人はホストが選ぶのを待つ。
  * 写真ごとのカードの右下の「保存」で、そのカードを視点カードの画像にして保存する。
  * 上の「まとめて保存」で、全部のカードを並べた 1 枚の画像にして保存する（CLAUDE.md の「出てきた視点は、次に使える形で残す」）。
- * 目のボタンで隠した虫眼鏡は、画像にも描かない
+ * 目のボタンで隠した虫眼鏡は、画像にも描かない。
+ * Discord の中では画像を端末に保存できないので、保存のボタンは出さない（代わりに、まとめた画像を VC のチャットに送る。useResultChannelPost）
  */
 export function Result({ room, roomState, connected, send }: Props) {
   const photos = roomState?.photos ?? [];
   // コメントのカードのボタンで隠した虫眼鏡
   const { hidden, toggle } = useHiddenMagnifiers();
-  const playerOf = (id: PlayerId | null) => {
-    // 結果のあいだに抜けた人の写真とコメントも残るので、抜けた人からも探す
-    const p = [
-      ...(roomState?.players ?? []),
-      ...(roomState?.leftPlayers ?? []),
-    ].find((p) => p.id === id);
-    return {
-      name: p?.name ?? "？",
-      avatar: p?.avatar ?? 0,
-      avatarUrl: p?.avatarUrl ?? null,
-    };
-  };
-  // 1 件のコメントに「！」をつけられる人の数（書いた本人を除く。抜けた人がつけた分も残るので、抜けた人も数える）
-  const exclaimers =
-    (roomState?.players.length ?? 0) + (roomState?.leftPlayers.length ?? 0) - 1;
+  const playerOf = (id: PlayerId | null) => personOf(roomState, id);
+  const exclaimers = exclaimersOf(roomState);
   const isHost =
     roomState?.players.some((p) => p.id === room.playerId && p.isHost) ?? false;
-  // Discord の部屋では、ホストの画面で写真に虫眼鏡を重ねた画像を作り、VC のチャットに送る
+  // Discord の部屋では、ホストの画面で写真に虫眼鏡を重ねた画像とまとめ画像を作り、VC のチャットに送る
   useResultChannelPost(room, roomState, isHost);
 
   const enoughPlayers = hasEnoughPlayers(roomState?.players.length ?? 0);
@@ -112,24 +100,6 @@ export function Result({ room, roomState, connected, send }: Props) {
   const [saving, setSaving] = useState<SaveTarget | null>(null);
   const [saveFailed, setSaveFailed] = useState<SaveTarget | null>(null);
 
-  const cardPhoto = async (photo: Photo): Promise<CardPhoto> => {
-    const top = mostExclaimed(photo.comments);
-    return {
-      photoUrl: await loadRoomPhoto(room, photo.id),
-      author: playerOf(photo.authorId),
-      reason: photo.reason ?? "",
-      comments: photo.comments.map((c) => ({
-        ...playerOf(c.authorId),
-        text: c.text,
-        point: c.point,
-        showMagnifier: !hidden.has(c.id),
-        exclamations: c.exclamations,
-        tint: exclaimTint(c.exclamations ?? 0, exclaimers),
-        top: top.has(c.id),
-      })),
-    };
-  };
-
   const save = async (target: SaveTarget) => {
     if (saving !== null) return;
     setSaving(target);
@@ -138,12 +108,15 @@ export function Result({ room, roomState, connected, send }: Props) {
     const now = new Date();
     try {
       if (target === "all") {
-        const cards = await Promise.all(photos.map(cardPhoto));
+        const cards = await Promise.all(
+          photos.map((p) => toCardPhoto(room, roomState, p, hidden)),
+        );
         saveImage(await renderAllCardsImage(cards, prompt), cardFilename(now));
       } else {
         const photo = photos[target];
         if (!photo) return;
-        const blob = await renderCardImage(await cardPhoto(photo), prompt);
+        const card = await toCardPhoto(room, roomState, photo, hidden);
+        const blob = await renderCardImage(card, prompt);
         saveImage(blob, cardFilename(now, target + 1));
       }
     } catch (e) {
@@ -195,7 +168,7 @@ export function Result({ room, roomState, connected, send }: Props) {
       <div className="result-content">
         <div className="result-head">
           <h1>出てきた視点</h1>
-          {photos.length > 1 && (
+          {!IN_DISCORD && photos.length > 1 && (
             <button
               type="button"
               className="btn ghost small result-save"
@@ -298,16 +271,18 @@ export function Result({ room, roomState, connected, send }: Props) {
                         {SAVE_ERROR}
                       </p>
                     )}
-                    <button
-                      type="button"
-                      className="btn ghost small result-save result-save-card"
-                      disabled={saving !== null}
-                      aria-label={`${i + 1} 枚目の写真の視点カードを画像にして保存`}
-                      onClick={() => void save(i)}
-                    >
-                      <Download size={16} aria-hidden="true" />
-                      {saving === i ? "作成中…" : "保存"}
-                    </button>
+                    {!IN_DISCORD && (
+                      <button
+                        type="button"
+                        className="btn ghost small result-save result-save-card"
+                        disabled={saving !== null}
+                        aria-label={`${i + 1} 枚目の写真の視点カードを画像にして保存`}
+                        onClick={() => void save(i)}
+                      >
+                        <Download size={16} aria-hidden="true" />
+                        {saving === i ? "作成中…" : "保存"}
+                      </button>
+                    )}
                   </div>
                 </div>
               </section>

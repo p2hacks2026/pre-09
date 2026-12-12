@@ -302,7 +302,12 @@ export type DiscordMessagePayload = {
   attachments: { id: number; filename: string }[];
   /** 名前やコメントに @ が入っていても、誰にも通知しない */
   allowed_mentions: { parse: never[] };
+  /** メッセージのフラグ（SUPPRESS_NOTIFICATIONS など） */
+  flags?: number;
 };
+
+/** 通知を出さずに送る（Discord のサイレントメッセージ）フラグ */
+const SUPPRESS_NOTIFICATIONS = 1 << 12;
 
 /** Embed の左の線の色（アプリの主な色のオレンジ） */
 const EMBED_COLOR = 0xf98f1f;
@@ -371,6 +376,29 @@ export function buildResultMessage(
       embeds,
       attachments: filenames.map((filename, id) => ({ id, filename })),
       allowed_mentions: { parse: [] },
+    },
+  };
+}
+
+/** まとめ画像の添付ファイルの名前。端末に保存したときの名前にもなる */
+const SUMMARY_FILENAME = "mikata.jpg";
+
+/**
+ * 結果のメッセージ（buildResultMessage）のあとに送る、まとめ画像だけのメッセージ。
+ * Discord の中では画像を端末に保存できないので、チャットから保存できるようにする。
+ * Embed には入れず、そのまま添付する（大きく出て、保存もしやすい）。すぐ前のメッセージで通知が届いているので、通知は出さない
+ */
+export function buildSummaryMessage(): {
+  payload: DiscordMessagePayload;
+  filename: string;
+} {
+  return {
+    filename: SUMMARY_FILENAME,
+    payload: {
+      embeds: [],
+      attachments: [{ id: 0, filename: SUMMARY_FILENAME }],
+      allowed_mentions: { parse: [] },
+      flags: SUPPRESS_NOTIFICATIONS,
     },
   };
 }

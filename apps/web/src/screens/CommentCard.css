@@ -63,22 +63,22 @@
   color: var(--muted);
 }
 
-/* 「！」をつけるボタン（カジュアルのひっくり返し）。カードの右端の、縦の真ん中に置く。
-   目のボタンと同じく、カードの高さを変えないよう、上下の余白に少しはみ出させる */
+/* 「！」をつけるボタン（カジュアルのひっくり返し）。丸いしるしの下に、全員ぶんの数を出す。数も含めて全体を押せる。
+   カードの右端の、縦の真ん中に置く。目のボタンと同じく、カードの高さを変えないよう、上下の余白に少しはみ出させる */
 .comment-exclaim {
   flex: none;
   align-self: center;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   width: 36px;
-  height: 36px;
   margin: -6px 0;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--surface);
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
   color: var(--ink);
-  font-size: 18px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -88,8 +88,21 @@
   touch-action: manipulation;
 }
 
+.comment-exclaim-mark {
+  /* コメントの行数やカードの高さで、大きさを変えない */
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 16px;
+}
+
 /* つけたあと */
-.comment-exclaim.on {
+.comment-exclaim.on .comment-exclaim-mark {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
@@ -100,7 +113,7 @@
   cursor: not-allowed;
 }
 
-/* 結果で出す「！」のしるしと、その下の数。カードの右端の、縦の真ん中に置く。
+/* 「！」のしるしと、その下の数（結果と、ひっくり返しで自分がつけられないコメント）。カードの右端の、縦の真ん中に置く。
    コメントが 1 行のカードの高さを変えない大きさにする */
 .comment-exclamations {
   flex: none;
@@ -141,11 +154,11 @@
 /* マウスを乗せたら、うすく暗い色を敷く。つけたあとの「！」は、色を少し暗くする（PC だけ） */
 @media (hover: hover) and (pointer: fine) {
   .comment-magnifier-toggle:hover,
-  .comment-exclaim:not(.on, :disabled):hover {
+  .comment-exclaim:not(.on, :disabled):hover .comment-exclaim-mark {
     background-color: rgb(0 0 0 / 0.06);
   }
 
-  .comment-exclaim.on:not(:disabled):hover {
+  .comment-exclaim.on:not(:disabled):hover .comment-exclaim-mark {
     filter: brightness(0.9);
   }
 }
@@ -179,7 +192,8 @@
 
 /* いま開いたコメント。大きく出す */
 .comment.big {
-  padding: 12px;
+  /* 右だけは .comment と同じにして、目と「！」のボタンを、下に並ぶカードと縦にそろえる */
+  padding: 12px 10px 12px 12px;
   font-size: 16px;
   font-weight: 700;
   border-color: var(--accent);

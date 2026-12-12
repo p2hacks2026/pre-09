@@ -11,10 +11,10 @@ import {
   type MagnifierMark,
 } from "../photo/drawImage";
 
-// 視点カード（結果画面で保存する画像）を描く。写真 1 枚ごとに、写真（虫眼鏡つき）・撮った人・本人のコメント・
+// 視点カード（結果画面で保存する画像と、Discord の VC のチャットに送るまとめ画像）を描く。写真 1 枚ごとに、写真（虫眼鏡つき）・撮った人・本人のコメント・
 // みんなのコメント（書いた人つき）を、結果画面のカードと同じ並びで 1 枚にする。
 // 全部まとめるときは、カードを横 2 列に並べた 1 枚の画像にする。
-// 画像は端末の中で作り、サーバーには送らない（ルートの CLAUDE.md の「判断の基準」）
+// 画像は端末の中で作る。サーバーに送るのは、Discord の VC のチャットに送るときだけ（ルートの CLAUDE.md の「判断の基準」）
 
 /** カードに載せる人（撮った人・コメントを書いた人） */
 export type CardPerson = {
@@ -609,7 +609,7 @@ export function renderAllCardsImage(
 
 /**
  * 画像を端末に保存する（ブラウザのダウンロード）。
- * Discord のアクティビティの中など、保存できない場所では、何も起きないことがある
+ * Discord のアクティビティの中では保存できないので、ボタンを出さない
  */
 export function saveImage(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
