@@ -148,9 +148,9 @@ export function HelpMenu() {
         open={howToOpen}
         onClose={() => setHowToOpen(false)}
         title="遊び方"
-        size="large"
       >
-        <HowToPlay />
+        {/* 開くたびに 1 ページ目から見せるため、閉じているあいだは出さない */}
+        {howToOpen && <HowToPlay />}
       </Modal>
       <Modal
         open={installOpen}
@@ -253,13 +253,9 @@ export function HeaderHelpButton() {
           </button>
         </div>
       </Modal>
-      <Modal
-        open={panel === "howTo"}
-        onClose={close}
-        title="遊び方"
-        size="large"
-      >
-        <HowToPlay />
+      <Modal open={panel === "howTo"} onClose={close} title="遊び方">
+        {/* 開くたびに 1 ページ目から見せるため、閉じているあいだは出さない */}
+        {panel === "howTo" && <HowToPlay />}
       </Modal>
       <Modal
         open={panel === "terms"}

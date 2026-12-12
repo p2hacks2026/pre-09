@@ -1,48 +1,159 @@
-/* 遊び方の本文（layout/HowToPlay.tsx）。プライバシーポリシー（.policy）と同じく、ポップアップの中でスクロールする */
+/* 遊び方（layout/HowToPlay.tsx）。ポップアップの中で、ページを横に並べて 1 ページずつ見せる（カルーセル）。
+   下に、前後のボタンと、何ページ目かの点を置く。
+   ページで中身の長さが違っても、ボタンと点が動かないよう、高さを決めておく（画面が低ければ、画面に収まる高さにする） */
 .howto {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 4px 4px 12px;
+  height: min(600px, calc(100dvh - 32px - var(--sait) - var(--saib) - 90px));
+  display: flex;
+  flex-direction: column;
   font-size: 14px;
   line-height: 1.75;
 }
 
-.howto section {
-  margin-top: 20px;
+/* ページを横に並べ、1 ページずつまん中で止める。スクロールバーは出さない（ボタンと点で動かせるため） */
+.howto-track {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.howto-track::-webkit-scrollbar {
+  display: none;
+}
+
+/* 1 ページ。中身が長ければ、ページの中で縦にスクロールする */
+.howto-page {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow-y: auto;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  padding: 8px 4px 12px;
+}
+
+/* 中身を、読みやすい幅でまん中に置く */
+.howto-page > * {
+  max-width: 560px;
+  margin-inline: auto;
+}
+
+.howto-eyebrow {
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .howto h3 {
-  margin: 0 0 6px;
-  font-size: 15px;
+  margin-top: 0;
+  margin-bottom: 8px;
+  font-size: 18px;
 }
 
 .howto p {
-  margin: 0 0 8px;
+  margin-top: 0;
+  margin-bottom: 8px;
 }
 
-.howto-steps,
 .howto-modes {
-  margin: 0;
   padding-left: 1.4em;
 }
 
-/* 見出しの行（太字）と説明を縦に並べる */
-.howto-steps li + li,
 .howto-modes li + li {
   margin-top: 8px;
 }
 
-.howto-steps li p,
 .howto-modes li p {
   margin: 0;
 }
 
-/* 手順の下のイラスト。幅 240px までに縮め、まん中に置く */
+/* 手順の下のイラスト。幅 280px までに縮め、まん中に置く */
 .howto-image {
   display: block;
   width: 100%;
-  max-width: 240px;
+  max-width: 280px;
   height: auto;
-  margin: 8px auto 4px;
+  margin: 12px auto 4px;
+}
+
+/* 前後のボタンと点 */
+.howto-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* 前後のボタン（待機画面のモードの切り替えと同じ見た目） */
+.howto-nav {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* 端まで来たら出さない（場所は残して、点の位置を変えない） */
+.howto-nav:disabled {
+  visibility: hidden;
+}
+
+.howto-dots {
+  display: flex;
+  justify-content: center;
+}
+
+/* 点は小さいので、押せる範囲を広げる（見た目の点は ::before） */
+.howto-dot {
+  width: 20px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.howto-dot::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+  /* 選ばれなくなった点は、ゆっくり薄くする（点滅させない） */
+  transition: background-color 0.3s ease-out;
+}
+
+/* 選ばれた点は、すぐに濃くする */
+.howto-dot.current::before {
+  background: var(--ink);
+  transition-duration: 0.08s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .howto-dot::before {
+    transition: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .howto-nav:not(:disabled):hover {
+    background-color: rgb(0 0 0 / 0.06);
+  }
+
+  .howto-dot:not(.current):hover::before {
+    background: var(--muted);
+  }
 }
