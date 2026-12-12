@@ -4,6 +4,7 @@ import {
   PHOTO_MAX_BYTES,
   type PlayerName,
   type PostId,
+  RESULT_SUMMARY_FIELD,
   type RoomId,
   UploadPhotoResponseSchema,
 } from "@repo/shared";
@@ -115,15 +116,20 @@ export async function fetchPhoto(room: Room, postId: PostId): Promise<Blob> {
 
 /**
  * Discord の部屋で結果に進んだときに、写真に虫眼鏡を重ねた画像を送る（ホストだけ）。
- * サーバーが、コメントなどの文と一緒に、1 つのメッセージにまとめて VC のチャットに送る
+ * サーバーが、コメントなどの文と一緒に、1 つのメッセージにまとめて VC のチャットに送り、
+ * そのあとに summary（まとめ画像。作れなかったときは null）を送る
  */
 export async function postResultImages(
   room: Room,
   images: readonly { postId: PostId; image: Blob }[],
+  summary: Blob | null,
 ): Promise<void> {
   const form = new FormData();
   for (const { postId, image } of images) {
     form.append(postId, image, `${postId}.jpg`);
+  }
+  if (summary) {
+    form.append(RESULT_SUMMARY_FIELD, summary, `${RESULT_SUMMARY_FIELD}.jpg`);
   }
   const res = await request(`/api/rooms/${room.roomId}/result-images`, {
     method: "POST",

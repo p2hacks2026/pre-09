@@ -11,6 +11,7 @@ import {
   avatarUrlOf,
   botInGuildOf,
   buildResultMessage,
+  buildSummaryMessage,
   discordConfig,
   escapeMarkdown,
   playerNameOf,
@@ -187,6 +188,17 @@ describe("buildResultMessage", () => {
       ])
       .join("").length;
     expect(chars).toBeLessThanOrEqual(6000);
+  });
+});
+
+describe("buildSummaryMessage", () => {
+  it("まとめ画像だけを添付し、通知を出さない", () => {
+    const { payload, filename } = buildSummaryMessage();
+    expect(payload.embeds).toEqual([]);
+    expect(payload.attachments).toEqual([{ id: 0, filename }]);
+    expect(payload.allowed_mentions).toEqual({ parse: [] });
+    // SUPPRESS_NOTIFICATIONS
+    expect(payload.flags).toBe(4096);
   });
 });
 

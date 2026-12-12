@@ -2,6 +2,8 @@ import {
   PHOTO_MAX_BYTES,
   type Phase,
   PhaseSchema,
+  RESULT_SUMMARY_FIELD,
+  RESULT_SUMMARY_MAX_BYTES,
   ROOM_CAPACITY,
 } from "@repo/shared";
 import { describe, expect, it } from "vitest";
@@ -124,8 +126,40 @@ describe("readResultImages", () => {
     const images = await readResultImages(
       formOf(["post-a", jpeg()], ["post-b", jpeg(16)]),
     );
-    expect([...(images?.keys() ?? [])]).toEqual(["post-a", "post-b"]);
-    expect(images?.get("post-b")?.byteLength).toBe(16);
+    expect([...(images?.photos.keys() ?? [])]).toEqual(["post-a", "post-b"]);
+    expect(images?.photos.get("post-b")?.byteLength).toBe(16);
+    expect(images?.summary).toBeNull();
+  });
+
+  it("まとめ画像は、写真とは分けて読む", async () => {
+    const images = await readResultImages(
+      formOf(["post-a", jpeg()], [RESULT_SUMMARY_FIELD, jpeg(32)]),
+    );
+    expect([...(images?.photos.keys() ?? [])]).toEqual(["post-a"]);
+    expect(images?.summary?.byteLength).toBe(32);
+  });
+
+  it("まとめ画像が、2 つある・大きすぎる・JPEG でない・写真がないなら、全部を断る", async () => {
+    const summary = (value: Blob): [string, Blob] => [
+      RESULT_SUMMARY_FIELD,
+      value,
+    ];
+    expect(
+      await readResultImages(
+        formOf(["post-a", jpeg()], summary(jpeg()), summary(jpeg())),
+      ),
+    ).toBeNull();
+    expect(
+      await readResultImages(
+        formOf(["post-a", jpeg()], summary(jpeg(RESULT_SUMMARY_MAX_BYTES + 1))),
+      ),
+    ).toBeNull();
+    expect(
+      await readResultImages(
+        formOf(["post-a", jpeg()], summary(new Blob(["png"]))),
+      ),
+    ).toBeNull();
+    expect(await readResultImages(formOf(summary(jpeg())))).toBeNull();
   });
 
   it("JPEG でない・ファイルでない・名前が空・同じ名前が 2 つなら、全部を断る", async () => {
