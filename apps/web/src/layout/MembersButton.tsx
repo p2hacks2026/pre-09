@@ -3,6 +3,7 @@ import { Eye, Users, X } from "lucide-react";
 import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "../avatar/Avatar";
 import { hostFirst, PlayerBadges } from "../avatar/PlayerBadges";
+import { IN_DISCORD } from "../discord";
 import "./ExitButton.css";
 import "./Modal.css";
 import "./MembersButton.css";
@@ -141,7 +142,8 @@ export function MembersButton({ players, myId, watching }: Props) {
           <h2 id={titleId} className="members-panel-title">
             参加者{" "}
             <span className="count">
-              {players.length} / {ROOM_CAPACITY} 人
+              {/* 待機画面と同じく、Discord の外では「羽」で数える */}
+              {players.length} / {ROOM_CAPACITY} {IN_DISCORD ? "人" : "羽"}
             </span>
           </h2>
           {/* スマホのシートだけに出す（PC の吹き出しでは CSS で隠す） */}
