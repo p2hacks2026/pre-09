@@ -14,7 +14,7 @@
  * - 赤茶 #A63211（--error）: エラー・注意（文字数の超過・残りわずか・キック）
  */
 :root {
-  --bg: #f6f4ef;
+  --bg: #f4f6ea;
   --surface: #ffffff;
   --ink: #1f1d1a;
   /* 今は使わない（色の候補として残しておく） */
@@ -24,6 +24,8 @@
   --accent: #f98f1f;
   --accent-soft: #fef0df;
   --on-accent: #ffffff;
+  /* 押せないボタンの背景（背景の色に近い、黄緑寄りの灰色） */
+  --disabled: #dfe2d3;
   --teal: #137a8b;
   --teal-soft: #e3f1f3;
   --error: #a63211;
@@ -270,9 +272,10 @@ button:focus-visible {
 }
 
 /* 色の付いたボタンが押せないとき。「ホストが始めるのを待っています」のような案内にも使うので、
-   薄くはせず（白い文字が読めなくなるため）、薄いオレンジの上に灰色の文字で出す */
+   薄くはせず（白い文字が読めなくなるため）、灰色の上に灰色の文字で出す。
+   薄いオレンジ（--accent-soft）は、画面の背景と明るさがほとんど同じで、ボタンの形が見えにくいので使わない */
 .btn:disabled:where(:not(.ghost)) {
-  background: var(--accent-soft);
+  background: var(--disabled);
   color: var(--muted);
 }
 

@@ -1,6 +1,6 @@
 /* 画面の上のお知らせ（接続が切れたとき・操作を受け付けなかったとき） */
 
-/* サーバーとの接続が切れたとき、画面の上に出す */
+/* サーバーとの接続が切れたとき、画面の上に出す。気づけるよう、下のお知らせ（.toast）と同じ黒の上に白い文字で出す */
 .connection-banner {
   flex: none;
   display: flex;
@@ -9,8 +9,8 @@
   gap: 6px;
   margin: 0;
   padding: 6px 12px;
-  background: var(--accent-soft);
-  color: var(--ink);
+  background: var(--ink);
+  color: #fff;
   font-size: 13px;
   font-weight: 700;
 }

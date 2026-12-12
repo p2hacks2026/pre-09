@@ -98,7 +98,7 @@ function readColors(): Colors {
   const v = (name: string, fallback: string) =>
     style.getPropertyValue(name).trim() || fallback;
   return {
-    bg: v("--bg", "#f6f4ef"),
+    bg: v("--bg", "#f4f6ea"),
     surface: v("--surface", "#ffffff"),
     ink: v("--ink", "#1f1d1a"),
     muted: v("--muted", "#616264"),
