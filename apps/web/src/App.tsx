@@ -44,7 +44,12 @@ import {
 } from "./screens/RoomEndDialog";
 import { Top } from "./screens/Top";
 import { Watching } from "./screens/Watching";
-import { clearSession, loadCurrentSession, saveSession } from "./session";
+import {
+  clearSession,
+  loadCurrentSession,
+  saveLastName,
+  saveSession,
+} from "./session";
 import { type ConnectionEnd, useRoomConnection } from "./useRoomConnection";
 import "./App.css";
 
@@ -395,7 +400,11 @@ function PhaseScreen({
           connected={connected}
           onNotify={onNotify}
           onStart={() => send({ type: "start" })}
-          onRename={(name) => send({ type: "rename", name })}
+          onRename={(name) => {
+            send({ type: "rename", name });
+            // 次に部屋を作る・参加するときの名前にも使う（Discord では Discord の名前を使うので、保存しない）
+            if (!IN_DISCORD) saveLastName(name);
+          }}
           onTransferHost={(playerId) =>
             send({ type: "transferHost", playerId })
           }

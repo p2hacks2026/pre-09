@@ -12,6 +12,7 @@ import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
 import { applyUpdate, usePwa } from "../pwa";
 import { normalizeRoomIdInput, type Room } from "../room";
+import { loadLastName, saveLastName } from "../session";
 import "./Top.css";
 
 type Props = {
@@ -43,7 +44,8 @@ export function Top({ onEnter, notice, invitedRoomId, onInviteClose }: Props) {
   // 新しいバージョンがあるか（PWA）。遊んでいる途中に入れ替えないよう、トップ画面にいるときだけ知らせる
   const { needRefresh } = usePwa();
   // 作成と参加を切り替えても、入れた名前は残す
-  const [name, setName] = useState("");
+  // 前に使った名前を、はじめから入れておく（部屋から抜けて入り直すとき、入れ直さなくてよいように）
+  const [name, setName] = useState(loadLastName);
   const close = () => {
     setPanel(null);
     onInviteClose();
@@ -152,7 +154,9 @@ function CreatePanel({ name, onNameChange, onEnter }: PanelProps) {
     setBusy(true);
     setError("");
     try {
-      onEnter(await createRoom(playerName.data));
+      const room = await createRoom(playerName.data);
+      saveLastName(playerName.data);
+      onEnter(room);
     } catch (err) {
       setError(messageOf(err));
       setBusy(false);
@@ -227,7 +231,9 @@ function JoinPanel({
     setBusy(true);
     setError("");
     try {
-      onEnter(await joinRoom(roomId.data, playerName.data));
+      const room = await joinRoom(roomId.data, playerName.data);
+      saveLastName(playerName.data);
+      onEnter(room);
       return;
     } catch (err) {
       setError(messageOf(err));

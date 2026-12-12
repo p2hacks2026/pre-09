@@ -64,3 +64,20 @@ export function clearSession(roomId: RoomId) {
     if (s.getItem(CURRENT_ROOM_KEY) === roomId) s.removeItem(CURRENT_ROOM_KEY);
   });
 }
+
+/** 最後に使った名前。部屋を作る・参加するときの名前の欄に、はじめから入れておく（部屋から抜けて入り直すときに、入れ直さなくてよいように） */
+const LAST_NAME_KEY = "mikata:last-name";
+
+/** 部屋に入ったときと、待機画面で名前を変えたときに保存する。サーバーには送らない */
+export function saveLastName(name: string) {
+  tryStorage((s) => s.setItem(LAST_NAME_KEY, name));
+}
+
+/** 最後に使った名前。なければ空 */
+export function loadLastName(): string {
+  try {
+    return storage()?.getItem(LAST_NAME_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
