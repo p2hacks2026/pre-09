@@ -26,7 +26,7 @@ export function Watching({ roomState }: Props) {
         <p className="lead">
           {full
             ? "空きができたら、自動で入ります。"
-            : "ひっくり返しが始まったら、見られます。次のゲームから参加できます。"}
+            : "結果発表が始まったら、見られます。次のゲームから参加できます。"}
         </p>
       </div>
     </Screen>

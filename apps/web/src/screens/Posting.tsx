@@ -165,7 +165,7 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
         />
         <p className="hint with-icon">
           <Lock size={14} aria-hidden="true" />
-          書いたことは、ひっくり返しまであなた以外には見えません
+          書いたことは、結果発表まであなた以外には見えません
         </p>
         {/* Discord の部屋で、ホストが「チャットに写真とコメントを残す」をオンにしていて、Bot がサーバーにいるとき */}
         {roomState?.discord?.canPost &&
@@ -173,7 +173,7 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
           roomState.discord.botInGuild !== false && (
             <p className="hint with-icon">
               <Send size={14} aria-hidden="true" />
-              結果に進んだら、写真とコメントは VC のチャットにも残ります
+              ふりかえりに進んだら、写真とコメントは VC のチャットにも残ります
             </p>
           )}
       </div>
