@@ -10,7 +10,7 @@ import {
   ROOM_CAPACITY,
   type RoomState,
 } from "@repo/shared";
-import { ChevronLeft, ChevronRight, Copy, Share } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Link, Share } from "lucide-react";
 import waitingArt from "../assets/avatar-waiting.webp";
 import { Avatar } from "../avatar/Avatar";
 import { hostFirst, PlayerBadges } from "../avatar/PlayerBadges";
@@ -53,6 +53,13 @@ type Props = {
   /** Discord の部屋で、Bot がサーバーに入ったかをサーバーに確かめ直してもらう */
   onCheckDiscordBot: () => void;
 };
+
+/**
+ * Windows か。Windows では、待機画面の「共有」を「リンク」にして、押したら OS の共有メニューを出さずに URL をコピーする。
+ * navigator.platform は非推奨だが主なブラウザで動くので使い、外れたときのために userAgent も見る
+ */
+const IS_WINDOWS =
+  /^Win/.test(navigator.platform) || /Windows/.test(navigator.userAgent);
 
 /**
  * 待機（lobby）。PC・横向きのタブレットでは左右 6:4 に分け、左にルーム ID とモード、右に参加者を出す。
@@ -114,7 +121,8 @@ export function Lobby({
   /** 参加用の URL を、OS の共有メニューで送る。共有メニューがないブラウザ（PC の Firefox など）では、代わりにコピーする */
   const shareRoomUrl = async () => {
     const url = roomUrl(room.roomId, window.location.origin);
-    if (navigator.share) {
+    // Windows では、OS の共有メニューを出さず、URL をコピーする（ボタンも「リンク」にしている）
+    if (navigator.share && !IS_WINDOWS) {
       try {
         await navigator.share({ title: "ミカタ！", url });
         return;
@@ -198,12 +206,20 @@ export function Lobby({
               <button
                 type="button"
                 className="room-code-button"
-                aria-label="参加用の URL を共有"
-                title="参加用の URL を共有"
+                aria-label={
+                  IS_WINDOWS ? "参加用の URL をコピー" : "参加用の URL を共有"
+                }
+                title={
+                  IS_WINDOWS ? "参加用の URL をコピー" : "参加用の URL を共有"
+                }
                 onClick={shareRoomUrl}
               >
-                <Share size={20} aria-hidden="true" />
-                共有
+                {IS_WINDOWS ? (
+                  <Link size={20} aria-hidden="true" />
+                ) : (
+                  <Share size={20} aria-hidden="true" />
+                )}
+                {IS_WINDOWS ? "リンク" : "共有"}
               </button>
             </div>
           </section>
