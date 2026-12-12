@@ -970,13 +970,15 @@ export class Room extends DurableObject<Env> {
       return;
     }
     switch (parsed.type) {
-      // キックは、ゲームの途中でもできる
+      // ホストの譲渡とキックは、ゲームの途中でもできる
+      case "transferHost":
+        this.transferHost(ws, sender, parsed.playerId);
+        return;
       case "kick":
         await this.kick(ws, sender, parsed.playerId);
         return;
-      // 名前の変更・ホストの譲渡・モードとお題の切り替えは、待機画面でだけできる
+      // 名前の変更・モードとお題の切り替えは、待機画面でだけできる
       case "rename":
-      case "transferHost":
       case "setMode":
       case "setPromptStyle":
       case "setCustomPrompt":
@@ -1599,7 +1601,6 @@ export class Room extends DurableObject<Env> {
       {
         type:
           | "rename"
-          | "transferHost"
           | "setMode"
           | "setPromptStyle"
           | "setCustomPrompt"
@@ -1681,17 +1682,18 @@ export class Room extends DurableObject<Env> {
         );
         this.broadcastState();
         return;
-      case "transferHost": {
-        const target = this.hostActionTarget(ws, sender, parsed.playerId);
-        if (!target) return;
-        this.ctx.storage.sql.exec(
-          "UPDATE players SET is_host = CASE WHEN id = ? THEN 1 ELSE 0 END",
-          target.id,
-        );
-        this.broadcastState();
-        return;
-      }
     }
+  }
+
+  /** ホストの「ホストを譲渡」。待機中だけでなく、ゲームの途中でもできる */
+  private transferHost(ws: WebSocket, sender: PlayerRow, targetId: PlayerId) {
+    const target = this.hostActionTarget(ws, sender, targetId);
+    if (!target) return;
+    this.ctx.storage.sql.exec(
+      "UPDATE players SET is_host = CASE WHEN id = ? THEN 1 ELSE 0 END",
+      target.id,
+    );
+    this.broadcastState();
   }
 
   /**

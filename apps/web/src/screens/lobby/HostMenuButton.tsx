@@ -7,13 +7,9 @@ type HostMenuButtonProps = {
   player: Player;
   /** Discord の部屋か（キックした人がもう一度入る方法の説明が変わる） */
   discordRoom: boolean;
-  /**
-   * 待機画面では渡す。ゲームの途中（ヘッダーの参加者の一覧）では渡さず、キックだけを出す
-   * （ホストの譲渡は、待機画面でだけできる）
-   */
-  onTransferHost?: (playerId: PlayerId) => void;
+  onTransferHost: (playerId: PlayerId) => void;
   onKick: (playerId: PlayerId) => void;
-  /** いまのフェーズ。ゲームの途中では、キックしたときにどうなるかの説明が変わる */
+  /** いまのフェーズ。ゲームの途中では、譲渡・キックしたときにどうなるかの説明が変わる */
   phase: Phase;
   /** 部屋の参加者の数（キックする人も入れる） */
   playerCount: number;
@@ -23,9 +19,8 @@ type HostMenuButtonProps = {
 type MenuStep = "menu" | "transfer" | "kick";
 
 /**
- * ホストの画面で、ほかの人の行の右端に置く「…」ボタン。
- * 押すとポップアップで「ホストを譲渡」「部屋からキック」を選び、確かめてから行う。
- * ゲームの途中は、キックだけなので、すぐにキックの確認を出す
+ * ホストの画面で、ほかの人の行の右端に置く「…」ボタン。待機画面の参加者の一覧と、ゲーム中のヘッダーの参加者の一覧に置く。
+ * 押すとポップアップで「ホストを譲渡」「部屋からキック」を選び、確かめてから行う（どちらもゲームの途中でもできる）
  */
 export function HostMenuButton({
   player,
@@ -38,9 +33,6 @@ export function HostMenuButton({
   const [step, setStep] = useState<MenuStep | null>(null);
   const close = () => setStep(null);
   const who = `${player.name}さん`;
-  const firstStep: MenuStep = onTransferHost ? "menu" : "kick";
-  // 確認の「もどる」: 操作を選ぶところがあれば、そこに戻る。なければ閉じる
-  const back = () => (firstStep === "menu" ? setStep("menu") : close());
 
   return (
     <>
@@ -49,7 +41,7 @@ export function HostMenuButton({
         className="member-action"
         aria-label={`${who}の操作`}
         aria-haspopup="dialog"
-        onClick={() => setStep(firstStep)}
+        onClick={() => setStep("menu")}
       >
         <Ellipsis size={18} aria-hidden="true" />
       </button>
@@ -74,11 +66,13 @@ export function HostMenuButton({
             </button>
           </div>
         )}
-        {step === "transfer" && onTransferHost && (
+        {step === "transfer" && (
           <>
             <p className="confirm-text">
-              {who}
-              をホストにしますか？あなたはホストではなくなり、モードを選んだりゲームを始めたりできなくなります。
+              {who}をホストにしますか？あなたはホストではなくなり、
+              {phase === "lobby"
+                ? "モードを選んだりゲームを始めたりできなくなります。"
+                : "ゲームを進められなくなります。"}
             </p>
             <div className="confirm-actions">
               <button
@@ -108,8 +102,12 @@ export function HostMenuButton({
               {kickNote({ who, phase, playerCount, discordRoom })}
             </p>
             <div className="confirm-actions">
-              <button type="button" className="btn ghost" onClick={back}>
-                {firstStep === "menu" ? "もどる" : "キャンセル"}
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setStep("menu")}
+              >
+                もどる
               </button>
               <button
                 type="button"

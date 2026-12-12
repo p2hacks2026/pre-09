@@ -23,7 +23,8 @@ type Props = {
   watching: boolean;
   /** いまのフェーズ（キックの確認の説明に使う） */
   phase: Phase;
-  /** ホストの「部屋からキック」。ゲームの途中でもできる。ホストの画面では、ほかの人の行の右端に「…」を出す */
+  /** ホストの「ホストを譲渡」と「部屋からキック」。ゲームの途中でもできる。ホストの画面では、ほかの人の行の右端に「…」を出す */
+  onTransferHost: (playerId: PlayerId) => void;
   onKick: (playerId: PlayerId) => void;
 };
 
@@ -46,6 +47,7 @@ export function MembersButton({
   myId,
   watching,
   phase,
+  onTransferHost,
   onKick,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -99,7 +101,7 @@ export function MembersButton({
     panelRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      // キックの確認のポップアップが開いているときは、そちらだけを閉じる（ブラウザが閉じる）
+      // ホストの「…」のポップアップが開いているときは、そちらだけを閉じる（ブラウザが閉じる）
       if (document.querySelector("dialog[open]")) return;
       // 上の close と同じ（effect の依存に関数を入れないよう、ここに直接書く）
       setOpen(false);
@@ -192,6 +194,7 @@ export function MembersButton({
                   <HostMenuButton
                     player={m}
                     discordRoom={IN_DISCORD}
+                    onTransferHost={onTransferHost}
                     onKick={onKick}
                     phase={phase}
                     playerCount={players.length}
