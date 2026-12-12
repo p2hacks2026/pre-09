@@ -10,13 +10,8 @@ import {
   ROOM_CAPACITY,
   type RoomState,
 } from "@repo/shared";
-import {
-  ChevronLeft,
-  ChevronRight,
-  CircleUserRound,
-  Copy,
-  Share,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Share } from "lucide-react";
+import waitingArt from "../assets/avatar-waiting.webp";
 import { Avatar } from "../avatar/Avatar";
 import { hostFirst, PlayerBadges } from "../avatar/PlayerBadges";
 import { isOverLimit } from "../form/LimitedTextarea";
@@ -302,10 +297,15 @@ export function Lobby({
               ) : (
                 // biome-ignore lint/suspicious/noArrayIndexKey: 枠の位置そのものが key
                 <li key={i} className="member empty">
-                  {/* 丸の大きさを、参加済みの人のアバターとそろえる（Lobby.css） */}
-                  <CircleUserRound
-                    className="member-empty-icon"
+                  {/* 眠っている鳥の絵。大きさは、参加済みの人のアバター（.avatar）とそろえる */}
+                  <img
+                    src={waitingArt}
+                    alt=""
                     aria-hidden="true"
+                    width={28}
+                    height={28}
+                    className="avatar"
+                    draggable={false}
                   />
                   待機中…
                 </li>
