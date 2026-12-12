@@ -3,6 +3,9 @@ import { type ReactNode, useRef, useState } from "react";
 import commentImage from "../assets/howto/comment.webp";
 import postImage from "../assets/howto/post.webp";
 import reactionImage from "../assets/howto/reaction.webp";
+import selectImage from "../assets/howto/select.webp";
+import logo from "../assets/logo.webp";
+import promptIntroImage from "../assets/prompt-intro.webp";
 import { IN_DISCORD } from "../discord";
 import { MODE_INFO, MODES, PROMPT_STYLE_LABEL } from "../modes";
 import "./HowToPlay.css";
@@ -14,27 +17,25 @@ import "./HowToPlay.css";
 
 const { none, random, host } = PROMPT_STYLE_LABEL;
 
-/** 後ろに文をつなぐため、文の終わりの記号がなければ「。」を足す */
-function withPeriod(text: string): string {
-  return /[。！？!?]$/.test(text) ? text : `${text}。`;
-}
-
 /**
- * 遊び方の手順の下に置くイラスト（チームで描いた絵）。説明の文と同じことを描いているので、読み上げない（alt は空）。
+ * 遊び方の本文の下に置くイラスト（チームで描いた絵・ロゴ）。説明の文と同じことを描いているので、読み上げない（alt は空）。
  * width・height は絵の大きさ（画面では CSS で縮める。読み込む前から場所を取っておくため）
  */
 function HowToImage({
   src,
   width,
   height,
+  centered = false,
 }: {
   src: string;
   width: number;
   height: number;
+  /** 文の下に残った高さのまん中に置く（ロゴのような、低い絵のとき） */
+  centered?: boolean;
 }) {
   return (
     <img
-      className="howto-image"
+      className={`howto-image${centered ? " centered" : ""}`}
       src={src}
       alt=""
       width={width}
@@ -53,115 +54,162 @@ type Page = {
   content: ReactNode;
 };
 
+/** 本文の中で、画面のボタンの名前を、ボタンと同じオレンジの札にして出す */
+function ButtonLabel({ children }: { children: ReactNode }) {
+  return <span className="howto-button-label">{children}</span>;
+}
+
+/** 「モードの説明」のページに出す、モードごとの説明（待機画面の説明より少しくわしく書く） */
+const MODE_HOWTO: Record<(typeof MODES)[number], ReactNode> = {
+  casual: (
+    <>
+      友達などと気軽に遊べるモード。
+      <br />
+      新しいミカタをくれたコメントに「！」を送ろう。
+    </>
+  ),
+  icebreak: "はじめましての人どうしや、グループワークの前に向けたモード。",
+  // 制限時間がないのはアイデアハックだけ（CLAUDE.md の「フェーズの進め方」）。文は仮
+  ideahack: "自分では思いつかないアイデアに出会うモード。時間の制限はないよ。",
+};
+
 const PAGES: Page[] = [
   {
-    name: "はじめに",
-    title: "はじめに",
+    name: "ミカタ！とは",
+    title: "ミカタ！とは",
     content: (
       <>
         <p>
-          同じ写真でも、見る人によって見え方はちがう。みんなのミカタをぶつけて、自分では出なかった「！」を見つけよう。
+          同じ写真でも、見る人によって見方はちがう。
+          <br />
+          ミカタ！はみんなの見方を知り、自分の新たな「！」を見つける味方。
         </p>
-        {/* Discord では、同じ VC で開いた人が自動で同じ部屋に入るので、ルーム ID は使わない */}
-        <p>
-          {IN_DISCORD
-            ? "同じボイスチャンネルでアクティビティを開いた人は、みんな同じ部屋に入るよ。最初に開いた人がホストだよ。"
-            : "1 人が部屋を作って、ルーム ID か URL をみんなに送ろう。ほかの人は、URL を開くか、「ルームに参加」でルーム ID を入れるよ。"}
-        </p>
+        <HowToImage src={logo} width={800} height={320} centered />
       </>
     ),
   },
   {
-    name: "遊び方 1",
-    eyebrow: "遊び方 1",
-    title: "お題が出る",
-    content: (
+    name: "はじめカタ！",
+    title: "はじめカタ！",
+    content: IN_DISCORD ? (
+      // Discord では、同じ VC で開いた人が自動で同じ部屋に入るので、ルーム ID は使わない
       <p>
-        お題の出し方は、ホストが「{none}」「{random}」「{host}
-        」から選ぶよ。「{none}」なら、好きな写真で OK。
+        同じボイスチャンネルでアクティビティを開いた人は、みんな同じルームに入るよ。
+        <br />
+        最初に開いた人がホストになり、モードの決定や進行ができるよ。
       </p>
-    ),
-  },
-  {
-    name: "遊び方 2",
-    eyebrow: "遊び方 2",
-    title: "写真を選んで、本人のコメントを書く",
-    content: (
+    ) : (
       <>
-        <p>写真を 1 枚選んで、写真について、なんでも書いてみよう。</p>
-        <HowToImage src={postImage} width={480} height={505} />
+        <h4>ルームを作成</h4>
+        <p>
+          <ButtonLabel>ルームを作成</ButtonLabel>を押して、6 桁のルーム ID か
+          URL をみんなに教えよう。
+          <br />
+          ルームを作成した人がホストになり、モードの決定や進行ができるよ。
+        </p>
+        <h4>ルームに参加</h4>
+        <p>
+          <ButtonLabel>ルームに参加</ButtonLabel>
+          を押して、ホストから教えてもらったルーム ID
+          を入力するか、教えてもらった URL から直接ルームに参加しよう。
+        </p>
       </>
     ),
   },
   {
-    name: "遊び方 3",
-    eyebrow: "遊び方 3",
-    title: "ほかの人の写真にコメントする",
+    name: "きほんのあそびカタ！ 1",
+    eyebrow: "きほんのあそびカタ！ 1",
+    title: "お題",
     content: (
       <>
         <p>
-          ほかの人の写真を 1
-          枚ずつ見て、どう見えたかを書こう。気になったところを押して、そこにコメントすることもできるよ。誰が撮ったかは、まだ秘密。
+          お題の出し方は、ホストが「{none}」「{random}」「{host}」から選べる。
+        </p>
+        <HowToImage src={promptIntroImage} width={1200} height={1200} />
+      </>
+    ),
+  },
+  {
+    name: "きほんのあそびカタ！ 2",
+    eyebrow: "きほんのあそびカタ！ 2",
+    title: "写真を選ぶ",
+    content: (
+      <>
+        <p>
+          写真を 1
+          枚選んで、写真について思いついたことをなんでもコメントしてみよう
+        </p>
+        <HowToImage src={selectImage} width={480} height={476} />
+      </>
+    ),
+  },
+  {
+    name: "きほんのあそびカタ！ 3",
+    eyebrow: "きほんのあそびカタ！ 3",
+    title: "コメントする",
+    content: (
+      <>
+        <p>
+          ほかのだれかの写真を 1
+          枚ずつ見て、思いついたことを、なんでもコメントしてみよう。
+          <br />
+          気になったところを押して虫眼鏡をかざすことで、そこについてコメントすることもできるよ
         </p>
         <HowToImage src={commentImage} width={480} height={391} />
       </>
     ),
   },
   {
-    name: "遊び方 4",
-    eyebrow: "遊び方 4",
-    title: "1 枚ずつ見せ合う",
-    content: (
-      <p>
-        全員が書き終えるか、時間になったら、1
-        枚ずつ見せ合うよ。まず撮った人と本人のコメントを発表して、そのあとみんなのコメントを
-        1
-        つずつ開くよ。進めるのはホスト。全部開いたら、みんなが「準備OK」を押すと、次の写真に進むよ。
-      </p>
-    ),
-  },
-  {
-    name: "遊び方 5",
-    eyebrow: "遊び方 5",
-    title: "リアクションを送る",
+    name: "きほんのあそびカタ！ 4",
+    eyebrow: "きほんのあそびカタ！ 4",
+    title: "結果発表",
     content: (
       <>
         <p>
-          いいな、なるほど、と思ったら、リアクションを送ろう。押したマークが、みんなの画面にふわっと浮かぶよ。
-        </p>
-        {/* カジュアルだけ（CLAUDE.md の「判断の基準」の「！」） */}
-        <p>
-          「{MODE_INFO.casual.label}
-          」では、「！」と思ったコメントの「！」を押そう。さいごに、「！」の多い順に並ぶよ。
+          みんなのコメントを 1 つずつ見よう。
+          <br />
+          どう思ったか話し合ってみたり、気持ちをリアクションで表現してみてね。
         </p>
         <HowToImage src={reactionImage} width={480} height={474} />
       </>
     ),
   },
   {
-    name: "さいごに",
-    title: "さいごに",
+    name: "きほんのあそびカタ！ 5",
+    eyebrow: "きほんのあそびカタ！ 5",
+    title: "ふりかえり",
     content: (
-      <p>
-        出てきたミカタを、まとめて見られるよ。ホストが「もう一度」か「ルームに戻る」を選んで、続けて遊べるよ。「もう一度」は、みんなが「準備OK」を押したらはじまるよ。
-      </p>
+      <>
+        <p>
+          みんなのミカタをふりかえろう。
+          <br />
+          ふりかえりが終わったら、ホストが
+          <ButtonLabel>もう一度</ButtonLabel>か
+          <ButtonLabel>ルームに戻る</ButtonLabel>
+          が選べるよ
+        </p>
+        <HowToImage src={postImage} width={480} height={505} />
+      </>
     ),
   },
   {
-    name: "モード",
-    title: "モード",
+    name: "モードの説明",
+    title: "モードの説明",
     content: (
-      // 説明は待機画面と同じ文を使う
       <ul className="howto-modes">
         {MODES.map((m) => (
           <li key={m}>
+            {/* 待機画面と同じモードの絵。名前の文字で分かるので読み上げない */}
+            <img
+              className="howto-mode-image"
+              src={MODE_INFO[m].image}
+              alt=""
+              width={800}
+              height={581}
+              loading="lazy"
+            />
             <strong>{MODE_INFO[m].label}</strong>
-            <p>
-              {/* 制限時間がないのはアイデアハックだけ（CLAUDE.md の「フェーズの進め方」） */}
-              {m === "ideahack"
-                ? `${withPeriod(MODE_INFO[m].description)}時間の制限はないよ。`
-                : MODE_INFO[m].description}
-            </p>
+            <p>{MODE_HOWTO[m]}</p>
           </li>
         ))}
       </ul>
