@@ -454,6 +454,10 @@ export class Room extends DurableObject<Env> {
       sql.exec(
         "CREATE TABLE IF NOT EXISTS commenting_done (player_id TEXT PRIMARY KEY)",
       );
+      // posting で、投稿し終えたあとに「選び直す」を押し、投稿し直している参加者。投稿し直すまでは、終えていないことにする
+      sql.exec(
+        "CREATE TABLE IF NOT EXISTS posting_editing (player_id TEXT PRIMARY KEY)",
+      );
       // 「準備OK」を押した参加者（reveal のいまの写真と、result の「もう一度」）。次に進むときに消す
       sql.exec("CREATE TABLE IF NOT EXISTS ready (player_id TEXT PRIMARY KEY)");
       // ひっくり返し・結果のあいだに抜けた人（#149）。写真とコメントは残すので、
@@ -707,6 +711,10 @@ export class Room extends DurableObject<Env> {
     );
     this.ctx.storage.sql.exec(
       "DELETE FROM commenting_done WHERE player_id = ?",
+      playerId,
+    );
+    this.ctx.storage.sql.exec(
+      "DELETE FROM posting_editing WHERE player_id = ?",
       playerId,
     );
     return post ? [post.photo_key] : [];
@@ -1038,6 +1046,9 @@ export class Room extends DurableObject<Env> {
       case "resumeCommenting":
         await this.resumeCommenting(ws, sender);
         return;
+      case "resumePosting":
+        await this.resumePosting(ws, sender);
+        return;
       case "advance":
         await this.advance(ws, sender, parsed.step);
         return;
@@ -1129,8 +1140,38 @@ export class Room extends DurableObject<Env> {
       reason,
       sender.id,
     );
+    // 「選び直す」で投稿し直していたら、投稿し終えたことに戻す
+    this.ctx.storage.sql.exec(
+      "DELETE FROM posting_editing WHERE player_id = ?",
+      sender.id,
+    );
     // 全員（切断中の人も含む）が投稿し終えたら、制限時間を待たずに進む
     if (this.allPostingDone()) this.enterCommenting(room);
+    await this.commit();
+  }
+
+  /**
+   * posting: 投稿し終えたあとで、写真とコメントを選び直すために戻る。投稿し直すまでは終えていないことにするので、
+   * 全員がそろうのを待つ。前の投稿は残すので、制限時間が来たら（アイデアハックではホストが進めたら）、
+   * 投稿し直している途中でも、前の投稿（選び直した写真は、もう送ってあればその写真）で進む
+   */
+  private async resumePosting(ws: WebSocket, sender: PlayerRow) {
+    if (this.readRoom()?.phase !== "posting") {
+      send(ws, { type: "error", error: "いまは選び直せません" });
+      return;
+    }
+    const posted =
+      this.ctx.storage.sql
+        .exec(
+          "SELECT 1 FROM posts WHERE author_id = ? AND reason IS NOT NULL",
+          sender.id,
+        )
+        .toArray().length > 0;
+    if (!posted) return;
+    this.ctx.storage.sql.exec(
+      "INSERT OR IGNORE INTO posting_editing (player_id) VALUES (?)",
+      sender.id,
+    );
     await this.commit();
   }
 
@@ -1402,6 +1443,7 @@ export class Room extends DurableObject<Env> {
     this.ctx.storage.sql.exec("DELETE FROM comments");
     this.ctx.storage.sql.exec("DELETE FROM exclamations");
     this.ctx.storage.sql.exec("DELETE FROM commenting_done");
+    this.ctx.storage.sql.exec("DELETE FROM posting_editing");
     // 前のゲームで抜けた人の写真とコメントも消えたので、名前とアバターもいらない
     this.ctx.storage.sql.exec("DELETE FROM left_players");
     // 「ルームに戻る」なら、お題は始めるときに決めるので消す
@@ -1573,6 +1615,8 @@ export class Room extends DurableObject<Env> {
    * （写真の並び順で投稿者が分からないように）
    */
   private enterCommenting(room: RoomInfo) {
+    // 投稿し直している途中の人も、前の投稿で進む
+    this.ctx.storage.sql.exec("DELETE FROM posting_editing");
     const finished = this.ctx.storage.sql
       .exec<{ id: string }>("SELECT id FROM posts WHERE reason IS NOT NULL")
       .toArray();
@@ -1706,11 +1750,26 @@ export class Room extends DurableObject<Env> {
     await this.syncAlarm();
   }
 
-  /** 全員（切断中の人も含む）が、写真と撮った理由を投稿し終えたか */
+  /** 全員（切断中の人も含む）が、写真と撮った理由を投稿し終えたか（「選び直す」で投稿し直している人は、まだ） */
   private allPostingDone(): boolean {
+    const editing = this.readPostingEditingIds();
     return everyoneDone(
       this.readPlayers().map((p) => p.id),
-      new Set(this.readGamePosts().map((p) => p.authorId)),
+      new Set(
+        this.readGamePosts()
+          .map((p) => p.authorId)
+          .filter((id) => !editing.has(id)),
+      ),
+    );
+  }
+
+  /** posting で、「選び直す」を押して投稿し直している参加者 */
+  private readPostingEditingIds(): Set<PlayerId> {
+    return new Set(
+      this.ctx.storage.sql
+        .exec<{ player_id: string }>("SELECT player_id FROM posting_editing")
+        .toArray()
+        .map((r) => r.player_id),
     );
   }
 
@@ -1947,6 +2006,7 @@ export class Room extends DurableObject<Env> {
       deadline: room.deadline,
       posts: this.readGamePosts(),
       comments: this.readComments(),
+      postingEditingIds: this.readPostingEditingIds(),
       commentingDoneIds: new Set(
         this.ctx.storage.sql
           .exec<{ player_id: string }>("SELECT player_id FROM commenting_done")

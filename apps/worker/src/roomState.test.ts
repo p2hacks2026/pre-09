@@ -82,6 +82,7 @@ const base: RoomData = {
       exclaimedBy: [],
     },
   ],
+  postingEditingIds: new Set(),
   commentingDoneIds: new Set(["p1"]),
   readyIds: new Set(),
   awaitingNextGame: false,
@@ -268,6 +269,15 @@ describe("roomStateFor: posting", () => {
       posts: base.posts.filter((p) => p.authorId !== "p3"),
     });
     expect(state.players.map((p) => p.done)).toEqual([true, true, false]);
+  });
+
+  it("「選び直す」で投稿し直している人は、done にしない（自分の投稿は送る）", () => {
+    const state = stateFor("p2", {
+      phase: "posting",
+      postingEditingIds: new Set(["p2"]),
+    });
+    expect(state.players.map((p) => p.done)).toEqual([true, false, true]);
+    expect(state.myPost).toEqual({ id: "post-b", reason: "理由-はると" });
   });
 });
 

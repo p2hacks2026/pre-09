@@ -4,8 +4,8 @@ import {
   ReasonTextSchema,
   type RoomState,
 } from "@repo/shared";
-import { Lock, Send } from "lucide-react";
-import { useRef, useState } from "react";
+import { ImageIcon, Lock, Send } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, uploadPhoto } from "../api";
 import { isOverLimit, LimitedTextarea } from "../form/LimitedTextarea";
 import { Screen } from "../layout/Screen";
@@ -35,13 +35,27 @@ type Props = {
  */
 const PLACEHOLDERS = ["○○が○○に見えた！", "○○に注目した！"] as const;
 
-/** 投稿（posting）。写真 1 枚と「本人のコメント」を出す。出し終えたら、みんなを待つ */
+/**
+ * 投稿（posting）。写真 1 枚と「本人のコメント」を出す。出し終えたら、みんなを待つ。
+ * 待っているあいだは「選び直す」で、写真とコメントを選び直せる（投稿し直すまで、終えていないことになる）
+ */
 export function Posting(props: Props) {
-  const { roomState } = props;
-  return roomState?.myPost ? (
-    <PostingWait {...props} roomState={roomState} />
-  ) : (
-    <PostingForm {...props} />
+  const { room, roomState, send } = props;
+  const me = roomState?.players.find((p) => p.id === room.playerId);
+  const waiting = !!roomState?.myPost && !!me?.done;
+  return (
+    <>
+      {/* 選び直すときに、選んだ写真（切り抜く前の写真も）と書いたコメントが残るよう、待っているあいだも消さずに隠す */}
+      <PostingForm {...props} hidden={waiting} />
+      {waiting && roomState && (
+        <PostingWait
+          {...props}
+          roomState={roomState}
+          // 終えていないことに戻すと、サーバーから届く状態で投稿の画面に切り替わる
+          onRepost={() => send({ type: "resumePosting" })}
+        />
+      )}
+    </>
   );
 }
 
@@ -51,7 +65,17 @@ type Upload =
   | { status: "done" }
   | { status: "error"; message: string; blob: Blob };
 
-function PostingForm({ room, roomState, connected, prompt, send }: Props) {
+function PostingForm({
+  room,
+  roomState,
+  connected,
+  prompt,
+  send,
+  hidden,
+}: Props & {
+  /** 待ち画面を出しているあいだ、隠す */
+  hidden: boolean;
+}) {
   const [photo, setPhoto] = useState<ProcessedPhoto | null>(null);
   const [upload, setUpload] = useState<Upload | null>(null);
   const [reason, setReason] = useState("");
@@ -64,6 +88,15 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
   const uploadIdRef = useRef(0);
   // 前のアップロードが終わってから次を送る（あとから選んだ写真が、サーバーに最後に届くように）
   const lastUploadRef = useRef<Promise<unknown>>(Promise.resolve());
+  // 投稿し終えて「選び直す」を押したとき、前の投稿（サーバーにある写真とコメント）
+  const myPost = roomState?.myPost ?? null;
+  const repost = !hidden && myPost !== null;
+  // 読み込み直したあとで選び直すときは、手元にコメントがないので、前に投稿したコメントを入れておく
+  const myReason = myPost?.reason ?? null;
+  useEffect(() => {
+    if (repost && myReason !== null)
+      setReason((r) => (r === "" ? myReason : r));
+  }, [repost, myReason]);
 
   // 写真は選んだらすぐ送っておき、撮った理由を書いているあいだに送り終える
   const startUpload = (blob: Blob) => {
@@ -96,7 +129,13 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
 
   const submit = async () => {
     const parsed = ReasonTextSchema.safeParse(reason);
-    if (!upload || upload.status === "error" || !parsed.success) return;
+    if (!parsed.success) return;
+    // 選び直すときに写真を選ばなければ、サーバーにある前の写真のまま投稿し直す
+    if (!upload && repost) {
+      send({ type: "post", reason: parsed.data });
+      return;
+    }
+    if (!upload || upload.status === "error") return;
     setWaiting(true);
     const ok = upload.status === "done" || (await upload.done);
     setWaiting(false);
@@ -105,7 +144,7 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
   };
 
   const canSubmit =
-    photo !== null &&
+    (photo !== null || repost) &&
     upload?.status !== "error" &&
     ReasonTextSchema.safeParse(reason).success &&
     connected &&
@@ -113,6 +152,7 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
 
   return (
     <Screen
+      hidden={hidden}
       actions={
         <button
           type="button"
@@ -134,7 +174,22 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
           {prompt}
         </p>
       )}
+      {/* 読み込み直したあとで選び直すとき（手元に写真がないとき）は、いま投稿している写真を出す */}
+      {repost && photo === null && myPost && (
+        <div className="posting-column posting-current">
+          <RoomPhoto
+            room={room}
+            postId={myPost.id}
+            alt="いま投稿している写真"
+            className="small"
+          />
+          <p className="hint">
+            新しい写真を選ばなければ、この写真のまま投稿します
+          </p>
+        </div>
+      )}
       <PhotoPicker
+        inactive={hidden}
         onChange={(p) => {
           setPhoto(p);
           startUpload(p.blob);
@@ -184,8 +239,14 @@ function PostingForm({ room, roomState, connected, prompt, send }: Props) {
 function PostingWait({
   room,
   roomState,
+  connected,
   send,
-}: Props & { roomState: RoomState }) {
+  onRepost,
+}: Props & {
+  roomState: RoomState;
+  /** 「選び直す」を押した */
+  onRepost: () => void;
+}) {
   const myPost = roomState.myPost;
   const isHost = roomState.players.some(
     (p) => p.id === room.playerId && p.isHost,
@@ -226,6 +287,15 @@ function PostingWait({
               <Lock size={14} aria-hidden="true" />
               あなたのコメント: {myPost.reason}
             </p>
+            <button
+              type="button"
+              className="btn ghost small photo-action posting-repost"
+              onClick={onRepost}
+              disabled={!connected}
+            >
+              <ImageIcon size={16} aria-hidden="true" />
+              写真とコメントを選び直す
+            </button>
           </div>
         )}
         <section className="card wait-side">

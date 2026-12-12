@@ -151,6 +151,12 @@ select {
   gap: 12px;
 }
 
+/* 隠した画面（Screen の hidden）。上の display より強くする */
+.screen-body[hidden],
+.screen-actions[hidden] {
+  display: none;
+}
+
 /* 主なボタン（次へ・投稿する など）。画面の下に固定して、常に見えるようにする */
 .screen-actions {
   flex: none;

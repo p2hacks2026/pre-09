@@ -582,6 +582,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
   // commenting: 書き終えたあとで、書き直すために戻る（書き終えていないことに戻す）。
   // commenting のあいだ（制限時間が来るまで。アイデアハックではホストが進めるまで）できる
   z.object({ type: z.literal("resumeCommenting") }),
+  // posting: 投稿し終えたあとで、写真とコメントを選び直すために戻る（投稿し直すまで、終えていないことにする）
+  z.object({ type: z.literal("resumePosting") }),
   // ホストの「次へ」。reveal では 1 つずつ開き（撮った理由をひっくり返す → コメントを開く → 次のコメント → 全員ぶんの虫眼鏡を出す）、
   // アイデアハックの posting と commenting では、終わっていない人がいても次に進める。
   // reveal と result で「準備OK」を待っているあいだは、そろっていなくても次に進める（画面では、2 秒の長押しで送る）。
