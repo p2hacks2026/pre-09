@@ -1,6 +1,6 @@
-/* 右下の「？」ボタンと、遊び方・ライセンスの吹き出し */
+/* 右下のメニューのボタンと、遊び方・ライセンスの吹き出し */
 
-/* 「？」ボタンの大きさと、画面の端からの距離。吹き出しの位置もここから決める */
+/* メニューのボタンの大きさと、画面の端からの距離。吹き出しの位置もここから決める */
 :root {
   --help-size: 56px;
   --help-right: calc(16px + var(--sair));
@@ -29,7 +29,7 @@
   height: 50%;
 }
 
-/* 吹き出しと「？」ボタン以外を暗くする。ふわっと出す（点滅や強い反転はしない） */
+/* 吹き出しとメニューのボタン以外を暗くする。ふわっと出す（点滅や強い反転はしない） */
 .help-overlay {
   position: fixed;
   inset: 0;
@@ -55,11 +55,11 @@
   transition: opacity 0.2s ease-out;
 }
 
-/* 「？」ボタンの上に出す吹き出し */
+/* メニューのボタンの上に出す吹き出し */
 .help-bubble {
   position: fixed;
   right: var(--help-right);
-  /* 「？」ボタンの高さと、しっぽの分を空ける */
+  /* メニューのボタンの高さと、しっぽの分を空ける */
   bottom: calc(var(--help-bottom) + var(--help-size) + 16px);
   z-index: 21;
   display: flex;
@@ -73,7 +73,7 @@
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.2);
 }
 
-/* 吹き出しのしっぽ。「？」ボタンの真ん中を指す */
+/* 吹き出しのしっぽ。メニューのボタンの真ん中を指す */
 .help-bubble::after {
   content: "";
   position: absolute;
@@ -112,7 +112,7 @@
   color: var(--teal);
 }
 
-/* PC では「？」ボタンを画面の高さに合わせて大きくする */
+/* PC ではメニューのボタンを画面の高さに合わせて大きくする */
 @media (min-width: 720px) and (orientation: landscape) {
   :root {
     --help-size: clamp(64px, 10.5dvh, 96px);

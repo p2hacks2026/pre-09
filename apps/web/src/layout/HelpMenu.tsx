@@ -1,8 +1,8 @@
 import {
   CircleQuestionMark,
   FileText,
+  Menu,
   MonitorSmartphone,
-  QuestionMark,
   ScrollText,
   ShieldCheck,
 } from "lucide-react";
@@ -17,9 +17,9 @@ import { TermsOfService } from "./TermsOfService";
 import "./HelpMenu.css";
 
 /**
- * 画面の右下の「？」ボタン（トップ画面だけに置く）。押すと、ボタンの上に吹き出しで「遊び方」「アプリとして追加」
+ * 画面の右下のメニューのボタン（トップ画面だけに置く）。押すと、ボタンの上に吹き出しで「遊び方」「アプリとして追加」
  * 「利用規約」「プライバシーポリシー」「ライセンス」を出す。「アプリとして追加」は、追加したアプリで開いているときは出さない。
- * 開いている間は、吹き出しと「？」ボタン以外を暗くする。暗いところを押すか Esc キーで閉じる。
+ * 開いている間は、吹き出しとメニューのボタン以外を暗くする。暗いところを押すか Esc キーで閉じる。
  * 「遊び方」「利用規約」「プライバシーポリシー」「ライセンス」を押すと、大きなポップアップで中身を出す
  */
 export function HelpMenu() {
@@ -38,7 +38,7 @@ export function HelpMenu() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const firstItemRef = useRef<HTMLButtonElement>(null);
 
-  // 閉じたら、フォーカスを「？」ボタンに戻す（吹き出しの中にあったフォーカスが行き場をなくさないように）
+  // 閉じたら、フォーカスをメニューのボタンに戻す（吹き出しの中にあったフォーカスが行き場をなくさないように）
   const close = () => {
     setOpen(false);
     buttonRef.current?.focus();
@@ -74,7 +74,7 @@ export function HelpMenu() {
           type="button"
           className="help-item"
           onClick={() => {
-            // 先に吹き出しを閉じて「？」ボタンにフォーカスを戻す。ポップアップを閉じたとき、フォーカスがそこに戻る
+            // 先に吹き出しを閉じてメニューのボタンにフォーカスを戻す。ポップアップを閉じたとき、フォーカスがそこに戻る
             close();
             setHowToOpen(true);
           }}
@@ -137,12 +137,12 @@ export function HelpMenu() {
         ref={buttonRef}
         type="button"
         className="help-button"
-        aria-label="ヘルプ"
+        aria-label="メニュー"
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((v) => !v)}
       >
-        <QuestionMark className="help-button-icon" aria-hidden="true" />
+        <Menu className="help-button-icon" aria-hidden="true" />
       </button>
       <Modal
         open={howToOpen}
@@ -200,7 +200,7 @@ type HeaderHelpPanel = "menu" | "howTo" | "terms" | "privacy" | "license";
 
 /**
  * ヘッダーの右上に置くヘルプのボタン（アイコンと、その真下に「ヘルプ」。見た目は退出ボタンと同じ）。
- * Discord ではトップ画面を出さないので、右下の「？」の代わりに、待機画面のヘッダーの右上に置く。
+ * Discord ではトップ画面を出さないので、右下のメニューの代わりに、待機画面のヘッダーの右上に置く。
  * 押すとポップアップで「遊び方」「利用規約」「プライバシーポリシー」「ライセンス」を選び、大きなポップアップで中身を出す
  */
 export function HeaderHelpButton() {
