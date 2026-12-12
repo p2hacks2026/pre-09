@@ -8,8 +8,10 @@ import {
   type CommentPoint,
   DEFAULT_MAGNIFIER_SIZE,
   DEFAULT_PROMPT_STYLE,
+  hasEnoughPlayers,
   type JoinResponse,
   MagnifierSizeSchema,
+  MIN_PLAYERS,
   type Mode,
   type Phase,
   type PlayerId,
@@ -32,6 +34,7 @@ import {
 import {
   closesAfterLeave,
   commentingDeadline,
+  endsAfterLeave,
   everyoneDone,
   hasTimeLimit,
   keepsLeaverContributions,
@@ -573,6 +576,8 @@ export class Room extends DurableObject<Env> {
    *   名前とアバターを取っておく
    * - ホストが抜けたら、残った人のうち一番先に入った人がホストになる（deletePlayer）
    * - ゲームの途中で、つながっている参加者がいなくなったら、すぐに部屋を片付ける（cleanup）
+   * - 投稿・コメント・ひっくり返しのあいだに、ほかの人がみんな退出して 1 人だけ残ったら、ゲームを終えて部屋を片付ける。
+   *   残った人には GameOver で接続を閉じ、画面で「ゲームがおわりました」を出してもらう（endsAfterLeave）
    */
   async removePlayer(token: SessionToken): Promise<LeaveResult> {
     const player = this.findPlayerByToken(token);
@@ -599,6 +604,16 @@ export class Room extends DurableObject<Env> {
     ).length;
     if (closesAfterLeave(room.phase, connectedPlayers)) {
       await this.cleanup(room);
+      return "ok";
+    }
+    // 退出していない参加者（切断中の人も数える）が 1 人だけになったら、1 人ではゲームを続けられないので終える
+    const remainingPlayers = this.playerCount();
+    if (endsAfterLeave(room.phase, remainingPlayers)) {
+      await this.cleanup(
+        room,
+        CloseCode.GameOver,
+        "ほかの人がみんな退出しました",
+      );
       return "ok";
     }
     if (room.phase === "posting") {
@@ -990,6 +1005,15 @@ export class Room extends DurableObject<Env> {
   // ---- ゲームの進行（CLAUDE.md の「フェーズの進め方」） ----
 
   /** lobby: ホストが「はじめる」を押した */
+  /** 退出していない参加者の数（切断中の人も数える。観戦している人は数えない） */
+  private playerCount(): number {
+    return (
+      this.ctx.storage.sql
+        .exec<{ n: number }>("SELECT COUNT(*) AS n FROM players")
+        .toArray()[0]?.n ?? 0
+    );
+  }
+
   private async start(ws: WebSocket, sender: PlayerRow) {
     const room = this.readRoom();
     if (room?.phase !== "lobby") {
@@ -998,6 +1022,11 @@ export class Room extends DurableObject<Env> {
     }
     if (!sender.isHost) {
       send(ws, { type: "error", error: "ホストだけができます" });
+      return;
+    }
+    // 1 人では始められない（画面でも「はじめる」を押せなくしている）
+    if (!hasEnoughPlayers(this.playerCount())) {
+      send(ws, { type: "error", error: `${MIN_PLAYERS} 人以上で始められます` });
       return;
     }
     // 「ホストが決める」でお題が空なら始められない（画面でも「はじめる」を押せなくしている）
@@ -1200,6 +1229,11 @@ export class Room extends DurableObject<Env> {
       send(ws, { type: "error", error: "ホストだけができます" });
       return;
     }
+    // 「もう一度」は、ほかの人が抜けて人数が足りなければできない（画面でも押せなくしている）。「ルームに戻る」はできる
+    if (to === "posting" && !hasEnoughPlayers(this.playerCount())) {
+      send(ws, { type: "error", error: "人数が足りません" });
+      return;
+    }
     // 「もう一度」の次のお題は、何かを消す前に決める（決められなければ、部屋を何も変えずに終わる）。
     // 「ルームに戻る」なら、始めるときに決めるので消す
     let nextPrompt: string | null = null;
@@ -1350,7 +1384,11 @@ export class Room extends DurableObject<Env> {
    * R2 の写真を消し、ルーム ID を解放してから、部屋のデータを消し、最後に残っている接続を閉じる。
    * 途中で失敗したら例外のまま返し、Alarm を自動でやり直してもらう（部屋のデータは最後に消すので、やり直せる）
    */
-  private async cleanup(room: RoomInfo) {
+  private async cleanup(
+    room: RoomInfo,
+    closeCode: number = CloseCode.InvalidSession,
+    closeReason = "部屋がなくなりました",
+  ) {
     const objectId = this.ctx.id.toString();
     await this.deleteRoomPhotos(objectId);
     await this.env.ROOM_REGISTRY.getByName("global").release(
@@ -1363,8 +1401,8 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.deleteAll();
     for (const ws of this.ctx.getWebSockets()) {
       try {
-        // 画面は InvalidSession で、部屋に戻れないことを知る
-        ws.close(CloseCode.InvalidSession, "部屋がなくなりました");
+        // 画面は InvalidSession で、部屋に戻れないことを知る（ほかの人がみんな退出したときは GameOver）
+        ws.close(closeCode, closeReason);
       } catch {
         // すでに閉じている
       }
