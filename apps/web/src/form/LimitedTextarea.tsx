@@ -2,7 +2,7 @@ import { useRef } from "react";
 import "./LimitedTextarea.css";
 
 /** 上限を超えて打てる文字数。超えた分は消さずに赤く出し、自分で削ってもらう */
-const OVERFLOW_ALLOWANCE = 15;
+export const OVERFLOW_ALLOWANCE = 15;
 
 type Props = {
   id: string;

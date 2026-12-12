@@ -1,7 +1,7 @@
 import { type PlayerName, PlayerNameSchema } from "@repo/shared";
 import { Pencil } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
-import { NameField } from "../../form/NameField";
+import { isNameOverLimit, NameField } from "../../form/NameField";
 import { Modal } from "../../layout/Modal";
 
 type RenameButtonProps = {
@@ -75,7 +75,11 @@ function RenameForm({ name, onSubmit }: RenameFormProps) {
           {error}
         </p>
       )}
-      <button type="submit" className="btn modal-submit">
+      <button
+        type="submit"
+        className="btn modal-submit"
+        disabled={isNameOverLimit(value)}
+      >
         変更
       </button>
     </form>
