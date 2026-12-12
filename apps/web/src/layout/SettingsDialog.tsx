@@ -1,0 +1,84 @@
+import { Settings } from "lucide-react";
+import { useId, useState } from "react";
+import { IN_DISCORD } from "../discord";
+import { Toggle } from "../form/Toggle";
+import { updateSettings, useSettings } from "../settings";
+import { Modal } from "./Modal";
+import "./ExitButton.css";
+import "./SettingsDialog.css";
+
+type RowProps = {
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+};
+
+/** 設定 1 つ分: 左に名前と説明、右端にトグル（説明がトグルの下に入り込まないよう、左の列に収める） */
+function SettingItem({ label, hint, checked, onChange }: RowProps) {
+  const labelId = useId();
+  return (
+    <li className="setting-row">
+      <div className="settings-text">
+        <span id={labelId} className="setting-label">
+          {label}
+        </span>
+        <p className="hint">{hint}</p>
+      </div>
+      <Toggle checked={checked} labelledBy={labelId} onChange={onChange} />
+    </li>
+  );
+}
+
+type DialogProps = {
+  open: boolean;
+  onClose: () => void;
+};
+
+/**
+ * 「設定」のポップアップ。トップ画面の「設定」と、ヘッダーの歯車（SettingsButton）から開く。
+ * トグルを切り替えると、すぐに反映して保存する（「保存」のボタンは置かない）
+ */
+export function SettingsDialog({ open, onClose }: DialogProps) {
+  const settings = useSettings();
+  return (
+    <Modal open={open} onClose={onClose} title="設定">
+      <ul className="settings-list">
+        {/* Discord の部屋にはルーム ID がないので、出さない */}
+        {!IN_DISCORD && (
+          <SettingItem
+            label="プライバシーモード"
+            hint="配信や画面共有で見えないよう、ルーム ID を隠します。参加時に入力する ID も記号で表示します。"
+            checked={settings.privacyMode}
+            onChange={(privacyMode) => updateSettings({ privacyMode })}
+          />
+        )}
+        <SettingItem
+          label="高コントラストモード"
+          hint="文字や枠の色を濃くして視認性を向上します。写真の色は変わりません。"
+          checked={settings.highContrast}
+          onChange={(highContrast) => updateSettings({ highContrast })}
+        />
+      </ul>
+    </Modal>
+  );
+}
+
+/** ヘッダーの右端に置く歯車のボタン（待機画面とゲーム中。ゲーム中は「メンバー」の右）。押すと「設定」のポップアップを出す */
+export function SettingsButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="exit-button"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <Settings size={22} aria-hidden="true" />
+        <span>設定</span>
+      </button>
+      <SettingsDialog open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}

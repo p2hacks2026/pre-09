@@ -28,6 +28,8 @@
   --line: #e2e0da;
   --accent: #f98f1f;
   --accent-soft: #fef0df;
+  /* 黒い文字の下に、薄めて敷くオレンジ（「！」のついたコメント・長押しでたまる色） */
+  --accent-tint: var(--accent);
   --on-accent: #ffffff;
   /* 押せないボタンの背景（背景の色に近い、黄緑寄りの灰色） */
   --disabled: #dfe2d3;
@@ -175,6 +177,19 @@ h1 {
   color: var(--muted);
   font-size: 12px;
   margin: 4px 0 0;
+}
+
+/* 設定の名前と、右端のトグルを 1 行に並べる */
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setting-label {
+  font-size: 14px;
+  font-weight: 700;
 }
 
 /* 入力欄の文字数（LimitedTextarea）。右に寄せ、上限を超えたら赤くする */
@@ -578,4 +593,39 @@ button:focus-visible {
   to {
     opacity: 1;
   }
+}
+
+/*
+ * 高コントラストモード（設定。settings.ts）。どの文字も背景との明るさの比を 7:1 以上に、枠や線は 3:1 以上にする。
+ * オレンジは、白い文字をのせても読めるよう、同じ色合いの濃い色にする。
+ * :root ではなく body で置き換える。視点カードの画像（card/viewpointCard.ts）は :root の色を読むので、
+ * 保存する画像や Discord に送る画像は、このモードでもふつうの色のままになる
+ */
+:root[data-high-contrast] body {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --field-bg: var(--surface);
+  --ink: #000000;
+  --muted: #333333;
+  --line: #767676;
+  --accent: #8f3e00;
+  --accent-soft: #fef0df;
+  /* 濃い --accent を敷くと、上の黒い文字が読みにくいので、明るいオレンジのままにする */
+  --accent-tint: #f98f1f;
+  --disabled: #d6d6d6;
+  --teal: #00505c;
+  --teal-soft: #dff1f4;
+  --error: #b00020;
+  --photo-bg: #e6e6e6;
+}
+
+/* 入力欄の案内の文字は、ブラウザの標準の薄い灰色だと読みにくいので、濃くする */
+:root[data-high-contrast] ::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* 押せないボタンも、何のボタンか読めるくらいにする */
+:root[data-high-contrast] .btn.ghost:disabled {
+  opacity: 0.65;
 }
