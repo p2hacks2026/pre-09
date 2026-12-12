@@ -36,8 +36,6 @@ type Floating = {
   x: string;
   /** 上がるあいだに横へずれる量（px） */
   drift: number;
-  /** 自分が押したマークなら、浮かび始める高さ（CSS の bottom。重ねる層の下の端から）。ほかの人のマークは null */
-  bottom: string | null;
 };
 
 /** 上がるあいだに横へずれる量の最大（px。片側） */
@@ -63,29 +61,13 @@ function pickX(): string {
   return `${left + Math.random() * (side.width - EDGE * 2)}px`;
 }
 
-/** 自分が押したマークの、浮かび始める場所。押したボタンにちょうど重ね、自分が押したから出たと分かるようにする */
-function startFrom(button: HTMLElement): Pick<Floating, "x" | "bottom"> | null {
-  const layer = document
-    .querySelector(".reaction-layer")
-    ?.getBoundingClientRect();
-  if (!layer) return null;
-  const rect = button.getBoundingClientRect();
-  return {
-    x: `${rect.left + rect.width / 2 - layer.left}px`,
-    bottom: `${layer.bottom - rect.bottom}px`,
-  };
-}
-
-/**
- * 浮かんでいるマークを持つ。add で足し（多すぎたら足さない）、浮かび終わったら remove で消す。
- * 自分が押したときは、add に押したボタン（from）を渡すと、そのボタンから飛び出す
- */
+/** 浮かんでいるマークを持つ。add で足し（多すぎたら足さない）、浮かび終わったら remove で消す */
 export function useFloatingReactions() {
   const [items, setItems] = useState<Floating[]>([]);
   const nextId = useRef(0);
-  const add = useCallback((kind: ReactionKind, from?: HTMLElement) => {
+  const add = useCallback((kind: ReactionKind) => {
     // 画面の欄の位置を読むので、state を変える関数の外で決める
-    const start = (from && startFrom(from)) ?? { x: pickX(), bottom: null };
+    const x = pickX();
     const drift = (Math.random() * 2 - 1) * MAX_DRIFT;
     setItems((list) =>
       list.length >= REACTION_MAX_FLOATING
@@ -95,7 +77,7 @@ export function useFloatingReactions() {
             {
               id: nextId.current++,
               kind,
-              ...start,
+              x,
               drift,
             },
           ],
@@ -119,19 +101,11 @@ export function ReactionLayer({ items, onDone }: LayerProps) {
       {items.map((f) => (
         <img
           key={f.id}
-          className={
-            f.bottom === null ? "floating-reaction" : "floating-reaction mine"
-          }
+          className="floating-reaction"
           src={IMAGES[f.kind]}
           alt=""
           draggable={false}
-          style={
-            {
-              "--x": f.x,
-              "--drift": `${f.drift}px`,
-              ...(f.bottom !== null && { "--bottom": f.bottom }),
-            } as CSSProperties
-          }
+          style={{ "--x": f.x, "--drift": `${f.drift}px` } as CSSProperties}
           onAnimationEnd={() => onDone(f.id)}
         />
       ))}
@@ -139,43 +113,25 @@ export function ReactionLayer({ items, onDone }: LayerProps) {
   );
 }
 
-/** 押したあとの、ボタンのまわりに広がる輪の時間（ms） */
-const RING_MS = 500;
-
 /**
- * 押したボタンを、指を離したあとも見えるように弾ませ、まわりにうすい輪を 1 回広げる。
- * 続けて押したときは、弾みだけをやり直す。輪は、広がり終わるまで次を出さない（連打で点滅して見えないように）。
- * 動きを減らす設定のときは弾ませず、輪も広げずにその場でふわっと出して消す
+ * 押したボタンを弾ませる。スマホでは押しているあいだ指で隠れるので、離したあとも見えるように、大きくしてから戻す。
+ * 続けて押したときはやり直す。動きを減らす設定のときは弾ませない
  */
 function pop(button: HTMLElement) {
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!reduced) {
-    button.animate(
-      [
-        { transform: "scale(0.92)" },
-        { transform: "scale(1.2)", offset: 0.35 },
-        { transform: "scale(0.97)", offset: 0.7 },
-        { transform: "scale(1)" },
-      ],
-      { duration: 350, easing: "ease-out" },
-    );
-  }
-  const ring = button.querySelector(".reaction-ring");
-  if (!ring || ring.getAnimations().length > 0) return;
-  ring.animate(
-    reduced
-      ? [{ opacity: 0 }, { opacity: 0.5, offset: 0.3 }, { opacity: 0 }]
-      : [
-          { opacity: 0.5, transform: "scale(1)" },
-          { opacity: 0, transform: "scale(1.6)" },
-        ],
-    { duration: RING_MS, easing: "ease-out" },
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  button.animate(
+    [
+      { transform: "scale(0.92)" },
+      { transform: "scale(1.2)", offset: 0.35 },
+      { transform: "scale(0.97)", offset: 0.7 },
+      { transform: "scale(1)" },
+    ],
+    { duration: 350, easing: "ease-out" },
   );
 }
 
 type BarProps = {
-  /** button は押したボタン。自分のマークを、そこから飛び出させるために渡す */
-  onReact: (kind: ReactionKind, button: HTMLElement) => void;
+  onReact: (kind: ReactionKind) => void;
   disabled?: boolean;
 };
 
@@ -196,10 +152,9 @@ export function ReactionBar({ onReact, disabled }: BarProps) {
           aria-label={label}
           onClick={(e) => {
             pop(e.currentTarget);
-            onReact(kind, e.currentTarget);
+            onReact(kind);
           }}
         >
-          <span className="reaction-ring" aria-hidden="true" />
           <img src={image} alt="" draggable={false} />
         </button>
       ))}

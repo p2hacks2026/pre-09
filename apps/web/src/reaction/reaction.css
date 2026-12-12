@@ -21,7 +21,6 @@
 }
 
 .reaction-button {
-  position: relative;
   width: 44px;
   height: 44px;
   display: grid;
@@ -32,7 +31,7 @@
   cursor: pointer;
   /* 連打しても、ダブルタップで画面が拡大されないようにする */
   touch-action: manipulation;
-  /* タップしたときに出る四角い色（Android など）を出さない。押したことは縮む動きで伝える */
+  /* タップしたときに出る四角い色（Android など）を出さない。押したことは、縮んで弾む動きで伝える（弾む動きは Reactions.tsx の pop） */
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -43,16 +42,6 @@
   pointer-events: none;
   /* iPhone で長押ししたときに、画像のメニュー（保存など）を出さない */
   -webkit-touch-callout: none;
-}
-
-/* 押したときに、ボタンのまわりに 1 回だけ広がる輪（動きは Reactions.tsx の pop）。ふだんは見えない */
-.reaction-ring {
-  position: absolute;
-  inset: -1px;
-  border: 3px solid var(--accent);
-  border-radius: 50%;
-  opacity: 0;
-  pointer-events: none;
 }
 
 .reaction-button:disabled {
@@ -95,32 +84,6 @@
   animation: reaction-float 2.8s ease-out forwards;
 }
 
-/* 自分が押したマーク。押したボタンの場所からすぐに出て、指で隠れないところまで一気に上がり、大きくなってから浮かぶ */
-.floating-reaction.mine {
-  bottom: var(--bottom);
-  animation-name: reaction-launch;
-}
-
-@keyframes reaction-launch {
-  0% {
-    opacity: 1;
-    transform: translate(-50%, 0) scale(0.7);
-  }
-  12% {
-    opacity: 1;
-    transform: translate(-50%, -80px) scale(1.4);
-  }
-  22% {
-    opacity: 1;
-    transform: translate(-50%, -96px) scale(1.2);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--drift)), calc(-40vh - 60px))
-      scale(1.1);
-  }
-}
-
 @keyframes reaction-float {
   0% {
     opacity: 0;
@@ -140,12 +103,6 @@
 @media (prefers-reduced-motion: reduce) {
   .floating-reaction {
     animation: reaction-fade 1.6s ease-out forwards;
-  }
-
-  /* 動かさないので、はじめから押したボタンの上に出す */
-  .floating-reaction.mine {
-    bottom: calc(var(--bottom) + 60px);
-    animation-name: reaction-fade;
   }
 
   @keyframes reaction-fade {
