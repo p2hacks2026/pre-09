@@ -25,13 +25,17 @@
 @media (min-width: 900px) and (orientation: landscape) {
   .lobby {
     grid-template-columns: 3fr 2fr;
-    /* 右の参加者の枠のほうが高いので、左はルーム ID の行を中身の高さにして、モードをすぐ下に置く */
+    /* 左にモード、右にルーム ID と参加者を置く。ルーム ID の行は中身の高さにして、参加者をすぐ下に置く */
     grid-template-rows: auto 1fr;
+    grid-template-areas: "mode room" "mode members";
+  }
+
+  /* Discord の部屋では、左に Discord 設定とモード、右に参加者を置く */
+  .lobby.discord-room {
     grid-template-areas: "room members" "mode members";
   }
 
-  /* Discord の部屋で、上の枠（ルーム ID・VC のチャットに送るか）を出さないとき。空の行のすき間を残さない */
-
+  /* Discord の部屋で、Discord 設定を出さないとき。空の行のすき間を残さない */
   .lobby.no-room {
     grid-template-rows: auto;
     grid-template-areas: "mode members";
@@ -75,7 +79,6 @@
 
 /* ルーム ID と、その右の「コピー」（ルーム ID）・「共有」（参加用の URL）のボタン */
 .room-code-row {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -113,19 +116,6 @@
 /* 文字はボタンの端より 6px ほど内側にあるので、そのぶん右に出して、文字の右端を枠の余白の位置までそろえられるようにする */
 .room-code-button:last-child {
   margin-right: -6px;
-}
-
-/* 左右に分けて並べる幅では、「共有」だけ右端に置く（下のモードの「次へ」のボタンと同じ位置） */
-@media (min-width: 900px) and (orientation: landscape) {
-  .room-code-row::before {
-    flex-basis: 44px;
-  }
-
-  .room-code-button:last-child {
-    position: absolute;
-    right: 0;
-    margin-right: 0;
-  }
 }
 
 /* 人に見せても読めるくらい大きく出す。幅の狭いスマホでは、右のボタンが入るように小さくする */
@@ -396,7 +386,7 @@
   cursor: pointer;
 }
 
-/* Discord 設定。待機画面の、Web 版ではルーム ID を出す場所に置く */
+/* Discord 設定。待機画面の、モードの上に置く */
 .lobby-discord {
   display: grid;
   gap: 8px;
