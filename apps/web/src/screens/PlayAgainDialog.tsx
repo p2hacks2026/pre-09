@@ -21,7 +21,8 @@ type Props = {
  * ホストが結果画面の「もう一度」を押したときのポップアップ（#150・#178）。
  * 「ホストが決める」では「同じお題で続ける」か「お題を変える」を、「なし」では「お題なしで続ける」か「お題を決める」を選ぶ。
  * お題を変える・決めるときは、下の入力欄にお題を入れる（「なし」から決めたら、サーバーが出し方を「ホストが決める」に変える）。
- * 空のお題では始められない（サーバーでも確かめる）。閉じたら何も送らない
+ * 空のお題では始められない（サーバーでも確かめる）。閉じたら何も送らない。
+ * 選んだものと入れたお題は、閉じても残し、もう一度開いたときにそのまま出す（結果の画面を離れたら消える）
  */
 export function PlayAgainDialog({
   open,
@@ -31,33 +32,57 @@ export function PlayAgainDialog({
   connected,
   onStart,
 }: Props) {
+  // 閉じても消さないよう、中身（PlayAgainForm）ではなくここに持つ
+  const [change, setChange] = useState(false);
+  const [text, setText] = useState("");
   return (
     <Modal open={open} onClose={onClose} title="もう一度">
-      {/* 閉じたら中身を消し、次に開いたときは「同じお題で続ける」から始める */}
+      {/* 閉じたら中身を消す（選んだものと入れたお題は上で持っているので残る） */}
       {open && (
         <PlayAgainForm
           prompt={prompt}
           noPrompt={noPrompt}
           connected={connected}
           onStart={onStart}
+          change={change}
+          onChangeChange={setChange}
+          text={text}
+          onTextChange={setText}
         />
       )}
     </Modal>
   );
 }
 
-type FormProps = Omit<Props, "open" | "onClose">;
+type FormProps = Omit<Props, "open" | "onClose"> & {
+  /** 「お題を変える」「お題を決める」を選んでいるか */
+  change: boolean;
+  onChangeChange: (change: boolean) => void;
+  /** 入れたお題 */
+  text: string;
+  onTextChange: (text: string) => void;
+};
 
-function PlayAgainForm({ prompt, noPrompt, connected, onStart }: FormProps) {
-  const [change, setChange] = useState(false);
-  const [text, setText] = useState("");
+function PlayAgainForm({
+  prompt,
+  noPrompt,
+  connected,
+  onStart,
+  change,
+  onChangeChange: setChange,
+  text,
+  onTextChange: setText,
+}: FormProps) {
   // 押したら、次のゲームに進む（この画面が消える）まで押せなくする（2 回送らないように）
   const [sent, setSent] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // 「お題を変える」を選んだら、入力欄にフォーカスを移す
+  // 「お題を変える」を選んだら（選んだまま開き直したときも）、入力欄にフォーカスを移す。
+  // 開いたときは、このあとで Modal の showModal() が × ボタンにフォーカスを移すので、1 コマ待ってから移す
   useEffect(() => {
-    if (change) inputRef.current?.focus();
+    if (!change) return;
+    const id = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(id);
   }, [change]);
 
   const trimmed = text.trim();
