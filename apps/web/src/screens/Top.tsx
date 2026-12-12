@@ -226,6 +226,43 @@ function CreatePanel({ name, onNameChange, onEnter }: PanelProps) {
   );
 }
 
+/**
+ * ルーム ID の入力欄の、画面の横の位置 clientX にいちばん近い、数字のあいだの位置。
+ * 数字は同じ幅（tabular-nums）で真ん中にそろえているので、同じ字の幅を測って割り出す
+ */
+function caretAtPoint(el: HTMLInputElement, clientX: number): number {
+  const text = el.value;
+  if (!text) return 0;
+  const style = getComputedStyle(el);
+  const probe = document.createElement("span");
+  probe.textContent = text;
+  Object.assign(probe.style, {
+    position: "absolute",
+    visibility: "hidden",
+    whiteSpace: "pre",
+    fontFamily: style.fontFamily,
+    fontSize: style.fontSize,
+    fontWeight: style.fontWeight,
+    fontVariantNumeric: style.fontVariantNumeric,
+    letterSpacing: style.letterSpacing,
+  });
+  document.body.append(probe);
+  const textWidth = probe.getBoundingClientRect().width;
+  probe.remove();
+  const rect = el.getBoundingClientRect();
+  const left =
+    rect.left +
+    parseFloat(style.borderLeftWidth) +
+    parseFloat(style.paddingLeft);
+  const right =
+    rect.right -
+    parseFloat(style.borderRightWidth) -
+    parseFloat(style.paddingRight);
+  const start = left + (right - left - textWidth) / 2;
+  const index = Math.round(((clientX - start) / textWidth) * text.length);
+  return Math.min(Math.max(index, 0), text.length);
+}
+
 /** 「ルームに参加」のポップアップの中身: ルーム ID と名前を入れて参加する */
 function JoinPanel({
   initialRoomId,
@@ -242,6 +279,8 @@ function JoinPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const roomIdRef = useRef<HTMLInputElement>(null);
+  // 最後に入力欄を押したのが、指（タッチ）か
+  const touchedRef = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
   /**
    * 入力欄の中身を、数字だけにして入れる（途中に打った数字は上書きする）。
@@ -318,6 +357,21 @@ function JoinPanel({
           onCompositionEnd={(e) => {
             setComposing(false);
             applyRoomIdInput(e.currentTarget);
+          }}
+          onPointerDown={(e) => {
+            touchedRef.current = e.pointerType === "touch";
+          }}
+          onClick={(e) => {
+            // iPhone の Safari は、タップしたカーソルを単語のはじめか終わりにしか置かず、数字だけのルーム ID では
+            // 途中に置けない。間違えた数字を打ち直せるよう、タップしたところにいちばん近い数字のあいだに置き直す。
+            // 長押しで範囲を選んだときは、そのままにする
+            const el = e.currentTarget;
+            if (!touchedRef.current || composing) return;
+            const caret = caretAtPoint(el, e.clientX);
+            setTimeout(() => {
+              if (el.selectionStart !== el.selectionEnd) return;
+              el.setSelectionRange(caret, caret);
+            }, 0);
           }}
         />
       </div>
