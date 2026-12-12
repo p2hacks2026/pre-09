@@ -13,12 +13,14 @@
 }
 
 /* キャラクター（画像は src/assets/character.webp。縦横比 約 7:10）。
-   スマホで 1 画面に収まるよう、画面の高さに合わせて小さくする
-   （460px は、ロゴ・ボタン・余白のぶん。縦の短い端末でも 30dvh より小さくしない） */
+   スマホでスクロールが出ないよう、高さは決めずに、ロゴとボタンを置いた残りの高さに収める
+   （余裕があっても max-height まで。残りが min-height より小さいときだけ、スクロールする） */
 .top-character {
   display: block;
+  flex: 1 1 0px;
   width: auto;
-  height: clamp(30dvh, 100dvh - 460px, min(36dvh, 420px));
+  min-height: 100px;
+  max-height: min(36dvh, 420px);
 }
 
 /* ロゴとボタン */
@@ -112,6 +114,9 @@
      上下にも 1 割ほど余白を残すよう、高さは画面の 72% まで */
 
   .top-character {
+    flex: none;
+    min-height: 0;
+    max-height: none;
     height: min(72dvh, 46cqi);
   }
 
