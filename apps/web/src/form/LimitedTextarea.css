@@ -4,7 +4,7 @@
    層の文字は透明にして、見えるのは textarea の文字だけにする。余白・枠・行の折り返しは textarea とそろえる */
 .limited {
   position: relative;
-  background: var(--surface);
+  background: var(--field-bg);
   border-radius: var(--radius-inner);
 }
 

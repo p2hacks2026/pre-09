@@ -72,9 +72,18 @@
   gap: 8px;
 }
 
-/* 「選び直す」「切り抜き直す」。文字の左にアイコンを置く */
-.photo-action {
+/* 「選び直す」「切り抜き直す」。文字の左にアイコンを置く。
+   背景は、入力欄と同じ色にする（styles.css の --field-bg。.btn.ghost の透明な背景を上書きする） */
+.btn.ghost.photo-action {
   gap: 4px;
+  background: var(--field-bg);
+}
+
+/* マウスを乗せたら、背景の色を少し暗くする（PC だけ。.btn.ghost の、うすく暗い色を敷くものを上書きする） */
+@media (hover: hover) and (pointer: fine) {
+  .btn.ghost.photo-action:not(:disabled):hover {
+    background-color: color-mix(in srgb, var(--field-bg), black 6%);
+  }
 }
 
 .photo-error {

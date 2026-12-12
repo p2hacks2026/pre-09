@@ -2,7 +2,7 @@
    （LimitedTextarea と同じ作り）。層の文字は透明にし、余白・枠は入力欄とそろえる。文字数は入力欄の右端の中に出す */
 .name-field {
   position: relative;
-  background: var(--surface);
+  background: var(--field-bg);
   border-radius: var(--radius-inner);
 }
 

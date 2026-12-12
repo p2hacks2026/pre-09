@@ -16,6 +16,11 @@
 :root {
   --bg: #f4f6ea;
   --surface: #ffffff;
+  /*
+   * 入力欄（テキストボックス）の背景。投稿画面の「選び直す」「切り抜き直す」の背景も同じ色にする。
+   * 色を変えるときは、この変数を変えて、どれも同じ色のままにする（apps/web/CLAUDE.md の「色」）
+   */
+  --field-bg: var(--surface);
   --ink: #1f1d1a;
   /* 今は使わない（色の候補として残しておく） */
   --navy: #0b206f;
@@ -237,7 +242,7 @@ textarea {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: var(--radius-inner);
-  background: var(--surface);
+  background: var(--field-bg);
   padding: 10px 12px;
 }
 
