@@ -104,7 +104,11 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
         <>
           {/* 観戦している人（Discord でゲームの途中に開いた人）は、見るだけ。ほかの人のリアクションは浮かぶ */}
           {!roomState.watching && (
-            <ReactionBar onReact={onReact} disabled={!connected} />
+            <ReactionBar
+              mode={roomState.mode}
+              onReact={onReact}
+              disabled={!connected}
+            />
           )}
           {cursor.awaitingReady ? (
             <ReadyActions
