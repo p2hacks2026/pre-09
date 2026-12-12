@@ -1,5 +1,6 @@
 import {
   type ClientMessage,
+  NO_PROMPT_TEXT,
   type PlayerId,
   REASON_MAX_LENGTH,
   ReasonTextSchema,
@@ -173,12 +174,11 @@ function PostingForm({
         <h1>みんなのコメントから新しいミカタを見つけよう</h1>
         <Countdown deadline={roomState?.deadline ?? null} />
       </div>
-      {prompt && (
-        <p className="posting-prompt posting-column">
-          <span className="posting-prompt-label">お題</span>
-          {prompt}
-        </p>
-      )}
+      {/* お題なしでも、「なんでも」と出す（お題の演出と同じ） */}
+      <p className="posting-prompt posting-column">
+        <span className="posting-prompt-label">お題</span>
+        {prompt ?? NO_PROMPT_TEXT}
+      </p>
       {/* 読み込み直したあとで選び直すとき（手元に写真がないとき）は、いま投稿している写真を出す */}
       {repost && photo === null && myPost && (
         <div className="posting-column posting-current">

@@ -168,16 +168,21 @@ export const PROMPT_INTRO_MS = Object.values(PROMPT_INTRO_TIMELINE).reduce(
   0,
 );
 
+/** お題なし（「なし」）のときに、お題の代わりに出す言葉（お題の演出と投稿画面） */
+export const NO_PROMPT_TEXT = "なんでも";
+
 /**
- * 投稿が始まったときに、お題の演出を出すか（#151）。
- * お題があり、前のフェーズのお題（previous）と違うときに出す。
- * 待機（lobby）のお題は null なので、「はじめる」ではお題があれば出す。
- * 結果（result）からの「もう一度」では、お題が変わったとき（ランダムで選び直した・ホストが「お題を変える」を選んだ）だけ出す
+ * 投稿が始まったときに、お題の演出を出すか（#151）。from は、どこから投稿に進んだか。
+ * 待機（lobby）の「はじめる」では、いつも出す（お題なしでも、「なんでも」と出す）。
+ * 結果（result）からの「もう一度」では、お題が変わったとき（ランダムで選び直したとき）だけ出す
+ * （同じお題のまま始めたとき・お題なしのときは出さない）
  */
 export function showsPromptIntro(
+  from: "lobby" | "result",
   previous: string | null,
   next: string | null,
 ): boolean {
+  if (from === "lobby") return true;
   return next !== null && next !== previous;
 }
 

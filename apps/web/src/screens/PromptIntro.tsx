@@ -1,4 +1,5 @@
 import {
+  NO_PROMPT_TEXT,
   PROMPT_INTRO_MS,
   PROMPT_INTRO_TIMELINE,
   type RoomState,
@@ -44,7 +45,8 @@ const MIN_CHARS_PER_LINE = 5;
  * 投稿（posting）が始まったときに、お題の演出を出すか決める（#151）。
  * この画面がつながったまま、投稿が始まったのを受け取ったときだけ出す。
  * 読み込み直したとき（最初に受け取った状態が投稿）と、投稿のあいだにつなぎ直したときは出さない。
- * お題がないときと、「もう一度」でお題が前と同じときも出さない（packages/shared の showsPromptIntro）
+ * 待機の「はじめる」ではいつも出し（お題なしなら「なんでも」と出す）、「もう一度」ではお題が変わったときだけ出す
+ * （packages/shared の showsPromptIntro）
  */
 export function usePromptIntro(roomState: RoomState | null) {
   const previous = useRef<RoomState | null>(null);
@@ -59,11 +61,10 @@ export function usePromptIntro(roomState: RoomState | null) {
     const prompt = roomState.prompt;
     if (
       roomState.phase === "posting" &&
-      before.phase !== "posting" &&
-      prompt !== null &&
-      showsPromptIntro(before.prompt, prompt)
+      (before.phase === "lobby" || before.phase === "result") &&
+      showsPromptIntro(before.phase, before.prompt, prompt)
     ) {
-      setIntro({ step: roomState.step, prompt });
+      setIntro({ step: roomState.step, prompt: prompt ?? NO_PROMPT_TEXT });
     }
   }, [roomState]);
   const end = useCallback(() => setIntro(null), []);
