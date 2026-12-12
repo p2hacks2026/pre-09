@@ -6,7 +6,7 @@ import {
   SquareArrowRightEnter,
   SquarePlus,
 } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { ApiError, createRoom, joinRoom } from "../api";
 import character from "../assets/character.webp";
 import logo from "../assets/logo.webp";
@@ -18,7 +18,7 @@ import { LegalNotice } from "../layout/LegalDocs";
 import { Modal } from "../layout/Modal";
 import { Screen } from "../layout/Screen";
 import { applyUpdate, usePwa } from "../pwa";
-import { normalizeRoomIdInput, type Room } from "../room";
+import { editRoomIdInput, normalizeRoomIdInput, type Room } from "../room";
 import { loadLastName, saveLastName } from "../session";
 import "./Top.css";
 
@@ -243,6 +243,26 @@ function JoinPanel({
   const [error, setError] = useState("");
   const roomIdRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  // 書き換えたあとに置くカーソルの位置。React が中身を入れ替えると、カーソルが末尾に飛ぶため
+  const caretRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = roomIdRef.current;
+    if (caretRef.current === null || !el || document.activeElement !== el)
+      return;
+    el.setSelectionRange(caretRef.current, caretRef.current);
+    caretRef.current = null;
+  });
+
+  /** 入力欄の中身を、数字だけにして入れる（途中に打った数字は上書きする） */
+  const applyRoomIdInput = (el: HTMLInputElement) => {
+    const edited = editRoomIdInput(
+      el.value,
+      el.selectionStart ?? el.value.length,
+      normalizeRoomIdInput(input).length,
+    );
+    caretRef.current = edited.caret;
+    setInput(edited.value);
+  };
 
   const typed = normalizeRoomIdInput(input);
   const roomId = RoomIdSchema.safeParse(typed);
@@ -296,14 +316,13 @@ function JoinPanel({
           onChange={(e) => {
             // 前に入れたルーム ID のエラーが、入れ直したあとも残らないように消す
             setError("");
-            setInput(
-              composing ? e.target.value : normalizeRoomIdInput(e.target.value),
-            );
+            if (composing) setInput(e.target.value);
+            else applyRoomIdInput(e.target);
           }}
           onCompositionStart={() => setComposing(true)}
           onCompositionEnd={(e) => {
             setComposing(false);
-            setInput(normalizeRoomIdInput(e.currentTarget.value));
+            applyRoomIdInput(e.currentTarget);
           }}
         />
       </div>
