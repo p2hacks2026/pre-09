@@ -131,7 +131,7 @@ function PlayAgainForm({
   return (
     <form className="modal-form" onSubmit={submit}>
       <fieldset className="again-choices">
-        <legend className="again-lead">次のゲームのお題はどうしますか？</legend>
+        <legend className="again-lead">次はどんなお題にする？</legend>
         <div className="segmented again-segmented">
           {PromptStyleSchema.options.map((s) => (
             <label key={s}>
