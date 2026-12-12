@@ -1,5 +1,12 @@
 /* 結果画面 */
 
+/* 結果画面の中身。PC では幅を写真のカードに合わせ、まん中に置く（下の @media） */
+.result-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 /* 見出しと「まとめて保存」。ボタンは右に寄せ、見出しの縦の真ん中にそろえる */
 .result-head {
   display: flex;
@@ -72,9 +79,18 @@
 }
 
 @media (min-width: 760px) {
+  /* 写真の列とコメントの列を同じ幅にし、横に広がりすぎないようにする。
+     見出しと説明の文も、この幅の左の端にそろえる */
+  .result-content {
+    width: 100%;
+    max-width: 880px;
+    margin-inline: auto;
+  }
+
+  /* 写真を左、本人のコメントとみんなのコメントを右に、同じ幅で並べる */
   .result-item {
     display: grid;
-    grid-template-columns: 320px 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
 
@@ -83,19 +99,5 @@
   .room-photo.result {
     height: auto;
     aspect-ratio: 4 / 3;
-  }
-
-  /* コメントは 2 列に並べる（1 枚の写真のコメントは最大 5 件なので、3 行まで） */
-
-  .result-item .comments {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* コメントが奇数のときは、最後の行の右が空くので、「保存」をそこに上げる
-     （ボタンの高さ 36px と、.result-detail の間 8px だけ上にずらし、最後の行の下の端にそろえる） */
-
-  .result-save-card.raise {
-    margin-top: -44px;
   }
 }

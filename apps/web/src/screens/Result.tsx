@@ -134,110 +134,108 @@ export function Result({ room, roomState, connected, send }: Props) {
         )
       }
     >
-      <div className="result-head">
-        <h1>出てきた視点</h1>
-        {photos.length > 1 && (
-          <button
-            type="button"
-            className="btn ghost small result-save"
-            disabled={saving !== null}
-            aria-label="全部の写真の視点カードを 1 枚の画像にして保存"
-            onClick={() => void save("all")}
-          >
-            <Download size={16} aria-hidden="true" />
-            {saving === "all" ? "作成中…" : "まとめて保存"}
-          </button>
-        )}
-      </div>
-      <p className="lead">みんなのミカタをふりかえってみよう！</p>
-      {saveFailed === "all" && (
-        <p className="error" role="alert">
-          {SAVE_ERROR}
-        </p>
-      )}
-      {roomState?.watching && (
-        <p className="hint">観戦中です。次のゲームから参加できます。</p>
-      )}
-      {photos.length === 0 && (
-        <p className="placeholder">写真が出されませんでした。</p>
-      )}
-      {photos.map((photo, i) => {
-        const author = playerOf(photo.authorId);
-        return (
-          <section key={photo.id} className="card result-item">
-            <RoomPhoto
-              room={room}
-              postId={photo.id}
-              alt={`${i + 1} 枚目の写真`}
-              className="result"
+      {/* PC では、写真の枠と同じ幅の 2 列（写真・コメント）に収め、見出しもその幅にそろえる */}
+      <div className="result-content">
+        <div className="result-head">
+          <h1>出てきた視点</h1>
+          {photos.length > 1 && (
+            <button
+              type="button"
+              className="btn ghost small result-save"
+              disabled={saving !== null}
+              aria-label="全部の写真の視点カードを 1 枚の画像にして保存"
+              onClick={() => void save("all")}
             >
-              {photo.comments.map(
-                (c) =>
-                  c.point &&
-                  !hidden.has(c.id) && (
-                    <Magnifier
-                      key={c.id}
-                      point={c.point}
-                      avatar={playerOf(c.authorId).avatar}
-                      avatarUrl={playerOf(c.authorId).avatarUrl}
-                    />
-                  ),
-              )}
-            </RoomPhoto>
-            <div className="result-detail">
-              <p className="result-author">
-                <Avatar index={author.avatar} url={author.avatarUrl} />
-                {photo.authorId === room.playerId
-                  ? "あなたの写真"
-                  : `${author.name}さんの写真`}
-              </p>
-              <p className="reason-box">
-                <span className="reason-box-label">本人のコメント</span>
-                {photo.reason}
-              </p>
-              {photo.comments.length === 0 ? (
-                <p className="hint result-no-comments">
-                  コメントはありませんでした。
-                </p>
-              ) : (
-                <ul className="comments">
-                  {photo.comments.map((c) => (
-                    <li key={c.id}>
-                      <CommentCard
-                        {...playerOf(c.authorId)}
-                        text={c.text}
-                        pointed={c.point !== null}
-                        magnifierVisible={!hidden.has(c.id)}
-                        onToggleMagnifier={() => toggle(c.id)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {saveFailed === i && (
-                <p className="error" role="alert">
-                  {SAVE_ERROR}
-                </p>
-              )}
-              <button
-                type="button"
-                className={
-                  // コメントを 2 列に並べるとき、数が奇数なら最後の行の右が空くので、そこに上げる
-                  photo.comments.length % 2 === 1 && saveFailed !== i
-                    ? "btn ghost small result-save result-save-card raise"
-                    : "btn ghost small result-save result-save-card"
-                }
-                disabled={saving !== null}
-                aria-label={`${i + 1} 枚目の写真の視点カードを画像にして保存`}
-                onClick={() => void save(i)}
+              <Download size={16} aria-hidden="true" />
+              {saving === "all" ? "作成中…" : "まとめて保存"}
+            </button>
+          )}
+        </div>
+        <p className="lead">みんなのミカタをふりかえってみよう！</p>
+        {saveFailed === "all" && (
+          <p className="error" role="alert">
+            {SAVE_ERROR}
+          </p>
+        )}
+        {roomState?.watching && (
+          <p className="hint">観戦中です。次のゲームから参加できます。</p>
+        )}
+        {photos.length === 0 && (
+          <p className="placeholder">写真が出されませんでした。</p>
+        )}
+        {photos.map((photo, i) => {
+          const author = playerOf(photo.authorId);
+          return (
+            <section key={photo.id} className="card result-item">
+              <RoomPhoto
+                room={room}
+                postId={photo.id}
+                alt={`${i + 1} 枚目の写真`}
+                className="result"
               >
-                <Download size={16} aria-hidden="true" />
-                {saving === i ? "作成中…" : "保存"}
-              </button>
-            </div>
-          </section>
-        );
-      })}
+                {photo.comments.map(
+                  (c) =>
+                    c.point &&
+                    !hidden.has(c.id) && (
+                      <Magnifier
+                        key={c.id}
+                        point={c.point}
+                        avatar={playerOf(c.authorId).avatar}
+                        avatarUrl={playerOf(c.authorId).avatarUrl}
+                      />
+                    ),
+                )}
+              </RoomPhoto>
+              <div className="result-detail">
+                <p className="result-author">
+                  <Avatar index={author.avatar} url={author.avatarUrl} />
+                  {photo.authorId === room.playerId
+                    ? "あなたの写真"
+                    : `${author.name}さんの写真`}
+                </p>
+                <p className="reason-box">
+                  <span className="reason-box-label">本人のコメント</span>
+                  {photo.reason}
+                </p>
+                {photo.comments.length === 0 ? (
+                  <p className="hint result-no-comments">
+                    コメントはありませんでした。
+                  </p>
+                ) : (
+                  <ul className="comments">
+                    {photo.comments.map((c) => (
+                      <li key={c.id}>
+                        <CommentCard
+                          {...playerOf(c.authorId)}
+                          text={c.text}
+                          pointed={c.point !== null}
+                          magnifierVisible={!hidden.has(c.id)}
+                          onToggleMagnifier={() => toggle(c.id)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {saveFailed === i && (
+                  <p className="error" role="alert">
+                    {SAVE_ERROR}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="btn ghost small result-save result-save-card"
+                  disabled={saving !== null}
+                  aria-label={`${i + 1} 枚目の写真の視点カードを画像にして保存`}
+                  onClick={() => void save(i)}
+                >
+                  <Download size={16} aria-hidden="true" />
+                  {saving === i ? "作成中…" : "保存"}
+                </button>
+              </div>
+            </section>
+          );
+        })}
+      </div>
       {isHost && (
         <PlayAgainDialog
           open={againOpen}
