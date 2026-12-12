@@ -25,14 +25,17 @@ function HowToImage({
   src,
   width,
   height,
+  centered = false,
 }: {
   src: string;
   width: number;
   height: number;
+  /** 文の下に残った高さのまん中に置く（ロゴのような、低い絵のとき） */
+  centered?: boolean;
 }) {
   return (
     <img
-      className="howto-image"
+      className={`howto-image${centered ? " centered" : ""}`}
       src={src}
       alt=""
       width={width}
@@ -81,7 +84,7 @@ const PAGES: Page[] = [
           <br />
           ミカタ！はみんなの見方を知り、自分の新たな「！」を見つける味方。
         </p>
-        <HowToImage src={logo} width={800} height={320} />
+        <HowToImage src={logo} width={800} height={320} centered />
       </>
     ),
   },

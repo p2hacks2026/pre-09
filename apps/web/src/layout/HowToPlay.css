@@ -129,6 +129,11 @@
   object-fit: contain;
 }
 
+/* 文の下に残った高さのまん中に置く（上下の margin を auto にして、空きを等分する） */
+.howto-image.centered {
+  margin-block: auto;
+}
+
 /* 前後のボタンと点 */
 .howto-footer {
   flex: none;
