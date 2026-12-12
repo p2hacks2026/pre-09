@@ -9,7 +9,7 @@ type Props = {
 };
 
 /**
- * ホストの「中断」ボタン（アイコンと、その真下に「中断」）。ゲームの途中（投稿・コメント・結果発表）で、
+ * ホストの「中断」ボタン（アイコンだけ）。ゲームの途中（投稿・コメント・結果発表）で、
  * まちがえて始めたときなどに、確かめてから全員を待機画面に戻す。見た目は退出ボタン（ExitButton）と同じ
  */
 export function AbortButton({ onAbort }: Props) {
@@ -22,10 +22,11 @@ export function AbortButton({ onAbort }: Props) {
       <button
         type="button"
         className="exit-button"
+        aria-label="中断"
+        title="中断"
         onClick={() => dialogRef.current?.showModal()}
       >
         <Undo2 size={22} aria-hidden="true" />
-        <span>中断</span>
       </button>
       {/* Esc キー（<dialog> の標準の動き）や、外側（暗くしたところ）を押しても閉じる */}
       <dialog

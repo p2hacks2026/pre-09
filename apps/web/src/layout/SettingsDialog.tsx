@@ -72,11 +72,12 @@ export function SettingsButton() {
       <button
         type="button"
         className="exit-button"
+        aria-label="設定"
+        title="設定"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
         <Settings size={22} aria-hidden="true" />
-        <span>設定</span>
       </button>
       <SettingsDialog open={open} onClose={() => setOpen(false)} />
     </>
