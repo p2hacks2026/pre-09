@@ -62,7 +62,7 @@ PC でもスマホでも、ブラウザで開くだけで遊べます。アカ�
 
 ## スクリーンショット(任意)
 
-<img width="960" height="540" alt="image" src="https://github.com/user-attachments/assets/1a210611-84ea-41e7-8dff-410463bf4d36" />
+<img width="864" height="540" alt="image" src="https://github.com/user-attachments/assets/1a210611-84ea-41e7-8dff-410463bf4d36" />
 <br>
 
 ### スマホ
