@@ -1366,10 +1366,20 @@ export class Room extends DurableObject<Env> {
     return [];
   }
 
-  /** result: ホストの「ルームに戻る」。みんなの「準備OK」を待っているあいだも選べる */
+  /**
+   * ホストの「ルームに戻る」。result（みんなの「準備OK」を待っているあいだも）と、
+   * ゲームの途中（posting・commenting・reveal）の「中断」で選べる。どちらも、このゲームの写真とコメントを消して lobby に戻る
+   */
   private async returnToLobby(ws: WebSocket, sender: PlayerRow) {
-    const room = this.readResultForHost(ws, sender);
-    if (!room) return;
+    const room = this.readRoom();
+    if (!room || room.phase === "lobby") {
+      send(ws, { type: "error", error: "いまはゲーム中ではありません" });
+      return;
+    }
+    if (!sender.isHost) {
+      send(ws, { type: "error", error: "ホストだけができます" });
+      return;
+    }
     const photoKeys = this.beginNextGame(room, "lobby");
     await this.commit();
     for (const key of photoKeys) await this.deletePhotoObject(key);
