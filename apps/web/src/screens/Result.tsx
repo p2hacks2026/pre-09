@@ -1,4 +1,10 @@
-import type { ClientMessage, Photo, PlayerId, RoomState } from "@repo/shared";
+import {
+  type ClientMessage,
+  hasEnoughPlayers,
+  type Photo,
+  type PlayerId,
+  type RoomState,
+} from "@repo/shared";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { useRef, useState } from "react";
 import { Avatar } from "../avatar/Avatar";
@@ -66,6 +72,7 @@ export function Result({ room, roomState, connected, send }: Props) {
   // Discord の部屋では、ホストの画面で写真に虫眼鏡を重ねた画像を作り、VC のチャットに送る
   useResultChannelPost(room, roomState, isHost);
 
+  const enoughPlayers = hasEnoughPlayers(roomState?.players.length ?? 0);
   // 「もう一度」のポップアップ。次のゲームのお題の出し方を選んでもらう（#150・#178）
   const [againOpen, setAgainOpen] = useState(false);
 
@@ -160,15 +167,22 @@ export function Result({ room, roomState, connected, send }: Props) {
             >
               ルームに戻る
             </button>
-            <button
-              type="button"
-              className="btn"
-              disabled={!connected}
-              aria-haspopup="dialog"
-              onClick={() => setAgainOpen(true)}
-            >
-              もう一度
-            </button>
+            {/* ほかの人が抜けて人数（切断中の人も数える）が足りなければ、「もう一度」は押せない。理由をボタンの中に出す */}
+            {enoughPlayers ? (
+              <button
+                type="button"
+                className="btn"
+                disabled={!connected}
+                aria-haspopup="dialog"
+                onClick={() => setAgainOpen(true)}
+              >
+                もう一度
+              </button>
+            ) : (
+              <button type="button" className="btn" disabled>
+                人数が足りません
+              </button>
+            )}
           </>
         ) : (
           <button type="button" className="btn" disabled>
