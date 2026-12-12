@@ -6,17 +6,20 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  /* 下は、右下の「？」ボタンとボタンが重ならないように空ける */
-  padding: 16px 0 80px;
+  gap: 12px;
+  /* 下は、右下の「？」ボタンとボタンが重ならず、ボタンが下に寄りすぎないように、画面の高さに合わせて空ける */
+  padding: 16px 0 max(80px, 14dvh);
 }
 
 /* キャラクター（画像は src/assets/character.webp。縦横比 約 7:10）。
-   スマホで 1 画面に収まるよう、画面の高さに合わせて小さくする */
+   スマホでスクロールが出ないよう、高さは決めずに、ロゴとボタンを置いた残りの高さに収める
+   （余裕があっても max-height まで。残りが min-height より小さいときだけ、スクロールする） */
 .top-character {
   display: block;
+  flex: 1 1 0px;
   width: auto;
-  height: min(30dvh, 360px);
+  min-height: 100px;
+  max-height: min(32dvh, 400px);
 }
 
 /* ロゴとボタン */
@@ -24,13 +27,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 28px;
+  gap: 30px;
   width: 100%;
 }
 
 /* ロゴ（画像は src/assets/logo.webp。縦横比 5:2） */
 .brand-title {
-  width: min(100%, 400px);
+  width: min(84%, 400px);
   margin: 0;
   line-height: 0;
 }
@@ -92,15 +95,16 @@
   height: 1.2em;
 }
 
-/* PC・横向きのタブレットでは、左にキャラクター、右にロゴとボタンを並べる。
+/* PC・横向きのタブレットでは、左にロゴとボタン、右にキャラクターを並べる。
    大きな画面でも小さく見えないよう、画面の幅と高さに合わせて大きくする */
 @media (min-width: 720px) and (orientation: landscape) {
   /* 大きさは、トップ画面の枠の幅（cqi）と画面の高さ（dvh）から決める。
-     キャラクター 約 32% ＋ すき間 5% ＋ ロゴとボタン 46.5% にして、左右に 1 割弱ずつ余白を残す */
+     ロゴとボタン 46.5% ＋ すき間 5% ＋ キャラクター 約 32% にして、左右に 1 割弱ずつ余白を残す */
 
   .top {
     container-type: inline-size;
-    flex-direction: row;
+    /* HTML ではキャラクターが先（スマホで上に出すため）なので、逆に並べる */
+    flex-direction: row-reverse;
     gap: 5cqi;
     padding: 16px 0;
   }
@@ -109,6 +113,9 @@
      上下にも 1 割ほど余白を残すよう、高さは画面の 72% まで */
 
   .top-character {
+    flex: none;
+    min-height: 0;
+    max-height: none;
     height: min(72dvh, 46cqi);
   }
 

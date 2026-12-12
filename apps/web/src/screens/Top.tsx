@@ -35,7 +35,7 @@ const messageOf = (e: unknown) =>
 
 /**
  * 最初の画面。キャラクターとロゴの下に「ルームを作成」「ルームに参加」を並べ、押すとポップアップで入力してもらう。
- * スマホでは縦に、PC では左にキャラクター、右にロゴとボタンを並べる
+ * スマホでは縦に、PC では左にロゴとボタン、右にキャラクターを並べる
  */
 export function Top({ onEnter, notice, invitedRoomId, onInviteClose }: Props) {
   const [panel, setPanel] = useState<Panel | null>(
