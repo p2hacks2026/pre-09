@@ -290,7 +290,10 @@ export const PlayerSchema = z.object({
    * あればイラストの代わりに出す。Web 版の部屋と、アイコンを設定していない人は null
    */
   avatarUrl: z.string().nullable(),
-  /** WebSocket がつながっているか。切れていても参加者は消さず「切断中」にする */
+  /**
+   * WebSocket がつながっているか。投稿・コメント・共有では、切れていても参加者は消さず「切断中」にする。
+   * 待機とふりかえりでは、いつも true（切れたままの人は、少し待ってから退出したことにする）
+   */
   connected: z.boolean(),
   /**
    * いまのフェーズで終わったか。posting は写真と撮った理由を投稿したこと、

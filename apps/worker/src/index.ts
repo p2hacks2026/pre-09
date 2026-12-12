@@ -147,6 +147,17 @@ app.post("/api/rooms/:roomId/players", async (c) => {
   return c.json(result.value satisfies JoinResponse, 201);
 });
 
+// トークンの参加者が、まだ部屋にいるか確かめる（開き直したときに、「再接続しますか？」と聞くかを決めるため）。いなければ 401
+app.get("/api/rooms/:roomId/players/me", async (c) => {
+  const room = await findRoom(c);
+  if (room instanceof Response) return room;
+  const token = readToken(c);
+  if (!token || !(await roomObject(c.env, room.objectId).hasPlayer(token))) {
+    return c.json(error(NOT_A_PLAYER), 401);
+  }
+  return c.body(null, 204);
+});
+
 // 「退出」。待機中だけでなく、ゲームの途中でもできる（#149）。トークンは Authorization ヘッダーで送る（URL には入れない）
 app.delete("/api/rooms/:roomId/players/me", async (c) => {
   const room = await findRoom(c);
