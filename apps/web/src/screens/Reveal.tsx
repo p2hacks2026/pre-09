@@ -31,9 +31,12 @@ type Props = {
   onReact: (kind: ReactionKind) => void;
 };
 
-/** ホストのボタンの文。押すと、サーバーが全員の画面をそろえて 1 つ進める */
+/**
+ * ホストのボタンの文。押すと、サーバーが全員の画面をそろえて 1 つ進める。
+ * 本人のコメントを明かすときも、みんなの最初のコメントを開くときも、同じ「コメントを開く」にする
+ */
 function actionLabel(cursor: RevealCursor): string {
-  if (!cursor.reasonRevealed) return "本人のコメントをシェアする";
+  if (!cursor.reasonRevealed) return "コメントを開く";
   if (cursor.openedComments < cursor.totalComments) {
     return cursor.openedComments === 0 ? "コメントを開く" : "次のコメントへ";
   }
@@ -270,7 +273,7 @@ function RevealBody({
                   key={c.id}
                   className={current ? "reveal-comment-new" : undefined}
                 >
-                  {/* 新しく開いたときに、高さを 0 から広げるための箱（Reveal.css） */}
+                  {/* 新しく開いたときに、場所を空けて右から出すための箱（Reveal.css） */}
                   <div className="reveal-comment-body">
                     <CommentCard
                       big={current}
