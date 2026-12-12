@@ -206,3 +206,10 @@
   font-weight: 400;
   -webkit-text-security: none;
 }
+
+/* スマホでは、長押しでメニュー（コピー・貼り付けなど）を出さない（Top.tsx で、数字を選ばせないようにしている） */
+@media (pointer: coarse) {
+  .room-id-input[type="text"] {
+    -webkit-touch-callout: none;
+  }
+}

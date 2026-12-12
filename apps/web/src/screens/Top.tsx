@@ -265,7 +265,8 @@ function JoinPanel({
   const roomIdRef = useRef<HTMLInputElement>(null);
   // 入力欄に指が触れたときの位置（タップか、指を動かしたかを見分ける）
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  // 長押しなどで、数字のあいだにカーソルを置いたり範囲を選んだりしても、末尾に戻す（スマホだけ）。
+  // スマホでは、ルーム ID の数字を選ばせず、カーソルもいつも末尾に置く。
+  // 長押しなどで、数字のあいだにカーソルを置いたり範囲を選んだりしても、末尾に戻す。
   // 入力欄の中のカーソルの動き（selectionchange）は、いまのブラウザでは入力欄に届き、React の onSelect では受け取れない
   // ことがあるので、入力欄と document の両方で見る
   useEffect(() => {
@@ -277,11 +278,22 @@ function JoinPanel({
       if (el.selectionStart !== end || el.selectionEnd !== end)
         el.setSelectionRange(end, end);
     };
+    // 指が触れたら、Safari の動き（長押しで数字を選ぶ・虫眼鏡・メニュー）を止める。フォーカスとカーソルは、
+    // 指を離したとき（onTouchEnd）にこちらで置く。React の onTouchStart では止められない（passive で登録される）ので、
+    // ここで登録する
+    const onTouchStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      touchStartRef.current =
+        e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY } : null;
+      if (touchStartRef.current && !composingRef.current) e.preventDefault();
+    };
     el.addEventListener("selectionchange", toEnd);
     document.addEventListener("selectionchange", toEnd);
+    el.addEventListener("touchstart", onTouchStart, { passive: false });
     return () => {
       el.removeEventListener("selectionchange", toEnd);
       document.removeEventListener("selectionchange", toEnd);
+      el.removeEventListener("touchstart", onTouchStart);
     };
   }, []);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -362,17 +374,10 @@ function JoinPanel({
             setComposing(false);
             applyRoomIdInput(e.currentTarget);
           }}
-          onTouchStart={(e) => {
-            const t = e.touches[0];
-            touchStartRef.current =
-              e.touches.length === 1 && t
-                ? { x: t.clientX, y: t.clientY }
-                : null;
-          }}
           onTouchEnd={(e) => {
             // スマホでは、カーソルをいつも末尾に置く。Safari に置かせてから末尾に移すと、一瞬先頭に出ることがあるので、
-            // タップしたときは Safari の動き（カーソルを置く・クリック）を止めて、フォーカスもカーソルもこちらで置く。
-            // 指を動かしたとき（スクロール）はそのまま
+            // Safari の動き（カーソルを置く・クリック）を止めて、フォーカスもカーソルもこちらで置く。
+            // 長押しのあとも同じ。指を動かしたときは置かない
             const start = touchStartRef.current;
             touchStartRef.current = null;
             const t = e.changedTouches[0];
