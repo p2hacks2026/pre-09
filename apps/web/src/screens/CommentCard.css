@@ -35,6 +35,13 @@
   height: calc(var(--comment-who-height) + 1.55em);
 }
 
+/* アバターの右の「！」の絵（ひっくり返し）。高さをアバターとそろえる */
+.comment-mark {
+  flex: none;
+  width: auto;
+  height: calc(var(--comment-who-height) + 1.55em);
+}
+
 .comment-body {
   flex: 1;
   min-width: 0;
