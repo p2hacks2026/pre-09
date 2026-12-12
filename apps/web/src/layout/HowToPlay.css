@@ -86,6 +86,13 @@
   line-height: 1.6;
 }
 
+/* 実物が枠だけのボタン（.btn.ghost）の札。実物と同じく、背景は透明で、黒の文字に灰色の枠 */
+.howto-button-label.ghost {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+
 /* モードの説明。モードごとに、左に絵、右に名前と説明を並べる（縦に並べると、低いポップアップに入りきらないため） */
 .howto-modes {
   display: flex;

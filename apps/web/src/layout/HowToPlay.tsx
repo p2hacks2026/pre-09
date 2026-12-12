@@ -54,9 +54,20 @@ type Page = {
   content: ReactNode;
 };
 
-/** 本文の中で、画面のボタンの名前を、ボタンと同じオレンジの札にして出す */
-function ButtonLabel({ children }: { children: ReactNode }) {
-  return <span className="howto-button-label">{children}</span>;
+/** 本文の中で、画面のボタンの名前を、実物のボタンと同じ色の札にして出す（ふつうはオレンジ、枠だけのボタンは枠だけ） */
+function ButtonLabel({
+  children,
+  ghost = false,
+}: {
+  children: ReactNode;
+  /** 実物が枠だけのボタン（.btn.ghost。「ルームに戻る」など）なら、札も枠だけにする */
+  ghost?: boolean;
+}) {
+  return (
+    <span className={`howto-button-label${ghost ? " ghost" : ""}`}>
+      {children}
+    </span>
+  );
 }
 
 /** 「モードの説明」のページに出す、モードごとの説明（待機画面の説明より少しくわしく書く） */
@@ -191,7 +202,7 @@ const PAGES: Page[] = [
           <br />
           ふりかえりが終わったら、ホストが
           <ButtonLabel>もう一度</ButtonLabel>か
-          <ButtonLabel>ルームに戻る</ButtonLabel>
+          <ButtonLabel ghost>ルームに戻る</ButtonLabel>
           が選べるよ
         </p>
         <HowToImage src={postImage} width={480} height={505} />
