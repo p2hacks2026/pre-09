@@ -7,7 +7,7 @@ import m05 from "../assets/avatars_magnifier/05.webp";
 import m06 from "../assets/avatars_magnifier/06.webp";
 import magnifierUrl from "../assets/magnifier.webp";
 
-// 写真の上に置く虫眼鏡の絵と、その形（大きさ・レンズの中心・柄の先）。
+// 写真の上に置く虫眼鏡の絵と、その形（大きさ・柄の先）。
 // 画面の虫眼鏡（Magnifier.tsx・Magnifier.css）と、画像に描く虫眼鏡（drawImage.ts）の両方で使う。
 // Magnifier.css にも同じ値を書いているので、絵を描き直したら、両方を直す
 
@@ -39,26 +39,27 @@ export const MAGNIFIER_SCALES: Record<MagnifierSize, number> = {
 
 /**
  * アバターが虫眼鏡を持っている絵の形（Magnifier.css の .magnifier-character）。
- * width は基準の大きさのときの幅（px）。lensX・lensY はレンズの中心（絵の幅・高さに対する割合）
+ * width は基準の大きさのときの幅（px）。anchorX・anchorY は、置いた場所に合わせる柄の先
+ * （羽に隠れた柄の下のほう。絵の幅・高さに対する割合）
  */
 export const CHARACTER_MAGNIFIER = {
   width: 72,
   aspect: 1680 / 1202,
-  lensX: 0.777,
-  lensY: 0.313,
+  anchorX: 0.62,
+  anchorY: 0.92,
 } as const;
 
 /**
  * 虫眼鏡だけの絵の形（Magnifier.css の .magnifier）。
- * 柄の先（絵の幅の handleX、高さのいちばん下）の左に、Discord のアイコン（avatarSize）を少し重ねて出す。
+ * 置いた場所に合わせるのは、柄の先（絵の幅の anchorX、高さのいちばん下）。
+ * その左に、Discord のアイコン（avatarSize）を少し重ねて出す。
  * avatarDx・avatarDy は、柄の先からアイコンの左上までのずれ（基準の大きさのときの px）
  */
 export const PLAIN_MAGNIFIER = {
   width: 34,
   aspect: 1172 / 1779,
-  lensX: 0.495,
-  lensY: 0.326,
-  handleX: 0.177,
+  anchorX: 0.177,
+  anchorY: 1,
   avatarSize: 20,
   avatarDx: -18,
   avatarDy: -12,

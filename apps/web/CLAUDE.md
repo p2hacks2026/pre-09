@@ -20,8 +20,8 @@
 - **アイコンは Lucide（`lucide-react`）を使い、UI に絵文字は使わない。** 見た目が端末やフォントで変わらず、ほかのアイコンとそろうようにするため。絵文字のほうが合うと考えたときは、使う前に確認を取る。`◀` `▶` `×` のような記号の文字も、アイコンにできるものは Lucide を使う。
   - 例外: リアクションの 4 つのマーク（ボタンと浮かぶマーク）は、チームで描いたイラスト（`src/assets/reactions/` の WebP）を使う。描き直したら、同じ名前のファイルを置き換える（正方形・背景は透明）。カジュアルの「びっくり」の代わりに出す炎の絵（`flame.webp`）も同じ。元の絵（2048px の PNG。リポジトリには入れていない）の透明なまわりを切り落とし、192px の正方形（まわりに 3px の余白）の WebP にしたもの。どのモードでどの絵を出すかは `src/reaction/Reactions.tsx` の `reactionsFor`。
   - 例外: 写真の上に置く虫眼鏡も、チームで描いたイラストを使う。コメント画面の「一部分」の切り替えなど、ボタンや文字の横の小さい虫眼鏡は Lucide のまま。
-    - ふだんは、書いた人のアバターが虫眼鏡を持っている絵（`src/assets/avatars_magnifier/01.webp`〜`06.webp`。番号は `src/assets/avatars` と同じ）を出す。元の絵（2048px の PNG。リポジトリには入れていない）の透明なまわりを切り落とし（6 枚とも同じ範囲）、幅 216px の WebP にしたもの（画面での大きさは、下の「虫眼鏡の大きさ」）。描き直したら、同じように小さくして置き換え、`src/photo/Magnifier.css` の `.magnifier-character` の縦横比・レンズの中心の割合と、画像に描くときの形（`src/photo/magnifierArt.ts` の `CHARACTER_MAGNIFIER`）も直す。
-    - Discord のアイコンがある人は、イラストのアバターでは誰か分からないので、虫眼鏡だけの絵（`src/assets/magnifier.webp`）を出し、柄の先にアイコンを小さく出す。元の絵（2000px。リポジトリには入れていない）の透明なまわりを切り落とし、高さ 192px の WebP にしたもの（画面での大きさは、下の「虫眼鏡の大きさ」）。描き直したら、同じように小さくして置き換え、`src/photo/Magnifier.css` の `.magnifier` の縦横比・レンズの中心・柄の先の割合と、`src/photo/magnifierArt.ts` の `PLAIN_MAGNIFIER` も直す。
+    - ふだんは、書いた人のアバターが虫眼鏡を持っている絵（`src/assets/avatars_magnifier/01.webp`〜`06.webp`。番号は `src/assets/avatars` と同じ）を出す。元の絵（2048px の PNG。リポジトリには入れていない）の透明なまわりを切り落とし（6 枚とも同じ範囲）、幅 216px の WebP にしたもの（画面での大きさは、下の「虫眼鏡の大きさ」）。描き直したら、同じように小さくして置き換え、`src/photo/Magnifier.css` の `.magnifier-character` の縦横比・柄の先（羽に隠れた柄の下のほう）の割合と、画像に描くときの形（`src/photo/magnifierArt.ts` の `CHARACTER_MAGNIFIER`）も直す。
+    - Discord のアイコンがある人は、イラストのアバターでは誰か分からないので、虫眼鏡だけの絵（`src/assets/magnifier.webp`）を出し、柄の先にアイコンを小さく出す。元の絵（2000px。リポジトリには入れていない）の透明なまわりを切り落とし、高さ 192px の WebP にしたもの（画面での大きさは、下の「虫眼鏡の大きさ」）。描き直したら、同じように小さくして置き換え、`src/photo/Magnifier.css` の `.magnifier` の縦横比・柄の先の割合と、`src/photo/magnifierArt.ts` の `PLAIN_MAGNIFIER` も直す。
     - 虫眼鏡の大きさ: 写真を出す大きさに合わせて変え、どの画面でも写真に対して同じ大きさで出す（`src/photo/Magnifier.css` の `--magnifier-px`）。写真の幅と高さを足して 680px（スマホのコメント画面くらい）のとき、「中」で、アバターの絵は幅 72px、虫眼鏡だけの絵は幅 34px、柄の先の Discord のアイコンは 20px。写真の大きさは、写真の絵とぴったり同じ大きさの箱（`src/photo/RoomPhoto.css` の `.room-photo-box`）をコンテナにして、`cqw`・`cqh` で読む。
     - 小・中・大は、中を 1 とした倍率（`--magnifier-scale`。小は 0.7、大は 1.5）で、どちらの絵の幅も変える。柄の先の Discord のアイコンは、小・中・大では変えない。
   - 例外: 待機画面のお題の出し方で、いまのモードのはじめの出し方（`packages/shared` の `DEFAULT_PROMPT_STYLE`）のボタンの上に出す「オススメ！」の吹き出しは、`src/assets/recommend-bubble.svg`（仮の手描き風の絵。白い塗りに黒の線）を使う。絵には文字を入れず、「オススメ！」は画面の文字で重ねる（`<img>` で読み込む絵の中では、アプリのフォントが使えないため）。手描きの絵に差し替えるときは、同じ 68:26 の縦横比で、下の 6 をしっぽにした絵を置き、`src/screens/lobby/PromptStyleField.tsx` の `import` を直す。文字まで描いた絵にするときは、`.recommend-bubble-text` の文字を外す（読み上げ用の「（オススメ）」は残す）。
@@ -158,7 +158,7 @@
 決まりごと（載せるもの・保存のしかた）はルートの `CLAUDE.md` の「出てきた視点は、次に使える形で残す」にある。
 
 - **画像は canvas に描いて、端末の中で作る。** ライブラリ（画面を画像にするものなど）は使わない。カードの絵は `src/card/viewpointCard.ts`、写真・虫眼鏡・アバターの描き方は `src/photo/drawImage.ts`。
-- **虫眼鏡は、画面と同じ形・同じ割合の大きさで描く。** 形（幅・縦横比・レンズの中心・柄の先）は `src/photo/magnifierArt.ts` にまとめ、`src/photo/Magnifier.css` にも同じ値を書いている。どちらかを変えたら、もう一方も直す。
+- **虫眼鏡は、画面と同じ形・同じ割合の大きさで描く。** 形（幅・縦横比・柄の先）は `src/photo/magnifierArt.ts` にまとめ、`src/photo/Magnifier.css` にも同じ値を書いている。どちらかを変えたら、もう一方も直す。
 - **カードの色・文字の大きさ・余白は、ふりかえりの画面のカードに合わせる。** 色は `src/styles.css` の `:root` の変数から読む。文字の大きさなどを画面で変えたら、`viewpointCard.ts` の定数も直す。
 - **描く画像は、同じオリジンのものだけにする**（アプリの中の絵・部屋の写真の object URL・`/discord-cdn` の Discord のアイコン）。外のサイトの画像を描くと、canvas から画像を書き出せなくなるため。Discord の外では、Discord のアイコンの代わりにイラストを描く。
 - **Discord の VC のチャットに送る画像も、同じ仕組みで作る**（`composeMagnifierPhoto`。写真のもとの大きさに、虫眼鏡だけを重ねる）。ふりかえりに進んだら、ホストの画面が作ってサーバーに送る（`src/screens/useResultChannelPost.ts`）。作れなかった写真は、もとの写真を送る。そのあとに送るまとめ画像は、「まとめて保存」と同じ `renderAllCardsImage` で作る。カードに載せる中身は、どちらも `src/card/cardPhoto.ts` の `toCardPhoto` で作る。

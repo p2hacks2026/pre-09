@@ -54,6 +54,20 @@ type Props = {
 const toRatio = (v: number) =>
   Math.round(Math.min(1, Math.max(0, v)) * 1e4) / 1e4;
 
+/** 画面の上の位置を、写真の幅・高さに対する割合にする。写真の外は、端に寄せる */
+function pointIn(
+  el: HTMLElement,
+  clientX: number,
+  clientY: number,
+): Pick<CommentPoint, "x" | "y"> | null {
+  const r = el.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return null;
+  return {
+    x: toRatio((clientX - r.left) / r.width),
+    y: toRatio((clientY - r.top) / r.height),
+  };
+}
+
 type Loaded = { postId: PostId; url: string } | { postId: PostId; error: true };
 
 /**
@@ -111,21 +125,36 @@ export function RoomPhoto({
             }}
           />
           {onPick && (
+            // PC（マウス）: 押したらすぐ、カーソルの指すところに虫眼鏡を置き、押したまま動かすと虫眼鏡もついてくる（ドラッグ）。
+            // 離したところに置いたままにする。スマホ（タッチ）・ペン: タップしたところに置く（指で動かすと画面のスクロールと
+            // ぶつかるので、ドラッグにはしない）。キーボードで押したとき（detail が 0）は、真ん中に置く
             <button
               type="button"
               className="room-photo-pick"
               aria-label={pickLabel}
+              onPointerDown={(e) => {
+                if (e.pointerType !== "mouse" || e.button !== 0) return;
+                // 押したまま写真の外に出ても、ついてくるようにする
+                e.currentTarget.setPointerCapture(e.pointerId);
+                const p = pointIn(e.currentTarget, e.clientX, e.clientY);
+                if (p) onPick(p);
+              }}
+              onPointerMove={(e) => {
+                if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                const p = pointIn(e.currentTarget, e.clientX, e.clientY);
+                if (p) onPick(p);
+              }}
               onClick={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                // キーボードで押したとき（detail が 0）は、真ん中に置く
-                if (e.detail === 0 || r.width === 0 || r.height === 0) {
+                if (e.detail === 0) {
                   onPick({ x: 0.5, y: 0.5 });
                   return;
                 }
-                onPick({
-                  x: toRatio((e.clientX - r.left) / r.width),
-                  y: toRatio((e.clientY - r.top) / r.height),
-                });
+                // マウスは、押したときとドラッグで置いている（離したあとの click では置き直さない）
+                if ((e.nativeEvent as PointerEvent).pointerType === "mouse") {
+                  return;
+                }
+                const p = pointIn(e.currentTarget, e.clientX, e.clientY);
+                if (p) onPick(p);
               }}
             />
           )}
