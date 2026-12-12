@@ -35,7 +35,9 @@
   max-height: calc(100cqw * 16 / 9);
 }
 
-/* 写真を押して虫眼鏡を置くときの、写真の上に重ねる透明なボタン */
+/* 写真を押して虫眼鏡を置くときの、写真の上に重ねる透明なボタン（コメント画面の「一部分」のときだけ出す）。
+   スマホで、指が少し動いただけで画面のスクロールになって置けなかったり、押したときに暗い色が付いたり、
+   長押しでメニューが出たりしないようにする（スクロールは、写真の外を触ればできる） */
 .room-photo-pick {
   position: absolute;
   inset: 0;
@@ -45,7 +47,11 @@
   border: 0;
   background: transparent;
   cursor: crosshair;
-  touch-action: manipulation;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .room-photo-image {
