@@ -149,9 +149,9 @@ export async function drawMagnifiers(
     const shape = discordIcon ? PLAIN_MAGNIFIER : CHARACTER_MAGNIFIER;
     const w = shape.width * unit * MAGNIFIER_SCALES[mark.point.size];
     const h = w / shape.aspect;
-    // レンズの中心を、置いた場所に合わせる
-    const x = photo.x + mark.point.x * photo.w - w * shape.lensX;
-    const y = photo.y + mark.point.y * photo.h - h * shape.lensY;
+    // 柄の先を、置いた場所に合わせる
+    const x = photo.x + mark.point.x * photo.w - w * shape.anchorX;
+    const y = photo.y + mark.point.y * photo.h - h * shape.anchorY;
     drawWithEdge(ctx, unit, () => {
       ctx.drawImage(art, x, y, w, h);
       if (discordIcon) {
@@ -159,7 +159,7 @@ export async function drawMagnifiers(
         drawAvatar(
           ctx,
           discordIcon,
-          x + w * PLAIN_MAGNIFIER.handleX + PLAIN_MAGNIFIER.avatarDx * unit,
+          x + w * PLAIN_MAGNIFIER.anchorX + PLAIN_MAGNIFIER.avatarDx * unit,
           y + h + PLAIN_MAGNIFIER.avatarDy * unit,
           PLAIN_MAGNIFIER.avatarSize * unit,
         );

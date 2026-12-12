@@ -9,7 +9,7 @@ import { AVATAR_MAGNIFIER_ART, PLAIN_MAGNIFIER_ART } from "./magnifierArt";
 // （src/assets/avatars_magnifier/01〜06.webp。番号はアバター（src/assets/avatars）と同じ）を出す。
 // Discord のアイコンがある人は、イラストのアバターでは誰か分からないので、虫眼鏡だけの絵
 // （src/assets/magnifier.webp）を出し、柄の先にアイコンを小さく出す。
-// レンズの中心が置いた場所に来るよう、Magnifier.css でずらしている。絵を描き直したら、そこの割合と、
+// 柄の先が置いた場所（押したところ）に来るよう、Magnifier.css でずらしている。絵を描き直したら、そこの割合と、
 // 画像に描くときの形（magnifierArt.ts）も直す
 
 type Props = {
