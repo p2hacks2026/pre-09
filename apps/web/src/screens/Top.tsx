@@ -279,8 +279,10 @@ function JoinPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const roomIdRef = useRef<HTMLInputElement>(null);
-  // 最後に入力欄を押したのが、指（タッチ）か
-  const touchedRef = useRef(false);
+  // 入力欄に指が触れたときの位置と時刻（タップか、長押し・スクロールかを見分ける）
+  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(
+    null,
+  );
   const nameRef = useRef<HTMLInputElement>(null);
   /**
    * 入力欄の中身を、数字だけにして入れる（途中に打った数字は上書きする）。
@@ -358,20 +360,29 @@ function JoinPanel({
             setComposing(false);
             applyRoomIdInput(e.currentTarget);
           }}
-          onPointerDown={(e) => {
-            touchedRef.current = e.pointerType === "touch";
+          onTouchStart={(e) => {
+            const t = e.touches[0];
+            touchStartRef.current =
+              e.touches.length === 1 && t
+                ? { x: t.clientX, y: t.clientY, time: Date.now() }
+                : null;
           }}
-          onClick={(e) => {
+          onTouchEnd={(e) => {
             // iPhone の Safari は、タップしたカーソルを単語のはじめか終わりにしか置かず、数字だけのルーム ID では
-            // 途中に置けない。間違えた数字を打ち直せるよう、タップしたところにいちばん近い数字のあいだに置き直す。
-            // 長押しで範囲を選んだときは、そのままにする
+            // 途中に置けない。間違えた数字を打ち直せるよう、タップしたところにいちばん近い数字のあいだに置く。
+            // Safari に置かせてから置き直すと、一瞬末尾に出るので、Safari の動き（カーソルを置く・クリック）を止めて、
+            // フォーカスもカーソルもこちらで置く。長押し（範囲の選択・虫眼鏡）と、指を動かしたときはそのまま
+            const start = touchStartRef.current;
+            touchStartRef.current = null;
+            const t = e.changedTouches[0];
+            if (!start || !t || composing) return;
+            const moved = Math.hypot(t.clientX - start.x, t.clientY - start.y);
+            if (moved > 10 || Date.now() - start.time > 400) return;
             const el = e.currentTarget;
-            if (!touchedRef.current || composing) return;
-            const caret = caretAtPoint(el, e.clientX);
-            setTimeout(() => {
-              if (el.selectionStart !== el.selectionEnd) return;
-              el.setSelectionRange(caret, caret);
-            }, 0);
+            e.preventDefault();
+            el.focus();
+            const caret = caretAtPoint(el, t.clientX);
+            el.setSelectionRange(caret, caret);
           }}
         />
       </div>
