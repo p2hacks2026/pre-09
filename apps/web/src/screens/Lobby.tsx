@@ -284,6 +284,20 @@ export function Lobby({
               <ChevronLeft size={22} aria-hidden="true" />
             </button>
             <div className="mode-current">
+              {/* 名前を描いた絵（名前の文字は下に出すので、読み上げない）。切り替えたときに読み込みを待たないよう、3 枚とも重ねて置き、いまのモードだけを見せる */}
+              <div className="mode-images" aria-hidden="true">
+                {MODES.map((m) => (
+                  <img
+                    key={m}
+                    className={`mode-image${m === mode ? " current" : ""}`}
+                    src={MODE_INFO[m].image}
+                    width={800}
+                    height={581}
+                    alt=""
+                    draggable={false}
+                  />
+                ))}
+              </div>
               <div className="mode-name" aria-live="polite">
                 {info.label}
               </div>
