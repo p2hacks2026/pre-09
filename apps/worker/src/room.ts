@@ -4,6 +4,7 @@ import {
   type ClientMessage,
   ClientMessageSchema,
   CloseCode,
+  type CommentId,
   type CommentPoint,
   DEFAULT_MAGNIFIER_SIZE,
   DEFAULT_PROMPT_STYLE,
@@ -48,12 +49,14 @@ import { canViewPhoto, newPhotoKey } from "./photo";
 import { DISCORD_BOT_CHECK_INTERVAL_MS } from "./roomConfig";
 import {
   type CommentRow,
+  canExclaim,
   type LeftPlayerRow,
   type PlayerRow,
   type PostRow,
   type RevealProgress,
   type RoomData,
   roomStateFor,
+  sortByExclamations,
 } from "./roomState";
 
 /**
@@ -410,6 +413,14 @@ export class Room extends DurableObject<Env> {
       addColumnIfMissing(sql, "comments", "x", "REAL");
       addColumnIfMissing(sql, "comments", "y", "REAL");
       addColumnIfMissing(sql, "comments", "size", "TEXT");
+      // コメントについた「！」（カジュアルだけ）。1 件のコメントに 1 人 1 つ。次のゲームが始まるとき（restart）に消す
+      sql.exec(
+        `CREATE TABLE IF NOT EXISTS exclamations (
+          comment_id TEXT NOT NULL,
+          player_id TEXT NOT NULL,
+          PRIMARY KEY (comment_id, player_id)
+        )`,
+      );
       // commenting で、最後の写真で「次へ」を押した参加者
       sql.exec(
         "CREATE TABLE IF NOT EXISTS commenting_done (player_id TEXT PRIMARY KEY)",
@@ -753,7 +764,8 @@ export class Room extends DurableObject<Env> {
     // ひっくり返し・結果のあいだに抜けた人の写真とコメントも、名前を付けて送る
     const people = [...this.readPlayers(), ...this.readLeftPlayers()];
     const playerOf = (id: PlayerId) => people.find((p) => p.id === id);
-    const comments = this.readComments();
+    // 結果画面と同じ順に並べる
+    const comments = sortByExclamations(this.readComments());
     return {
       ok: true,
       channelId: discord.channelId,
@@ -959,6 +971,9 @@ export class Room extends DurableObject<Env> {
         return;
       case "reaction":
         this.reaction(sender, parsed.kind);
+        return;
+      case "exclaim":
+        this.exclaim(ws, sender, parsed.commentId, parsed.on);
         return;
       case "returnToLobby":
         await this.restart(ws, sender, "lobby");
@@ -1207,6 +1222,7 @@ export class Room extends DurableObject<Env> {
       .map((r) => r.photo_key);
     this.ctx.storage.sql.exec("DELETE FROM posts");
     this.ctx.storage.sql.exec("DELETE FROM comments");
+    this.ctx.storage.sql.exec("DELETE FROM exclamations");
     this.ctx.storage.sql.exec("DELETE FROM commenting_done");
     // 前のゲームで抜けた人の写真とコメントも消えたので、名前とアバターもいらない
     this.ctx.storage.sql.exec("DELETE FROM left_players");
@@ -1270,6 +1286,38 @@ export class Room extends DurableObject<Env> {
         send(ws, { type: "reaction", kind });
       }
     }
+  }
+
+  /** reveal: カジュアルで、開かれたほかの人のコメントに「！」をつけるか、取り消す。数は result まで誰にも送らない */
+  private exclaim(
+    ws: WebSocket,
+    sender: PlayerRow,
+    commentId: CommentId,
+    on: boolean,
+  ) {
+    const room = this.readRoom();
+    if (
+      !room ||
+      !canExclaim(sender.id, commentId, {
+        phase: room.phase,
+        mode: room.mode,
+        reveal: room.reveal,
+        posts: this.readGamePosts(),
+        comments: this.readComments(),
+      })
+    ) {
+      send(ws, { type: "error", error: "いまは「！」をつけられません" });
+      return;
+    }
+    this.ctx.storage.sql.exec(
+      on
+        ? "INSERT OR IGNORE INTO exclamations (comment_id, player_id) VALUES (?, ?)"
+        : "DELETE FROM exclamations WHERE comment_id = ? AND player_id = ?",
+      commentId,
+      sender.id,
+    );
+    // 自分がつけたか（exclaimed）が変わるので送る。ほかの人に届く状態は変わらない
+    this.broadcastState();
   }
 
   /**
@@ -1800,6 +1848,14 @@ export class Room extends DurableObject<Env> {
 
   /** コメント。書かれた順 */
   private readComments(): CommentRow[] {
+    const exclaimedBy = new Map<CommentId, PlayerId[]>();
+    for (const r of this.ctx.storage.sql.exec<{
+      comment_id: string;
+      player_id: string;
+    }>("SELECT comment_id, player_id FROM exclamations")) {
+      const ids = exclaimedBy.get(r.comment_id) ?? [];
+      exclaimedBy.set(r.comment_id, [...ids, r.player_id]);
+    }
     return this.ctx.storage.sql
       .exec<{
         id: string;
@@ -1818,6 +1874,7 @@ export class Room extends DurableObject<Env> {
         postId: r.post_id,
         authorId: r.author_id,
         text: r.text,
+        exclaimedBy: exclaimedBy.get(r.id) ?? [],
         point:
           r.x !== null && r.y !== null
             ? {

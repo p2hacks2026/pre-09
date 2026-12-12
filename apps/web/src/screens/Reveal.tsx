@@ -1,11 +1,12 @@
-import type {
-  ClientMessage,
-  CommentId,
-  Photo,
-  PlayerId,
-  ReactionKind,
-  RevealCursor,
-  RoomState,
+import {
+  type ClientMessage,
+  type CommentId,
+  hasExclamations,
+  type Photo,
+  type PlayerId,
+  type ReactionKind,
+  type RevealCursor,
+  type RoomState,
 } from "@repo/shared";
 import { CircleUserRound, Lock } from "lucide-react";
 import { useState } from "react";
@@ -41,6 +42,7 @@ function actionLabel(cursor: RevealCursor, lastPhoto: boolean): string {
 /**
  * ひっくり返し（reveal）。写真ごとに、まず本人のコメント（撮った理由）と撮った人をひっくり返し、
  * そのあとみんなのコメントを 1 件ずつ開く。
+ * カジュアルでは、開いたほかの人のコメントに「！」をつけられる（数は結果で初めて出す）。
  * 開くのはホストで、サーバーが全員の画面で同時に開く。みんなはリアクションを送れる。
  * PC・横向きのタブレットでは、写真を左、本人のコメントとみんなのコメントを右に並べる。
  * 開いたコメントは、新しく開いたものを一番上に出し、前に開いたものは下へずらしていく。
@@ -166,6 +168,12 @@ export function Reveal({ room, roomState, connected, send, onReact }: Props) {
             me={room.playerId}
             hiddenMagnifiers={hidden}
             onToggleMagnifier={toggle}
+            onExclaim={
+              hasExclamations(roomState.mode) && !roomState.watching
+                ? (commentId, on) => send({ type: "exclaim", commentId, on })
+                : undefined
+            }
+            connected={connected}
           />
         </div>
       </div>
@@ -185,6 +193,9 @@ type BodyProps = {
   /** コメントのカードのボタンで隠した虫眼鏡 */
   hiddenMagnifiers: ReadonlySet<CommentId>;
   onToggleMagnifier: (id: CommentId) => void;
+  /** ほかの人のコメントに「！」をつける・取り消す。カジュアルでないときと、観戦している人は undefined */
+  onExclaim?: (id: CommentId, on: boolean) => void;
+  connected: boolean;
 };
 
 /**
@@ -200,6 +211,8 @@ function RevealBody({
   me,
   hiddenMagnifiers,
   onToggleMagnifier,
+  onExclaim,
+  connected,
 }: BodyProps) {
   // サーバーは、開いたコメントだけを、開いた順に送ってくる。新しく開いたものを一番上に出すので、逆に並べる
   const opened = [...photo.comments].reverse();
@@ -246,6 +259,14 @@ function RevealBody({
                           ? () => onToggleMagnifier(c.id)
                           : undefined
                       }
+                      exclaimed={c.exclaimed}
+                      // 自分のコメントにはつけられない
+                      onExclaim={
+                        onExclaim && c.authorId !== me
+                          ? (on) => onExclaim(c.id, on)
+                          : undefined
+                      }
+                      exclaimDisabled={!connected}
                     />
                   </div>
                 </li>

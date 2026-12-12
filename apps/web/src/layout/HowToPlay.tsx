@@ -94,6 +94,11 @@ export function HowToPlay() {
             <p>
               いいな、なるほど、と思ったら、リアクションを送ろう。押したマークが、みんなの画面にふわっと浮かぶよ。
             </p>
+            {/* カジュアルだけ（CLAUDE.md の「判断の基準」の「！」） */}
+            <p>
+              「{MODE_INFO.casual.label}
+              」では、「！」と思ったコメントの「！」を押そう。さいごに、「！」の多い順に並ぶよ。
+            </p>
             <HowToImage src={reactionImage} width={480} height={474} />
           </li>
         </ol>
