@@ -160,9 +160,11 @@ export function Lobby({
     >
       <div
         className={
-          discordRoom && !roomState?.discord?.canPost
-            ? "lobby no-room"
-            : "lobby"
+          !discordRoom
+            ? "lobby"
+            : roomState?.discord?.canPost
+              ? "lobby discord-room"
+              : "lobby no-room"
         }
       >
         {discordRoom ? (
