@@ -77,23 +77,28 @@
   text-align: center;
 }
 
-/* ルーム ID と、その右の「コピー」（ルーム ID）・「共有」（参加用の URL）のボタン */
+/* ルーム ID と、その右の「コピー」（ルーム ID）・「共有」（参加用の URL）のボタン。
+   ルーム ID を枠の真ん中に置き、「コピー」はそのすぐ右、「共有」は枠の右端に置く（PC でもスマホでも同じ並び）。
+   3 列に分け、まん中の列にルーム ID、右の列の左端に「コピー」、右端に「共有」を重ねて置く。
+   右の列は、2 つのボタン（44px × 2）と間（6px）より狭くしない。幅の狭いスマホでは、そのぶんルーム ID が少し左に寄る */
 .room-code-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(94px, 1fr);
   align-items: center;
-  justify-content: center;
 }
 
-/* ルーム ID が枠の真ん中に来るよう、右のボタン（44px × 2）から下の margin-right の 6px を引いたのと同じ幅の空きを左に置く。
-   幅の狭いスマホでは、この空きが縮む */
+/* 左の列（空き） */
 .room-code-row::before {
   content: "";
-  flex: 0 1 82px;
 }
 
-/* アイコンの下に文字を置く。枠は付けず、マウスを乗せたときだけ色を敷く（src/styles.css） */
+/* アイコンの下に文字を置く。枠は付けず、マウスを乗せたときだけ色を敷く（src/styles.css）。
+   「コピー」は、右の列の左端（ルーム ID のすぐ右） */
 .room-code-button {
-  flex: none;
+  grid-row: 1;
+  grid-column: 3;
+  justify-self: start;
+  margin-left: 6px;
   width: 44px;
   height: 44px;
   display: flex;
@@ -113,8 +118,10 @@
   translate: 0 4px;
 }
 
-/* 文字はボタンの端より 6px ほど内側にあるので、そのぶん右に出して、文字の右端を枠の余白の位置までそろえられるようにする */
+/* 「共有」は、枠の右端。文字はボタンの端より 6px ほど内側にあるので、そのぶん右に出して、文字の右端を枠の余白の位置にそろえる */
 .room-code-button:last-child {
+  justify-self: end;
+  margin-left: 0;
   margin-right: -6px;
 }
 
