@@ -1,0 +1,102 @@
+/*
+ * コメント・共有に進んだときの演出。画面全体を覆い、最後に全体を薄くして、下の次の画面を見せる。
+ * 各段階が始まる時刻と長さは、PhaseIntro.tsx が CSS の変数（--phase-intro-…）にして入れる。
+ * 光の点滅・急な反転はしない（ルートの CLAUDE.md の「演出で光を点滅させない」）
+ */
+.phase-intro {
+  position: fixed;
+  inset: 0;
+  /* お題の演出（PromptIntro.css の .prompt-intro）と同じ重なり */
+  z-index: 28;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--sait) + 16px) calc(var(--sair) + 16px)
+    calc(var(--saib) + 16px) calc(var(--sail) + 16px);
+  background: var(--bg);
+  /* 中の絵の大きさを、余白の内側の幅と高さ（cqw・cqh）で決める */
+  container-type: size;
+  overflow: hidden;
+  animation: phase-intro-fade-out var(--phase-intro-out) ease-in-out
+    var(--phase-intro-out-at) forwards;
+}
+
+/* 絵（4:3。2 枚とも同じ大きさ）を重ねて置く。画面に収まるいちばん大きい大きさにし、PC では大きくしすぎない */
+.phase-intro-stage {
+  position: relative;
+  width: min(800px, 100cqw, 100cqh * 4 / 3);
+  aspect-ratio: 4 / 3;
+  /* 字の大きさを、絵の幅（cqw）で決める */
+  container-type: inline-size;
+  animation:
+    phase-intro-rise var(--phase-intro-in) ease-out both,
+    phase-intro-sink var(--phase-intro-out) ease-in var(--phase-intro-out-at)
+    forwards;
+}
+
+.phase-intro-stage img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 1 枚目から 2 枚目へは、羽を動かしたように見えるよう、ふわっとさせずに入れ替える */
+.phase-intro-before {
+  animation: phase-intro-fade-out 1ms var(--phase-intro-switch-at) forwards;
+}
+
+.phase-intro-after {
+  opacity: 0;
+  animation: fade-in 1ms var(--phase-intro-switch-at) forwards;
+}
+
+/* 吹き出し（線の楕円）の真ん中に置く。絵を描き直したら、ここも合わせる */
+.phase-intro-text {
+  position: absolute;
+  left: 50.6%;
+  top: 27.4%;
+  margin: 0;
+  translate: -50% -50%;
+  color: var(--ink);
+  font-size: 8.4cqw;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  /* 消すときは、絵（.phase-intro-stage）と一緒に動く */
+  animation: fade-in var(--phase-intro-text-in) ease-out
+    var(--phase-intro-text-at) both;
+}
+
+@keyframes phase-intro-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 薄くするのは、覆い（.phase-intro）の全体で行う */
+@keyframes phase-intro-sink {
+  to {
+    transform: translateY(12%);
+  }
+}
+
+@keyframes phase-intro-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* 動きを減らす設定のときは、上下に動かさず、薄いところから出して薄く消すだけにする（時間は同じ） */
+@media (prefers-reduced-motion: reduce) {
+  .phase-intro-stage {
+    animation: fade-in var(--phase-intro-in) ease-out both;
+  }
+}

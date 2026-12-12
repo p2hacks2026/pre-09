@@ -1,4 +1,4 @@
-import { MODE_PROMPTS, PROMPT_INTRO_MS } from "@repo/shared";
+import { MODE_PROMPTS, PHASE_INTRO_MS, PROMPT_INTRO_MS } from "@repo/shared";
 import { describe, expect, it } from "vitest";
 import {
   abortsAfterPosterLeaves,
@@ -59,12 +59,12 @@ describe("制限時間", () => {
     expect(photosToComment("casual", posts, "p3")).toBe(2);
   });
 
-  it("commenting の締め切りは、写真 1 枚あたりの時間 × ほかの人の写真の枚数", () => {
+  it("commenting の締め切りは、写真 1 枚あたりの時間 × ほかの人の写真の枚数（演出のぶん延ばす）", () => {
     // 4 人全員が投稿したら、ほかの 3 人の写真で 3 枚分
     const players = ["p1", "p2", "p3", "p4"];
     const posts = players.map((authorId) => ({ authorId }));
     expect(commentingDeadline("casual", NOW, players, posts)).toBe(
-      NOW + 3 * COMMENTING_TIME_LIMIT_PER_PHOTO_MS,
+      NOW + PHASE_INTRO_MS + 3 * COMMENTING_TIME_LIMIT_PER_PHOTO_MS,
     );
   });
 
@@ -73,7 +73,7 @@ describe("制限時間", () => {
     const players = ["p1", "p2", "p3", "p4"];
     const posts = [{ authorId: "p1" }, { authorId: "p2" }, { authorId: "p3" }];
     expect(commentingDeadline("icebreak", NOW, players, posts)).toBe(
-      NOW + 3 * COMMENTING_TIME_LIMIT_PER_PHOTO_MS,
+      NOW + PHASE_INTRO_MS + 3 * COMMENTING_TIME_LIMIT_PER_PHOTO_MS,
     );
   });
 

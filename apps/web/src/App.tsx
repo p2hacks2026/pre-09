@@ -33,6 +33,7 @@ import { Commenting } from "./screens/Commenting";
 import { ConsentDialog } from "./screens/ConsentDialog";
 import { DiscordGate } from "./screens/DiscordGate";
 import { Lobby } from "./screens/Lobby";
+import { PhaseIntro, usePhaseIntro } from "./screens/PhaseIntro";
 import { Posting } from "./screens/Posting";
 import { PromptIntro, usePromptIntro } from "./screens/PromptIntro";
 import { ReconnectDialog, useSavedRoom } from "./screens/ReconnectDialog";
@@ -179,6 +180,8 @@ export function App() {
   const phase = roomState?.phase ?? "lobby";
   // 投稿が始まったときの、お題の演出（#151）
   const promptIntro = usePromptIntro(roomState);
+  // コメント・共有に進んだときの演出
+  const phaseIntro = usePhaseIntro(roomState);
 
   // 結果から「ルームに戻る」「もう一度」で新しいゲームになったら、前のゲームの写真（サーバーでも消した）を捨てる
   useEffect(() => {
@@ -345,10 +348,10 @@ export function App() {
           </p>
         )}
       {/* トップ画面は、PC で大きく見せたいので横に広げる。
-          お題の演出のあいだは、下の投稿画面にフォーカスが移らないようにする */}
+          お題の演出と、コメント・共有に進んだときの演出のあいだは、下の画面にフォーカスが移らないようにする */}
       <main
         className={room ? "app-main" : "app-main wide"}
-        inert={promptIntro.intro !== null}
+        inert={promptIntro.intro !== null || phaseIntro.intro !== null}
       >
         {room ? (
           <PhaseScreen
@@ -412,6 +415,13 @@ export function App() {
           key={promptIntro.intro.step}
           prompt={promptIntro.intro.prompt}
           onEnd={promptIntro.end}
+        />
+      )}
+      {phaseIntro.intro && (
+        <PhaseIntro
+          key={phaseIntro.intro.step}
+          text={phaseIntro.intro.text}
+          onEnd={phaseIntro.end}
         />
       )}
       {phase === "reveal" && (

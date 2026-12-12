@@ -66,7 +66,7 @@ export function CommentCard({
   const exclaimTitle = exclaimed ? "「！」を取り消す" : "「！」をつける";
   return (
     <div
-      className={`comment${big ? " big appear" : ""}${tint > 0 ? " tinted" : ""}${mostExclaimed ? " most-exclaimed" : ""}`}
+      className={`comment${big ? " big" : ""}${tint > 0 ? " tinted" : ""}${mostExclaimed ? " most-exclaimed" : ""}`}
       style={
         tint > 0 ? ({ "--tint": `${tint * 100}%` } as CSSProperties) : undefined
       }

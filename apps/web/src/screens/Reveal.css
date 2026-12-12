@@ -19,6 +19,14 @@
   min-width: 0;
 }
 
+/* コメントを右から出すあいだ（下の .reveal-comment-new）、カードが右にはみ出す。横のスクロールバーが出ないよう、
+   はみ出したぶんを切る。カードの途中で切れて見えないよう、切るところは画面の中身（.screen-body）の端まで広げる */
+.reveal {
+  margin-inline: calc(-1 * var(--side));
+  padding-inline: var(--side);
+  overflow-x: clip;
+}
+
 /* コメントの件数と、「！」を押す案内。入りきらなければ、案内を次の行に送る */
 .reveal-comments-head {
   display: flex;
@@ -58,19 +66,30 @@
 }
 
 /*
- * 新しく開いたコメント。一番上に出し、高さを 0 から広げて、前に開いたコメントをゆっくり下へ押し下げる。
- * カードは .appear で、少し小さいところからふわっと出す
+ * 新しく開いたコメント。高さを 0 から広げて、前に開いたコメントを下へずらし、空いた一番上の場所に、
+ * 右から動かしながらふわっと出す。場所が空ききる少し前から出し始める（前のコメントと重なって見えないように）
  */
 .reveal-comments > .reveal-comment-new {
   display: grid;
-  animation: reveal-comment-open 0.5s ease-out both;
+  animation: reveal-comment-open 0.3s ease-out both;
 }
 
-/* 広げるあいだは、行の高さまで縮め、はみ出たカードは隠す。
-   カードには上下の余白と枠があり、0 まで縮められないので、余白のない箱で包んで縮める */
+/* 場所の高さを 0 から広げられるよう、箱は行の高さまで縮める。カードは縮めも切りもせず、そのままの形で動かす */
 .reveal-comment-new > .reveal-comment-body {
   min-height: 0;
-  overflow: hidden;
+  animation: reveal-comment-slide-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.15s
+    both;
+}
+
+@keyframes reveal-comment-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(40%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @keyframes reveal-comment-open {
@@ -201,9 +220,13 @@
     opacity: 0;
   }
 
-  /* 前に開いたコメントは、動かさずに下へずらす（新しいコメントは .appear で薄いところから出る） */
+  /* 前に開いたコメントは、動かさずに下へずらし、新しいコメントは、その場で薄いところから出す */
   .reveal-comments > .reveal-comment-new {
     animation: none;
+  }
+
+  .reveal-comment-new > .reveal-comment-body {
+    animation-name: fade-in;
   }
 
   .flip.flipped .flip-face.back {
